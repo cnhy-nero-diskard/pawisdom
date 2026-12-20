@@ -224,7 +224,7 @@ python3 -I tool/release.py check --tag v0.2.0
 
 The script finds GitHub from `origin` and signs in with `gh auth token`; set `GITHUB_REPOSITORY` and `GITHUB_TOKEN` to override them.
 
-Or ask an agent. On an explicit request such as "release minor" or "merge PR 30 and release patch", the [`merge-pr` skill](../.agents/skills/merge-pr/SKILL.md) does steps 1 to 3: it opens and merges the version pull request when `main` needs one, waits for CI on `main`, runs the script and watches the run. A merge alone never releases.
+Or ask an agent. On an explicit request such as "release minor" or "merge PR 30 and release patch", the [`merge-pr` skill](../.agents/skills/merge-pr/SKILL.md) does steps 1 to 3: it opens and merges the version pull request when `main` needs one, waits for CI on `main`, runs the script and watches the run. A merge alone never releases. During a merge or in a follow-up, asking for a major, minor or patch bump also requests publication. For example, "forgot. minor bump" after a merge runs the full minor release through verification of the published APK. Say "version only" to skip publication.
 
 If the mark moves above the code before you release, for example for a repair build, the script refuses: raise the build number in a new pull request and run it again. A pushed tag that the workflow refused stays unreleased. Tags can't be moved or reused, so release the fix under the next patch version.
 
