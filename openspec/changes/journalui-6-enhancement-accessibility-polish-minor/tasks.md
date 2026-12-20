@@ -1,0 +1,27 @@
+# Tasks
+
+## 1. Motion
+
+- [ ] 1.1 Route custom transitions through the shared motion helpers and make layout changes immediate when animations are off. Verify with widget tests with `disableAnimations` on: the Today header collapse, destination switches and expanding sections change without animation frames, and the rest countdown keeps updating.
+
+## 2. Feedback states
+
+- [ ] 2.1 Walk the inventory's loading, empty, saving, success, offline, permission and failure states, and fill gaps with the shared notices. Verify that each state row has evidence, and that failure text names the action and recovery and contains no keys or tokens. Add a test for the offline finish message.
+
+## 3. Assistive technology
+
+- [ ] 3.1 Change the rest timer's semantics: the remaining time is readable on demand, there are no per-second announcements, and completion is announced once. Verify with a semantics test that counts announcements over a full rest.
+- [ ] 3.2 Add golden cases at 320 dp and 200% text in both themes for every Flutter surface in the inventory, and fix clipping and overlap. Verify that the cases pass on the CI runner, including the long equipment name dialog with the keyboard open.
+- [ ] 3.3 Run a TalkBack walkthrough on the emulator: a guided workout with rest and finish, History detail, Progress, Profile, one import and sign-in. Verify that the steps, findings and fixes are recorded in the inventory.
+
+## 4. Final verification
+
+- [ ] 4.1 Audit the inventory: every reachable surface and state has final evidence in both themes. Verify there are no empty evidence cells, and that any omission is either fixed or recorded as system-owned.
+- [ ] 4.2 Walk one workout end to end on the emulator: rest, destination switches, lost and restored connectivity, an app restart, sync, finish, and the result in Progress. Verify that the original note, timer, source records and account boundaries survive each step.
+- [ ] 4.3 Run `flutter analyze`, `flutter test` and the Android integration suites on the integration branch. Verify all pass.
+
+## Workflow follow-up
+
+- Open the PR into `feat/enhancement-training-journal-ui-minor`, not `main`.
+- After review, archive this change on the integration branch and sync `interface-design`.
+- Once all six `journalui` changes are archived there, open one PR from `feat/enhancement-training-journal-ui-minor` into `main` and merge it with the `merge-pr` skill. Decide on a release separately.

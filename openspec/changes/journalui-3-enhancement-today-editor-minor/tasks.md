@@ -1,0 +1,33 @@
+# Tasks
+
+## 1. References
+
+- [ ] 1.1 Owner checkpoint: prepare light and dark Today references for four states, then get the owner's approval:
+  - writing freely
+  - a guided session with a pending target proposal and its reason
+  - rest with a planned next set
+  - typing during rest
+
+  Include one with a long routine. Verify the references are stored in `docs/design/journal-ui/` and the inventory records the approval.
+
+## 2. Editor layout
+
+- [ ] 2.1 Restructure `LiveNote` around one editor with a collapsing header, ruled note, docked Rest and Finish in the header. Verify with widget tests and golden cases for a blank note, a long note and a guided note in both themes, that typing starts immediately, that choosing a routine keeps the text, and that Rest and Finish stay visible with many interpretations.
+- [ ] 2.2 Adapt the header and navigation to keyboard insets and screen height. Verify with widget tests at 320 dp and 200% text that the insertion point stays visible, composing text survives, the collapsed header shows the exercise, remaining time and next target during rest, and closing the keyboard restores navigation.
+- [ ] 2.3 Give `RestTimer` a stable identity across layouts and restyle the countdown, the next target, completion, alert guidance and retry. Verify with `test/rest_timer_test.dart` cases for opening and closing the keyboard during rest (exactly one native read and no unknown status), duration edits, failed reads, and return from background without recording a set.
+
+## 3. Guidance and tools
+
+- [ ] 3.1 Present exercise order, Next, swaps, Last time, starting targets, proposals and revisions as decided in design decision 3. Verify with guidance, swap and progression tests that a pending proposal shows its reason with Accept target and Repeat last time without expanding anything, and cover accepting, repeating, deferring, a busy station, unavailable evidence, retry and no suitable substitute.
+- [ ] 3.2 Restyle routine paste, preview, reuse and selection, and the gym equipment and station forms. Verify duplicate errors, long names, aliases, attachments and increments in widget tests.
+- [ ] 3.3 Restyle training context entry, inline interpretations, corrections and personal shorthand. Verify that `integration_test/pending_review_test.dart` and the interpretation tests cover the model that answered, unresolved fields, aliases, stale results, retry and the separate offline save status, and that no asynchronous update moves focus.
+- [ ] 3.4 Restyle the finish confirmation and the completion feedback. Verify that `test/finish_confirmation_test.dart` and `integration_test/finish_confirmation_test.dart` still cover timeout, Continue workout, dismissal, backgrounding, repeated taps and one save, including a standalone sport note.
+
+## 4. Integration check
+
+- [ ] 4.1 Run `flutter analyze`, `flutter test` and the Android integration suites, then walk one guided workout on the emulator: choose a routine, accept a target, rest, type during rest, swap an exercise and finish. Verify the saved session matches the note and that the timer never restarts.
+
+## Workflow follow-up
+
+- Open the PR into `feat/enhancement-training-journal-ui-minor`, not `main`.
+- After review, archive this change on the integration branch and sync `workout-notes`.
