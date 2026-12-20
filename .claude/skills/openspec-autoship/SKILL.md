@@ -14,10 +14,9 @@ metadata:
 
 # OpenSpec Autoship
 
-One-shot autonomous execution pipeline that combines two existing skills:
-
-- **`openspec-apply-change`** — the task-selection, instruction-reading, and implementation loop
-- **`auto-commit-agent`** — the safety gate, staging rules, and conventional commit discipline
+One-shot autonomous execution pipeline: the task-selection, instruction-reading
+and implementation loop of **`openspec-apply-change`**, with the safety gate,
+staging rules and commit discipline defined in this file.
 
 ## Autonomy contract
 
@@ -126,7 +125,7 @@ Follow `openspec-apply-change` exactly for the mechanics:
    - Run available project checks (see Phase 4).
    - Mark the checkbox in the tasks file: `- [ ]` → `- [x]`.
    - Commit AND push the checkpoint (Phase 4).
-   - Continue to the next task. **Do not stop between tasks.**
+   - Continue to the next task.
 
 Keep the apply-loop guardrails: only mark `- [x]` when the task's behavior is
 fully implemented; never silently narrow or defer specified behavior.
@@ -134,8 +133,7 @@ fully implemented; never silently narrow or defer specified behavior.
 ## Phase 4 — Checkpoint Commit + Push
 
 After each completed task (or tightly-coupled task group), run the commit-push
-sequence. This replaces `auto-commit-agent`'s "ask when in doubt" with
-"proceed when the gate passes".
+sequence, and proceed when the gate passes.
 
 When this skill runs in OpenCode and the `shipper` subagent is available,
 delegate the commit and push operations after the parent has staged and verified the checkpoint.
@@ -249,12 +247,12 @@ Report checkpoints and untouched files. Suggest archiving separately.
 ### Left Untouched (pre-existing)
 - <file>: <why>
 
-Next: archive with `/opsx-archive` when ready.
+Next: archive with `/opsx:archive` when ready.
 ```
 
 ## Pause Conditions (exhaustive)
 
-Pause ONLY for:
+Pause only for:
 
 - Failed safety, validation, branch, destination or PR handoff checks.
 
@@ -270,9 +268,9 @@ Pause ONLY for:
 - User interrupts.
 
 A pause must always state: what blocked, what was already committed/pushed
-(with hashes), and the exact remaining tasks. **Anything not listed above is not
-a valid reason to pause.** In particular, never pause for commit permission,
-push permission, branch selection, or "is it a good time to push?"
+(with hashes), and the exact remaining tasks. Invoking this skill already
+authorizes the commits, pushes and PR, so don't pause to ask for commit or push
+permission, branch selection, or whether it's a good time to push.
 
 ## Guardrails
 
@@ -282,8 +280,8 @@ push permission, branch selection, or "is it a good time to push?"
 - **Never** stage secrets, credentials, or ignored build artifacts.
 - **Never** rewrite history, including via rebase during pull.
 - **Always** review the diff content before staging.
-- **Always** run available quick checks (`build`, `test`, `lint` scripts from
-  `package.json` or equivalent) before committing; on failure, fix forward if
+- **Always** run the checks in [the README](../../../README.md#run-the-required-checks)
+  that apply to the task before committing; on failure, fix forward if
   the fix is within the task's scope, otherwise pause as a hard blocker.
 - Push after each checkpoint commit in normal mode.
 - **Always** report hashes and the final summary.

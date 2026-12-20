@@ -71,6 +71,17 @@ List<int> arboleaf(List<(String, String, String)> readings) {
 }
 
 void main() {
+  test('CSV preserves text, quoted commas, escaped quotes and newlines', () {
+    expect(csvRows('\uFEFF001,"a,b","two ""lines""\r\nhere"\r\n, ,'), [
+      ['001', 'a,b', 'two "lines"\nhere'],
+    ]);
+  });
+
+  test('CSV rejects broken quotes instead of consuming later rows', () {
+    expect(() => csvRows('date,"70\nnext,71'), throwsFormatException);
+    expect(() => csvRows('date,"70"kg'), throwsFormatException);
+  });
+
   test('previews mapped rows, open units, invalid values and overlaps', () {
     final first = csvRows(
       'Date,Weight,Unit,Note\r\n2026-01-01,70,kg,"local, export"\r\n2026-01-02,154,lb,\r\n2026-01-03,71,,\r\n2026-01-04,no,kg,\r\n2026-02-30,70,kg,',

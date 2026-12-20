@@ -15,11 +15,18 @@ List<List<String>> csvRows(String source) {
       .replaceFirst('\uFEFF', '')
       .replaceAll('\r\n', '\n')
       .replaceAll('\r', '\n');
-  return const CsvToListConverter(
-        eol: '\n',
-        shouldParseNumbers: false,
-        allowInvalid: false,
-      )
+  // CsvDecoder accepts incomplete quotes. Reject malformed fields before
+  // decoding so a broken quote cannot silently swallow later measurements.
+  final field = RegExp(r'(?:"(?:[^"]|"")*"|[^",\n]*)(?:,|\n|$)');
+  var offset = 0;
+  while (offset < data.length) {
+    final match = field.matchAsPrefix(data, offset);
+    if (match == null) {
+      throw FormatException('Invalid CSV quoting', data, offset);
+    }
+    offset = match.end;
+  }
+  return const CsvDecoder(fieldDelimiter: ',')
       .convert(data)
       .map((r) => r.map((v) => v.toString().trim()).toList())
       .where((r) => r.any((v) => v.isNotEmpty))

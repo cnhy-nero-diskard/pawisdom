@@ -7,7 +7,7 @@ compatibility: Requires Git, authenticated GitHub CLI, and OpenSpec for associat
 
 # Merge PR
 
-Adapted from Backlogium's `merge-pr` skill. A merge does not authorize a release: release only when the user explicitly asks for one, following section 4.
+A merge does not authorize a release: release only when the user explicitly asks for one, following section 4.
 
 Determine the requested scope before starting and update it when the user follows up.
 
