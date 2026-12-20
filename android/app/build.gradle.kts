@@ -111,5 +111,5 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.1.0")
     androidTestImplementation("androidx.test:runner:1.3.0")
     androidTestImplementation("androidx.test.ext:junit:1.1.2")
-    androidTestImplementation("junit:junit:4.12")
+    androidTestImplementation("junit:junit:4.13.2")
 }
