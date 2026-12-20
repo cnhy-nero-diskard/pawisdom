@@ -18,8 +18,8 @@
 
 ## 4. Visual harness
 
-- [ ] 4.1 Add the tagged golden harness: synthetic data, a controlled clock, bundled fonts loaded, and light, dark, and 320 dp at 200% text variants for each shared component. Declare the `golden` tag in `dart_test.yaml` and generate references on Linux. Verify that `flutter test` passes on the CI runner and `flutter test --exclude-tags golden` passes on macOS.
-- [ ] 4.2 Run `flutter analyze` and `flutter test`. Verify both are clean.
+- [x] 4.1 Add the tagged golden harness: synthetic data, a controlled clock, bundled fonts loaded, and light, dark, and 320 dp at 200% text variants for each shared component. Declare the `golden` tag in `dart_test.yaml` and generate references on Linux. Verify that `flutter test` passes on the CI runner and `flutter test --exclude-tags golden` passes on macOS.
+- [x] 4.2 Run `flutter analyze` and `flutter test`. Verify both are clean.
 
 ## Workflow follow-up
 
