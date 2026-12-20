@@ -218,6 +218,8 @@ python3 -I tool/release.py check --tag v0.2.0
    tool/release_tag.sh -m "Pawisdom 0.2.0" -m "What changed, in a few lines."
    ```
 
+   To pin both commands to the exact commit that passed CI, add `--expect-commit <full-sha>` to each. If the fetched tip differs, the script stops before creating a tag.
+
    The script fetches `main` and tags its tip as `v<version>` from its `pubspec.yaml`, whatever you have checked out. Before it pushes anything, it runs the protections check and the eligibility check against the published releases, and then it pushes only that tag. A failed check or a dry run leaves no tag behind. The tag message becomes the release notes, which users see in the release and in the app. Without `-m`, the tag has only the title `Pawisdom <version>`, and the notes are generated from the merged pull requests.
 
 The script finds GitHub from `origin` and signs in with `gh auth token`; set `GITHUB_REPOSITORY` and `GITHUB_TOKEN` to override them.

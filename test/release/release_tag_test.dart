@@ -186,9 +186,25 @@ void main() {
       expect(github.writes, isEmpty);
     }
 
+    test('refuses to tag if main advanced after CI', () async {
+      final clone = repo.clone();
+      final newer = repo.commit('Another merge', version: '0.2.0+6');
+      final result = await releaseTag(clone, ['--expect-commit', prepared]);
+      expectNothingPushed(result, clone);
+      expect(
+        result.stdout,
+        contains('expected main at $prepared, found $newer'),
+      );
+      expect(github.log, isEmpty);
+    });
+
     test('a dry run checks everything and creates nothing', () async {
       final clone = repo.clone();
-      final result = await releaseTag(clone, ['--dry-run']);
+      final result = await releaseTag(clone, [
+        '--dry-run',
+        '--expect-commit',
+        prepared,
+      ]);
       expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
       expect(result.stdout, contains('ok    the release environment'));
       expect(result.stdout, contains('v0.2.0 is eligible'));
