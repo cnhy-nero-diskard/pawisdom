@@ -5,7 +5,7 @@
 # docs/release.md.
 #
 #   tool/release_tag.sh --dry-run        # run every check; create and push nothing
-#   tool/release_tag.sh                  # notes generated from the merged pull requests
+#   tool/release_tag.sh --expect-commit <full-sha>  # require the main commit verified by CI
 #   tool/release_tag.sh -m "Pawisdom 0.2.0" -m "What changed, in a few lines."
 #
 # Before tagging it runs the workflow's own checks: tool/release.py protections, then
@@ -22,11 +22,15 @@ set -euo pipefail
 usage() { sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; }
 
 dry_run=false
+expected_commit=
 messages=()
 baseline=()
 while (($#)); do
   case "$1" in
     --dry-run) dry_run=true; shift ;;
+    --expect-commit)
+      if [[ -z "${2:-}" ]]; then echo "$1 needs a value" >&2; exit 2; fi
+      expected_commit="$2"; shift 2 ;;
     -m | --message)
       if (($# < 2)); then echo "$1 needs a value" >&2; exit 2; fi
       messages+=(-m "$2"); shift 2 ;;
@@ -51,6 +55,9 @@ fail() {
 
 git fetch --quiet --tags origin main || fail "can't fetch main and its tags from origin"
 commit="$(git rev-parse --verify --quiet 'origin/main^{commit}')" || fail "origin/main can't be resolved"
+if [[ -n "$expected_commit" && "$commit" != "$expected_commit" ]]; then
+  fail "expected main at $expected_commit, found $commit. Verify the new commit and its CI first."
+fi
 pubspec="$(git show "$commit:pubspec.yaml" 2>/dev/null)" || fail "main has no pubspec.yaml"
 line="$(grep -E '^version:' <<<"$pubspec" | head -n 1 || true)"
 if [[ ! "$line" =~ ^version:[[:space:]]*([^+[:space:]]+)\+([0-9]+) ]]; then
