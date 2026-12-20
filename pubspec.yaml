@@ -1,7 +1,7 @@
 name: pawisdom
 description: "Pawisdom turns freeform workout notes into a personal training history."
 publish_to: 'none'
-version: 0.3.0+9
+version: 0.4.0+10
 
 environment:
   sdk: ^3.14.0
