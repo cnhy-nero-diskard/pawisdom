@@ -204,17 +204,17 @@ All commands run with `git -C <worktree-path>` or with cwd set to `<worktree-pat
 6. For each pending task:
    - Announce which task is being worked on.
    - Make minimal code changes scoped to the task.
-   - Run available project checks before committing (Gradle / npm / dataset gate as applicable to the repo).
+   - Run the checks in [the README](../../../README.md#run-the-required-checks) that apply to the task before committing.
    - Mark the checkbox in the tasks file: `- [ ]` → `- [x]`.
    - Checkpoint commit + push (next section).
-   - Continue to the next task. **Do not stop between tasks.**
+   - Continue to the next task.
 7. Fluid continuation: on a partially applied proposal, pick up remaining tasks, checkpoint-and-push each one, and leave prior commits untouched.
 
 Guardrail: only mark `- [x]` when the task's behavior is fully implemented; never silently narrow or defer specified behavior.
 
 ## Checkpoint Commit + Push (inside the worktree)
 
-After each completed task (or tightly-coupled task group), run this sequence. This replaces auto-commit "ask when in doubt" with "proceed when the gate passes".
+After each completed task (or tightly-coupled task group), run this sequence. Proceed when the gate passes.
 
 ### 1. Stage explicit paths only
 
@@ -297,7 +297,7 @@ Archive separately when ready.
 
 ## Pause Conditions (exhaustive)
 
-Pause ONLY for:
+Pause only for:
 
 - Failed safety, validation, branch, destination or PR handoff checks.
 
@@ -309,7 +309,7 @@ Pause ONLY for:
 - openspec CLI reports `blocked` and the missing artifact is not part of this run.
 - User interrupts.
 
-A pause must always state: what blocked, what was already committed/pushed (with hashes), and the exact remaining tasks. **Anything not listed above is not a valid reason to pause.** In particular, never pause for commit permission, push permission, branch selection, or "is it a good time to push?"
+A pause must always state: what blocked, what was already committed/pushed (with hashes), and the exact remaining tasks. Invoking this skill already authorizes the commits, pushes and PR, so don't pause to ask for commit or push permission, branch selection, or whether it's a good time to push.
 
 ## Hard Safety Rules
 
@@ -321,7 +321,7 @@ A pause must always state: what blocked, what was already committed/pushed (with
 - Never force-push, push tags, auto-rebase, auto-amend, squash, delete remote branches, or rewrite history (including via rebase during pull)
 - Never stage unrelated or pre-existing changes; never stage secrets, credentials, or ignored build artifacts
 - Never commit or push on a protected branch (`master`, `main`, `release/*`, `hotfix/*`, `prod/*`) or detached HEAD — this skill refuses those at creation
-- Always run available quick checks (`build`, `test`, `lint`, dataset gate) before committing; on failure, fix forward if in task scope, otherwise pause as hard blocker
+- Always run the applicable README checks before committing; on failure, fix forward if in task scope, otherwise pause as hard blocker
 - Always push after each checkpoint commit (unless `--no-push` / `--dry-run`)
 - Always report hashes and the final summary
 - Treat `.gitignore` as ignore policy, not proof a file is safe to commit
