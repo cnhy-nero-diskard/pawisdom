@@ -2,7 +2,7 @@
 
 ## 1. Inventory and references
 
-- [ ] 1.1 Create `docs/design/journal-ui/inventory.md` with every reachable Flutter and Android surface, using the columns in design decision 5. Assign each surface to its owning `journalui` change and mark the boundaries the system owns (keyboard, pickers, Google consent, permissions, installer, notification layout). Verify by searching `lib/` and `android/` for routes, `showDialog`, `showModalBottomSheet`, `SnackBar`, `MaterialBanner`, `PopupMenuButton`, notification channels and manifest activities: every hit has a row.
+- [x] 1.1 Create `docs/design/journal-ui/inventory.md` with every reachable Flutter and Android surface, using the columns in design decision 5. Assign each surface to its owning `journalui` change and mark the boundaries the system owns (keyboard, pickers, Google consent, permissions, installer, notification layout). Verify by searching `lib/` and `android/` for routes, `showDialog`, `showModalBottomSheet`, `SnackBar`, `MaterialBanner`, `PopupMenuButton`, notification channels and manifest activities: every hit has a row.
 - [ ] 1.2 Owner checkpoint: prepare light and dark references for the shared components, then get the owner's approval before starting group 3. Verify the references are stored in `docs/design/journal-ui/` and the inventory records the approval.
 
 ## 2. Theme and type
