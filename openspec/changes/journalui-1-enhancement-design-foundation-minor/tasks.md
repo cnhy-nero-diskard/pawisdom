@@ -7,9 +7,9 @@
 
 ## 2. Theme and type
 
-- [ ] 2.1 Add the semantic role extension and the light and dark themes, and set `darkTheme` and `themeMode: ThemeMode.system` on `WorkoutJournal`. Verify with a unit test that computes contrast for every role pair in both appearances, and a widget test that changes platform brightness and checks the resolved roles.
-- [ ] 2.2 Bundle the serif and sans-serif typefaces and register their licences. Define the type scale and tabular figures. Verify with a widget test that headings and metrics resolve to the bundled families, and that both licences appear in `LicenseRegistry`.
-- [ ] 2.3 Extend the workout integration test: switch the platform to dark while a workout with text and a running rest timer is open. Verify on the emulator that the draft text and the remaining rest time are unchanged, and that the next dialog uses dark roles.
+- [x] 2.1 Add the semantic role extension and the light and dark themes, and set `darkTheme` and `themeMode: ThemeMode.system` on `WorkoutJournal`. Verify with a unit test that computes contrast for every role pair in both appearances, and a widget test that changes platform brightness and checks the resolved roles.
+- [x] 2.2 Bundle the serif and sans-serif typefaces and register their licences. Define the type scale and tabular figures. Verify with a widget test that headings and metrics resolve to the bundled families, and that both licences appear in `LicenseRegistry`.
+- [x] 2.3 Extend the workout integration test: switch the platform to dark while a workout with text and a running rest timer is open. Verify on the emulator that the draft text and the remaining rest time are unchanged, and that the next dialog uses dark roles.
 
 ## 3. Shared components
 

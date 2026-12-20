@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/main.dart';
+import 'package:pawisdom/journal_theme.dart';
+import 'package:pawisdom/rest_timer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,7 +32,16 @@ void main() {
           },
         ],
       });
-      await t.pumpWidget(MaterialApp(home: JournalHome(uid: user.uid)));
+      addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+      t.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.light),
+          darkTheme: journalTheme(Brightness.dark),
+          themeAnimationDuration: Duration.zero,
+          home: JournalHome(uid: user.uid),
+        ),
+      );
       await t.pumpAndSettle();
       Future<void> press(Finder f, {double delta = 220}) async {
         if (f.evaluate().isEmpty) {
@@ -78,7 +89,34 @@ void main() {
       await t.ensureVisible(note);
       await t.enterText(note, 'Cable row 10kg 9x8rps');
       await t.pumpAndSettle();
+      // Compare absolute deadlines so elapsed wall time cannot mask a restart.
+      Future<int> deadline() async {
+        final timer = t.widget<RestTimer>(find.byType(RestTimer));
+        final data = await RestTimer.channel.invokeMapMethod<String, dynamic>(
+          'read',
+          {'owner': timer.owner, 'session': timer.session},
+        );
+        return data!['deadline'] as int;
+      }
+
+      final before = await deadline();
+      expect(before, greaterThan(DateTime.now().millisecondsSinceEpoch));
+      expect(JournalRoles.of(t.element(note)).paper, JournalRoles.light.paper);
+      t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await t.pump();
+      expect(JournalRoles.of(t.element(note)).paper, JournalRoles.dark.paper);
+      expect(
+        t.widget<TextField>(note).controller!.text,
+        'Cable row 10kg 9x8rps',
+      );
+      expect(await deadline(), before);
       await text('Finish');
+      final dialog = t.element(find.byType(AlertDialog));
+      expect(JournalRoles.of(dialog).paper, JournalRoles.dark.paper);
+      expect(
+        Theme.of(dialog).dialogTheme.backgroundColor,
+        JournalRoles.dark.paper,
+      );
       await text('Finish workout');
       await press(find.byIcon(Icons.history));
       await text('Cable row 10kg 9x8rps');
