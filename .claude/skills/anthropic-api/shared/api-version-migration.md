@@ -1,6 +1,6 @@
 # Migrating to a newer Claude API version
 
-> **If you arrived via `/claude-api api-version`, or via `upgrade` to a release in a "Set the version" table below or a later one:** this is the right file. Execute the steps below in order - do not summarize them back to the user. Start with Step 0 before touching any file.
+> **If you arrived via `/anthropic-api api-version`, or via `upgrade` to a release in a "Set the version" table below or a later one:** this is the right file. Execute the steps below in order - do not summarize them back to the user. Start with Step 0 before touching any file.
 
 
 An API version is the date you send in the `anthropic-version` request header (on Amazon Bedrock and Google Cloud Vertex AI, the `anthropic_version` request body field). A new version is how the Claude API ships breaking changes, and a codebase moves to it when it is ready. This is **not** model migration (that is `migrate`, `shared/model-migration.md`) and not an SDK major-version upgrade in general (that is `upgrade`): it covers only the SDK and CLI releases that switch the version.
