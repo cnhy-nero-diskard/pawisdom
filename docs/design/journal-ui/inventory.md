@@ -11,7 +11,10 @@ render evidence yet. System entries identify the limit of app styling.
 
 ## Shared components
 
-Owner approval pending for light and dark. No screen approval is implied.
+The owner approved [both light and dark component studies](components.html) on 2026-12-20.
+Open the file locally with the repository fonts. Approval covers the header,
+field, row, metric, source row, status notice, footer, dialog, sheet, banner
+and transient feedback. Individual screen approvals remain separate.
 
 | Entry path | Build mode | States | Overlays | Source file | Owning change | Reference | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
