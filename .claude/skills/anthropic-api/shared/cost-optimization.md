@@ -1,6 +1,6 @@
 # Cost Optimization - Cutting Spend per Completed Task
 
-> **If you arrived via `/claude-api cost-optimize`:** this is the right file. Execute the steps below in order rather than summarizing the guide back to the user - presenting the profile, the ranked plan, and the findings IS part of the execution. Start with Step 0 (establish scope, quality bar, and baseline), and finish with Step 4's two deliverables: the cost profile and the changes.
+> **If you arrived via `/anthropic-api cost-optimize`:** this is the right file. Execute the steps below in order rather than summarizing the guide back to the user - presenting the profile, the ranked plan, and the findings IS part of the execution. Start with Step 0 (establish scope, quality bar, and baseline), and finish with Step 4's two deliverables: the cost profile and the changes.
 
 API spend is optimized in units of **cost per completed task, not cost per token**. A model with a higher sticker price can be the cheaper option if it finishes the job in fewer turns, and a cheaper model that fails still bills its tokens, then the retry, then whatever the failure costs downstream. Every judgment below reads cost and quality together.
 
@@ -233,7 +233,7 @@ Adapted from the cookbook's takeaways table, for mapping a profile to levers (ro
 - **Ranked shortlist** - table columns: `Lever | Type (free win / tradeoff) | Savings ceiling | Data source (measured / usage logs / code estimate)`. Ceiling is in the unit tier the data supports (Step 1 -> Rank the levers). Caption the table "ranked by savings ceiling, not application order."
 - **Proposed changes** - one diff per lever, numbered in § 2 application order (free wins -> effort/budgets -> model), each tagged *applied and measured* / *proposed* / *needs an eval*
 - **Levers skipped** and why (including any dropped for platform availability)
-- **Next step / approvals needed** - measurement budget ask, eval prerequisite (name `/claude-api build-eval` for a fuller eval than Step 3's minimal recipe; with an eval, Step 3 measures this shortlist, or `/claude-api hillclimb` with the goal "Cut cost per request" runs its own search), or "no changes recommended"
+- **Next step / approvals needed** - measurement budget ask, eval prerequisite (name `/anthropic-api build-eval` for a fuller eval than Step 3's minimal recipe; with an eval, Step 3 measures this shortlist, or `/anthropic-api hillclimb` with the goal "Cut cost per request" runs its own search), or "no changes recommended"
 
 ## Sources and live references
 

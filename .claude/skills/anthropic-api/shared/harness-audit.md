@@ -1,6 +1,6 @@
 # Harness Audit - Finding Harness Code Written for Older Models
 
-> **If you arrived via `/claude-api harness-audit`:** this is the right file. Execute the steps below in order - do not summarize them back to the user.
+> **If you arrived via `/anthropic-api harness-audit`:** this is the right file. Execute the steps below in order - do not summarize them back to the user.
 
 An agent harness is the code around the model (Step 1 lists its parts). Much of it encodes an assumption about what the model could not do on its own. Those assumptions go stale as models improve. The audit's job is to find them all and say how to confirm each - not to make the harness smaller. Say in the report that `prompt-audit` covers the prompt text, unless the request asked for both.
 
@@ -196,7 +196,7 @@ Order by confidence, highest first. At the top, after the Step 0 assumptions: th
 
 With findings, the report hands the user this plan, with its cost (`shared/cost-optimization.md` Step 3), and says exactly: "This audit did not run your code or prompts, so it has not measured what any change does on your project. Test each change before you rely on it." Run none of it unless the user asks and approves that cost.
 
-- **One finding at a time**, whether its fix adds or cuts, against the user's eval (if none, say so and offer `/claude-api build-eval`). With an eval, `hillclimb` can run them one per round.
+- **One finding at a time**, whether its fix adds or cuts, against the user's eval (if none, say so and offer `/anthropic-api build-eval`). With an eval, `hillclimb` can run them one per round.
 - **Strengthen the eval before loosening the harness**: a freer agent exploits whatever is scored, so add tasks a shortcut would fail, and check how the winner won. **To test removing a check, first add the failure it was written for** to the tasks.
 - **Real tasks at full length**: 20 to 30 fixed ones from real usage, plus the hardest the agent fails today, since easy tasks pass either way. Run the unchanged version a few times; a difference within their spread is no result (`shared/evals/eval-hillclimb.md` Step 0.5). Shadow-run before cutover.
 - **Compare like with like**: keep the tasks, the model, `effort` and settings the same on both sides, unless the finding changes one of them, and run both in the same week under the same rate limits, since a baseline can drift.
