@@ -9,7 +9,7 @@ license: MIT
 compatibility: Requires openspec CLI and Git.
 metadata:
   author: auto-commit-agent
-  version: "1.2"
+  version: "1.3"
 ---
 
 # OpenSpec Autoship
@@ -21,20 +21,27 @@ staging rules and commit discipline defined in this file.
 ## Autonomy contract
 
 Normal invocation authorizes task-only checkpoint commits, pushes to the verified
-feature branch and a ready-for-review PR into main. Proceed without repeated
+feature branch and a ready-for-review PR into the base branch (`main` unless
+`--base` selects another). Proceed without repeated
 approval. Respect platform controls. If a platform rejects an operation, stop
 and report it without rerouting through another tool or agent.
 
 ## Input
 
 ```
-/openspec-autoship [change-name] [--dry-run] [--no-push]
+/openspec-autoship [change-name] [--base <branch>] [--dry-run] [--no-push]
 ```
 
 - `change-name` (optional): the OpenSpec change to apply. If omitted, infer from
   conversation context or auto-select when exactly one active change exists. If
   truly ambiguous, run `openspec list --json` and ask once — this is the only
   sanctioned early pause.
+- `--base <branch>` (optional): the branch the change branch starts from and
+  its PR targets, such as an integration branch for a series of changes.
+  Resolve the base in this order: the `--base` value, then the base recorded
+  for a reused change branch (`git config --get branch.<change-branch>.openspecBase`),
+  then `main`. If `--base` and a recorded base disagree, stop: this is a
+  branch check failure.
 - `--dry-run`: run the full workflow but stop short of `git commit` / `git push`;
   print the commits and pushes that would have been made.
 - `--no-push`: commit locally at checkpoints but skip all pushes.
@@ -50,7 +57,7 @@ Follow `openspec-apply-change` step 1 exactly:
 - Otherwise infer from context, or auto-select if only one active change exists.
 - Only if ambiguous: `openspec list --json` and ask the user once.
 
-Announce the selected change, branch and mode after preflight.
+Announce the selected change, branch, base and mode after preflight.
 
 ## Phase 2 — Preflight Safety Gate
 
@@ -70,11 +77,26 @@ If this fails, stop: "Not in a Git repository." (hard blocker)
 git branch --show-current
 ```
 
-From clean `main`, fetch origin, require HEAD to match origin/main and verify
-the change name is a valid, unprotected branch name unused locally, remotely
-and in other worktrees. Create it with `git switch --no-track -c <change-name> origin/main`
-before editing. Stop on dirty main or collisions. Reuse a suitable checked-out
-change branch, including in a worktree. Never switch an unrelated branch.
+Resolve the base (see Input). Fetch origin and verify the base:
+
+- `origin/<base>` exists. A base that exists only locally is accepted only
+  with `--dry-run` or `--no-push`, because a PR cannot target it.
+- The base is not the change branch itself.
+- A local `<base>` branch, if present, is not ahead of `origin/<base>`, so no
+  unpushed base commits leak into the change's PR.
+
+The base may be a protected branch such as `main`, because it only receives a
+PR and is never pushed to. Stop when any check fails.
+
+From the clean base branch or clean `main`, require HEAD to match its origin
+counterpart and verify the change name is a valid, unprotected branch name
+unused locally, remotely and in other worktrees. Create it with
+`git switch --no-track -c <change-name> origin/<base>` before editing (the
+local `<base>` in a local-only mode when no origin branch exists), then record
+the base with `git config branch.<change-name>.openspecBase <base>`. Stop on a
+dirty starting branch or collisions. Reuse a suitable checked-out change
+branch, including in a worktree, and take its base from that record. Never
+switch an unrelated branch.
 
 ### 3. Repository state
 
@@ -218,11 +240,12 @@ After the last task (or when `instructions apply` reports `all_done`):
    in direct mode (a no-op if already pushed at the last checkpoint).
 
 Only in normal mode after the final successful push, verify the remote head
-matches local HEAD. Query open PRs in the origin repository by exact head
-repository, branch and base `main`. Stop on ambiguity or a failed lookup.
-Reuse a matching ready PR, mark a matching draft ready with `gh pr ready <number>`,
-or create one ready for review with `gh pr create --base main --head <branch>`
-only when none exists. Use the repository template, issue, change summary and
+matches local HEAD and `origin/<base>` still exists. Query open PRs in the
+origin repository by exact head repository, branch and the resolved base.
+Stop on ambiguity, a failed lookup, or an open PR from this branch into a
+different base. Reuse a matching ready PR, mark a matching draft ready with
+`gh pr ready <number>`, or create one ready for review with
+`gh pr create --base <base> --head <branch>` only when none exists. Use the repository template, issue, change summary and
 actual validation results. Verify readiness and report the URL. Never merge a
 PR or enable auto-merge. A human merges after required checks pass.
 
@@ -238,6 +261,7 @@ Report checkpoints and untouched files. Suggest archiving separately.
 
 **Change:** <change-name>
 **Branch:** <branch> → origin/<branch>
+**Base:** <base> (PR target)
 **Progress:** N/N tasks complete ✓
 
 ### Shipped Checkpoints
