@@ -13,8 +13,8 @@
 
 ## 3. Shared components
 
-- [ ] 3.1 Build the shared components from design decision 3, with semantics, 48 dp targets, focus outlines and `disableAnimations` handling. Verify with widget tests covering loading, empty, error, disabled, selected, busy and success. Each test checks `androidTapTargetGuideline`, `labeledTapTargetGuideline` and `textContrastGuideline` in both appearances, keyboard traversal in the dialog, and immediate transitions with animations off.
-- [ ] 3.2 Document when to use each component in `docs/design/journal-ui/components.md`. Verify that each documented component has a harness case from 4.1.
+- [x] 3.1 Build the shared components from design decision 3, with semantics, 48 dp targets, focus outlines and `disableAnimations` handling. Verify with widget tests covering loading, empty, error, disabled, selected, busy and success. Each test checks `androidTapTargetGuideline`, `labeledTapTargetGuideline` and `textContrastGuideline` in both appearances, keyboard traversal in the dialog, and immediate transitions with animations off.
+- [x] 3.2 Document when to use each component in `docs/design/journal-ui/components.md`. Verify that each documented component has a harness case from 4.1.
 
 ## 4. Visual harness
 

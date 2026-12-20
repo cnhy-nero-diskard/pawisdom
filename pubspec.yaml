@@ -33,6 +33,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/icon/pawisdom_foreground_1024.png
     - assets/fonts/lora-OFL.txt
     - assets/fonts/inter-OFL.txt
   fonts:
