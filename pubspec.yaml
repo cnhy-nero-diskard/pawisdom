@@ -32,6 +32,17 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/pawisdom_foreground_1024.png
+    - assets/fonts/lora-OFL.txt
+    - assets/fonts/inter-OFL.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: Lora
+      fonts:
+        - asset: assets/fonts/Lora.ttf
 
 # Regenerate with `dart run flutter_launcher_icons`. Artwork lives in assets/icon/.
 flutter_launcher_icons:

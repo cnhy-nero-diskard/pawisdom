@@ -166,7 +166,7 @@ Reinstall the app to see the new icon. Some launchers keep showing the old one u
 
 ## Run the required checks
 
-CI runs on every pull request into main and every push to main. Start from a clean checkout with Flutter 3.50.1 stable, the Android SDK, JDK 21 and Node 22.
+CI runs on every pull request into main and every push to main or `journalui-*`. Start from a clean checkout with Flutter 3.50.1 stable, the Android SDK, JDK 21 and Node 22.
 
 **Flutter** runs from the repository root.
 

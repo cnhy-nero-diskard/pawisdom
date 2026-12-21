@@ -179,7 +179,13 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
               icon: const Icon(Icons.timer_outlined),
               label: const Text('Rest'),
             ),
-            Text(display, style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              display,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontFamily: 'Inter',
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
             IconButton(
               onPressed: ready ? configure : null,
               tooltip: 'Rest duration',

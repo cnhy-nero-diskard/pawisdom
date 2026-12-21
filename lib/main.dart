@@ -20,9 +20,11 @@ import 'import_notes.dart';
 import 'rest_timer.dart';
 import 'journal_store.dart';
 import 'live_note.dart';
+import 'journal_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerJournalFonts();
   runApp(const WorkoutJournal());
 }
 
@@ -33,9 +35,10 @@ class WorkoutJournal extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Pawisdom',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff285c49)),
-      ),
+      theme: journalTheme(Brightness.light),
+      darkTheme: journalTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
+      themeAnimationDuration: Duration.zero,
       // Emulator mode is resolved before any saved configuration.
       home: UpdateHost(
         checks: Checks(
