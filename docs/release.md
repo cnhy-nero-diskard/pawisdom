@@ -144,9 +144,10 @@ It runs the public check first, so a personal build stops there before any devic
 
 ## Install a personal build
 
-1. A release is signed with a different key from debug builds, so uninstall any debug build first: `adb uninstall dev.diskard.pawisdom`. This clears local app state and Health Connect access, but your notes are in Firestore and come back after you sign in.
-2. Install with `adb install build/release/pawisdom-<version>+<code>-personal.apk`, or copy the file to the phone yourself. For later releases, use `adb install -r` to update in place.
-3. Grant Health Connect access again when the app asks.
+Pawisdom Debug installs alongside the release app. Keep both installed. Only if you have confirmed that an **old debug build** occupies `dev.diskard.pawisdom`, remove that old debug build once before installing the release. Removing it clears local state and Health Connect access. Synced notes return after sign-in.
+
+1. Install with `adb install build/release/pawisdom-<version>+<code>-personal.apk`, or copy the file to the phone yourself. For later releases, use `adb install -r` to update in place.
+2. Grant Health Connect access when the app asks.
 
 Never attach a personal APK to a GitHub release, issue or pull request, or share it in a chat or a shared drive. It carries your Firebase project's client configuration.
 
@@ -423,7 +424,7 @@ Do these steps once, in a Google Cloud project you control (the examples use `pa
    keytool -list -v -keystore ~/.config/pawisdom/release/pawisdom-release.jks -alias pawisdom | grep SHA1
    ```
 
-   Debug builds sign with a different key. To try discovery from a debug build, create a second Android client with the debug SHA-1 (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`), and delete it when you're done.
+   Debug builds sign with a different key. To try discovery from a debug build, create a temporary Android client for `dev.diskard.pawisdom.debug` with the debug SHA-1 (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`), and delete it when you're done.
 
 Pawisdom requests the scope only when the user taps **Find my projects with Google**. It asks for no offline access and keeps the access token in memory only. It clears the token from the device's cache when discovery finishes, fails or is cancelled.
 

@@ -24,13 +24,13 @@ final otherConfig = ClientConfig(
 );
 
 Map<String, Object?> client({
-  String package = appPackage,
+  String? package,
   String? appId = fixtureAppId,
   List<Object?>? keys,
 }) => {
   'client_info': {
     'mobilesdk_app_id': ?appId,
-    'android_client_info': {'package_name': package},
+    'android_client_info': {'package_name': package ?? appPackage},
   },
   'oauth_client': [],
   'api_key':

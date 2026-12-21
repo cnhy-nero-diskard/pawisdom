@@ -1,7 +1,12 @@
 import 'dart:convert';
 
-/// The Android package every Firebase client configuration must target.
-const appPackage = 'dev.diskard.pawisdom';
+import 'package:flutter/foundation.dart' show kReleaseMode;
+
+/// Matches the application IDs in android/app/build.gradle.kts.
+String packageFor({required bool release}) =>
+    release ? 'dev.diskard.pawisdom' : 'dev.diskard.pawisdom.debug';
+
+final appPackage = packageFor(release: kReleaseMode);
 
 final _projectId = RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$');
 final _projectNumber = RegExp(r'^[1-9][0-9]{0,19}$');
@@ -77,12 +82,12 @@ class ConfigProblem implements Exception {
     : this._('The configuration has an invalid project ID.');
   const ConfigProblem.projectNumber()
     : this._('The configuration has an invalid project number.');
-  const ConfigProblem.noClient()
+  ConfigProblem.noClient()
     : this._(
         'The configuration has no Android app for $appPackage. '
         'Register the app in the Firebase project, then download the file again.',
       );
-  const ConfigProblem.ambiguous()
+  ConfigProblem.ambiguous()
     : this._(
         'The configuration lists more than one Android app for $appPackage.',
       );
@@ -91,7 +96,7 @@ class ConfigProblem implements Exception {
         'The Android app ID does not belong to this project. '
         'Download the file again from the Firebase console.',
       );
-  const ConfigProblem.apiKey()
+  ConfigProblem.apiKey()
     : this._('The configuration has no usable API key for $appPackage.');
   const ConfigProblem.mismatch()
     : this._(
@@ -117,7 +122,7 @@ ClientConfig _checked({
   }
   final app = RegExp('^1:${RegExp.escape(projectNumber)}:android:[0-9a-f]+\$');
   if (!app.hasMatch(appId)) throw const ConfigProblem.appId();
-  if (!_apiKey.hasMatch(apiKey)) throw const ConfigProblem.apiKey();
+  if (!_apiKey.hasMatch(apiKey)) throw ConfigProblem.apiKey();
   return ClientConfig(
     projectId: projectId,
     projectNumber: projectNumber,
@@ -129,7 +134,8 @@ ClientConfig _checked({
 /// Parses google-services.json [source] and selects its one client for
 /// [package]. Throws a [ConfigProblem] when the file is malformed, incomplete,
 /// ambiguous or inconsistent.
-ClientConfig parseGoogleServices(String source, {String package = appPackage}) {
+ClientConfig parseGoogleServices(String source, {String? package}) {
+  package ??= appPackage;
   final Object? json;
   try {
     json = jsonDecode(source);
@@ -160,8 +166,8 @@ ClientConfig parseGoogleServices(String source, {String package = appPackage}) {
               package)
         client,
   ];
-  if (matching.isEmpty) throw const ConfigProblem.noClient();
-  if (matching.length > 1) throw const ConfigProblem.ambiguous();
+  if (matching.isEmpty) throw ConfigProblem.noClient();
+  if (matching.length > 1) throw ConfigProblem.ambiguous();
   final client = matching.single;
   final appId = _path(client, ['client_info', 'mobilesdk_app_id']);
   if (appId is! String || appId.isEmpty) {

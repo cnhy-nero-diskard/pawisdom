@@ -40,12 +40,16 @@ After you confirm, Pawisdom saves only those four values, in private storage tha
 
 ### Develop against your project
 
-For development, a personal build can still compile the configuration in. Write the Android app's client configuration to `firebase-client.local.json`. Git ignores it, so don't commit it. The file holds `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`, `FIREBASE_API_KEY` and `FIREBASE_SENDER_ID`. The values come from `firebase apps:sdkconfig ANDROID <app-id> --project <your-project>`: the project ID, the `mobilesdk_app_id`, the `current_key` and the project number.
+Debug and profile builds install as **Pawisdom Debug** (`dev.diskard.pawisdom.debug`) alongside **Pawisdom** (`dev.diskard.pawisdom`). They share one debug installation with separate local state and Health Connect permissions. Signing in to the same project and account still opens the same journal.
+
+In Firebase project `pawisdom` (or your own project), register `dev.diskard.pawisdom.debug` as a second Android app. Discovery and file import match the running build's package. For `flutter run`, save the debug app's client configuration in `firebase-client.debug.local.json`. Keep `firebase-client.local.json` for personal releases. Git ignores both files.
+
+Each file holds `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`, `FIREBASE_API_KEY` and `FIREBASE_SENDER_ID`. The values come from `firebase apps:sdkconfig ANDROID <app-id> --project <your-project>`: the project ID, the `mobilesdk_app_id`, the `current_key` and the project number.
 
 A build with compiled configuration is a transition build. On a device without a saved connection it offers to move to the compiled project: it saves the project on the device, then runs like any connected build. It never imports the compiled values again, even after you disconnect. This is how a device moves from a personal build to public releases ([docs/release.md](docs/release.md#move-a-personal-installation)).
 
 ```sh
-flutter run --dart-define-from-file=firebase-client.local.json
+flutter run --dart-define-from-file=firebase-client.debug.local.json
 ```
 
 [docs/release.md](docs/release.md) covers the rest:
@@ -78,15 +82,15 @@ When neither model answers, the line offers **Retry interpretation** and keeps i
 
 No key is compiled into any build, committed or given to CI. The release check (`tool/check_apk.sh`) fails any APK that contains your local Jev key. A future public release will carry no Firebase config or keys. It gets only the signing key, and it uses Gemini until the user saves a key. The git-ignored `typesafe.local.json` holds a key for the developer benchmark only. The app never reads it.
 
-**Run with Firebase.** With `firebase-client.local.json` in place, run:
+**Run with Firebase.** With `firebase-client.debug.local.json` in place, run:
 
 ```sh
-flutter run --dart-define-from-file=firebase-client.local.json
+flutter run --dart-define-from-file=firebase-client.debug.local.json
 ```
 
 Firebase AI Logic requires App Check:
 
-- **Debug builds** use the App Check debug provider. On first launch the SDK logs a debug token. Register it in the Firebase console under App Check → Apps → Manage debug tokens. To keep one registered token across reinstalls, pass it with `--dart-define=APP_CHECK_DEBUG_TOKEN=<token>` on debug runs. Keep it out of the file you build releases with, and delete tokens you no longer use.
+- **Debug builds** use the App Check debug provider. On first launch the SDK logs a debug token. Register it in the Firebase console under App Check → Apps → `dev.diskard.pawisdom.debug` → Manage debug tokens. To keep one registered token across reinstalls, pass it with `--dart-define=APP_CHECK_DEBUG_TOKEN=<token>` on debug runs. Keep it out of the file you build releases with, and delete tokens you no longer use.
 - **Release builds** use Play Integrity and never carry a debug token. A sideloaded release needs the release certificate registered, App Check set to accept apps from outside Google Play, and the Play Integrity API enabled ([docs/release.md](docs/release.md#app-check-with-play-integrity-sideloaded-apks)). Do it before 2027-01-21, when Firebase permanently enforces App Check for AI Logic. Until then the Gemini fallback may be rejected in a release build, but Jev still answers.
 - **Emulator mode** skips App Check and the Gemini fallback, so only Jev answers.
 
