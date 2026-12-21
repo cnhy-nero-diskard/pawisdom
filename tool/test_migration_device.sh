@@ -190,7 +190,7 @@ tap 'Open journal'
 wait_text 'Skipped bridge note' && pass 'the journal is intact'
 
 echo "== explicit disconnect without import, then the same UID in another project"
-tap 'Disconnect project' && tap 'Disconnect'
+disconnect_from_journal
 wait_text 'Connect Firebase' 90
 ui
 if [[ -n "$(find_text 'Start the move')" ]]; then fail 'the repair build offered the move again'; else pass 'no import after a disconnect'; fi
@@ -212,7 +212,7 @@ sign_in "skip-$run@example.com"
 wait_text '90 s' && pass 'the same UID in B has its own rest duration'
 ui
 [[ -z "$(find_text 'Skipped bridge note')" ]] && pass "B shows none of $project's journal" || fail "B shows $project's note"
-tap 'AI settings' && wait_text $'Jev API key\nNo key saved' && pass "B has none of $project's AI settings"
+profile_setting 'AI settings' && wait_text $'Jev API key\nNo key saved' && pass "B has none of $project's AI settings"
 dev shell input keyevent 4
 
 echo "== a signed-out legacy queue survives migration, disconnect and A → B → A"
@@ -287,7 +287,7 @@ else
   pass "A's queued draft remains pending while B is active"
 fi
 process_b="$(pid)"
-tap 'Disconnect project' && tap 'Disconnect'
+disconnect_from_journal
 wait_text 'Connect Firebase' 90
 if [[ "$(pid)" != "$process_b" ]]; then
   pass 'B disconnect restarted into setup'

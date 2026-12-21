@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'wait_for_text.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('overlapping CSV previews save only new valid readings', (
@@ -22,6 +24,8 @@ void main() {
       );
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).first, data);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await t.pumpAndSettle();
       await t.tap(find.text('Preview CSV'));
       await t.pumpAndSettle();
       final save = find.text('Save $expected valid readings');
@@ -30,9 +34,12 @@ void main() {
         250,
         scrollable: find.byType(Scrollable).first,
       );
-      await t.tap(save);
       await t.pumpAndSettle();
-      expect(find.text('Saved $expected new weigh-ins.'), findsOneWidget);
+      await Scrollable.ensureVisible(t.element(save), alignment: 0.5);
+      await t.pumpAndSettle();
+      await t.tap(save.hitTestable());
+      await t.pumpAndSettle();
+      await waitForText(t, 'Saved $expected new weigh-ins.');
     }
 
     await import(

@@ -51,7 +51,7 @@ Connected refresh stays tied to History entry and resume, because Progress shows
 
 Profile is a list in three groups (board 03). Each entry pushes the existing screen.
 
-`RoutineEditor` gains a browse mode for Profile. It reviews and saves routines to the library and has no action that returns a routine to Today. Applying a routine stays in Today, through Choose routine.
+`RoutineEditor` gains a browse mode for Profile. It reviews and saves routines to the library and has no action that returns a routine to Today. Reviewing a loaded routine's changed source keeps its original document as the save target; **New routine** clears the loaded routine and editor contents before composing a separate one. Applying a routine stays in Today, through Choose routine.
 
 Account and project shows the connected project ID when a connection session exists, then Sign out and Disconnect project as separate actions. Disconnect keeps its existing confirmation.
 

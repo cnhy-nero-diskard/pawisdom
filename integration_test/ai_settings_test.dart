@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'wait_for_text.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('saves, masks, rejects and removes an account Jev key', (
@@ -41,13 +43,13 @@ void main() {
     }
 
     await open(owner.uid);
-    expect(find.text('No key saved'), findsOneWidget);
+    await waitForText(t, 'No key saved');
 
     // Save a working key.
     await enter('tsk-working-key-abcd');
     expect(checked.last, 'tsk-working-key-abcd');
     expect(find.text('Key saved.'), findsOneWidget);
-    expect(find.text('••••abcd'), findsOneWidget);
+    await waitForText(t, '••••abcd');
     expect(find.textContaining('tsk-working'), findsNothing);
     expect(await readJevKey(owner.uid), 'tsk-working-key-abcd');
     expect(await accountKeySource()(), 'tsk-working-key-abcd');
@@ -59,7 +61,7 @@ void main() {
       find.text('Jev rejected this key. Nothing was saved.'),
       findsOneWidget,
     );
-    expect(find.text('••••abcd'), findsOneWidget);
+    await waitForText(t, '••••abcd');
     expect(await readJevKey(owner.uid), 'tsk-working-key-abcd');
 
     // Jev unreachable while saving.
@@ -69,13 +71,13 @@ void main() {
       find.text('Key saved, but Jev could not be reached to check it.'),
       findsOneWidget,
     );
-    expect(find.text('••••9876'), findsOneWidget);
+    await waitForText(t, '••••9876');
     expect(await readJevKey(owner.uid), 'tsk-unchecked-key-9876');
 
     // Remove the key.
     await t.tap(find.text('Remove key'));
     await t.pumpAndSettle();
-    expect(find.text('No key saved'), findsOneWidget);
+    await waitForText(t, 'No key saved');
     expect(await readJevKey(owner.uid), isNull);
     expect(await accountKeySource()(), isNull);
 
@@ -87,7 +89,7 @@ void main() {
     final other = (await FirebaseAuth.instance.signInAnonymously()).user!;
     expect(other.uid, isNot(owner.uid));
     await open(other.uid);
-    expect(find.text('No key saved'), findsOneWidget);
+    await waitForText(t, 'No key saved');
     expect(await accountKeySource()(), isNull);
     await expectLater(
       aiSettings(owner.uid).get(const GetOptions(source: Source.server)),

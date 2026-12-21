@@ -1,0 +1,165 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'connection/session.dart';
+import 'history.dart';
+import 'journal_components.dart';
+import 'journal_store.dart';
+import 'journal_theme.dart';
+import 'session_records.dart';
+import 'updates/settings.dart';
+
+enum Destination {
+  today('Today', Icons.calendar_today_outlined),
+  history('History', Icons.schedule),
+  progress('Progress', Icons.bar_chart),
+  profile('Profile', Icons.person_outline);
+
+  const Destination(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+class JournalShell extends StatefulWidget {
+  const JournalShell({
+    super.key,
+    required this.today,
+    required this.profile,
+    required this.store,
+    required this.records,
+    required this.refresh,
+  });
+  final Widget today, profile;
+  final JournalStore store;
+  final Stream<List<SessionRecord>> records;
+  final VoidCallback refresh;
+
+  @override
+  State<JournalShell> createState() => _JournalShellState();
+}
+
+class _JournalShellState extends State<JournalShell>
+    with WidgetsBindingObserver {
+  Destination page = Destination.today;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  bool get visible => ModalRoute.of(context)?.isCurrent == true;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        page == Destination.history &&
+        visible) {
+      widget.refresh();
+    }
+  }
+
+  void select(Destination next) {
+    if (page == next) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => page = next);
+    if (next == Destination.history) widget.refresh();
+  }
+
+  Widget tab(Destination destination) {
+    final selected = page == destination;
+    final roles = JournalRoles.of(context);
+    final color = selected ? Theme.of(context).colorScheme.primary : roles.ink;
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: InkWell(
+          key: ValueKey(destination.label),
+          onTap: () => select(destination),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(destination.icon, color: color),
+                const SizedBox(height: 4),
+                Text(
+                  destination.label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: color,
+                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: 48,
+                  height: 4,
+                  color: selected ? color : Colors.transparent,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            JournalHeader(page.label),
+            const UpdatePresenter(),
+            const TransferIndicator(),
+            if (ConnectionScope.maybeOf(context) case ConnectionSession(
+              :final String message,
+              :final dismiss,
+            ))
+              JournalBanner(message, dismiss: dismiss),
+            Expanded(
+              child: StreamBuilder(
+                stream: widget.records,
+                builder: (context, snapshot) => IndexedStack(
+                  index: page.index,
+                  children: [
+                    ExcludeFocus(
+                      excluding: page != Destination.today,
+                      child: widget.today,
+                    ),
+                    for (final progress in [false, true])
+                      History(
+                        store: widget.store,
+                        snapshot: snapshot,
+                        progress: progress,
+                        onToday: () => select(Destination.today),
+                      ),
+                    widget.profile,
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Divider(height: 1),
+            Row(children: Destination.values.map(tab).toList()),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -230,6 +230,13 @@ class UpdateState extends State<UpdateHost> with WidgetsBindingObserver {
     }
   }
 
+  void presentWhenCurrent(BuildContext origin) {
+    if (ModalRoute.isCurrentOf(origin) != true) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && origin.mounted) present(origin);
+    });
+  }
+
   Future<void> present(BuildContext origin) async {
     if (showing ||
         checking ||
@@ -237,6 +244,7 @@ class UpdateState extends State<UpdateHost> with WidgetsBindingObserver {
         installing ||
         !safe ||
         !origin.mounted ||
+        ModalRoute.isCurrentOf(context) != true ||
         ModalRoute.of(origin)?.isCurrent != true) {
       return;
     }
@@ -362,11 +370,7 @@ class UpdateSettings extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: host.changes,
       builder: (context, _, _) {
-        if (ModalRoute.isCurrentOf(context) == true) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (host.mounted && context.mounted) host.present(context);
-          });
-        }
+        host.presentWhenCurrent(context);
         if (host.transfer case final job?) {
           final percent = host.total == null
               ? null
@@ -434,6 +438,112 @@ class UpdateSettings extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// Listens independently of the selected tab. The settings route also presents
+/// manual results while it covers the shell.
+class UpdatePresenter extends StatelessWidget {
+  const UpdatePresenter({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final host = UpdateHost.of(context);
+    if (host == null || !host.available) return const SizedBox.shrink();
+    return ValueListenableBuilder<int>(
+      valueListenable: host.changes,
+      builder: (context, _, _) {
+        host.presentWhenCurrent(context);
+        return const SizedBox.shrink();
+      },
+    );
+  }
+}
+
+class TransferIndicator extends StatelessWidget {
+  const TransferIndicator({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final host = UpdateHost.of(context);
+    if (host == null || !host.available) return const SizedBox.shrink();
+    return ValueListenableBuilder<int>(
+      valueListenable: host.changes,
+      builder: (context, _, _) {
+        final job = host.transfer;
+        if (job == null && !host.installing) return const SizedBox.shrink();
+        final total = host.total;
+        final progress = total == null || total <= 0
+            ? '${host.received ~/ 1024} KB'
+            : '${(100 * host.received / total).floor()}%';
+        final colors = Theme.of(context).colorScheme;
+        return ColoredBox(
+          color: colors.primaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    job == null
+                        ? 'Installing update…'
+                        : 'Downloading · $progress',
+                    style: TextStyle(color: colors.onPrimaryContainer),
+                  ),
+                ),
+                if (job != null)
+                  TextButton(
+                    onPressed: job.cancel,
+                    child: const Text('Cancel'),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class AppUpdates extends StatelessWidget {
+  const AppUpdates({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final host = UpdateHost.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('App updates')),
+      body: host == null || !host.available
+          ? const Center(
+              child: Text('Update checks are unavailable in this build.'),
+            )
+          : ValueListenableBuilder<int>(
+              valueListenable: host.changes,
+              builder: (context, _, _) => ListView(
+                children: [
+                  const UpdatePresenter(),
+                  const TransferIndicator(),
+                  if (host.checking) const LinearProgressIndicator(),
+                  if (host.transfer == null &&
+                      !host.installing &&
+                      !host.checking) ...[
+                    ListTile(
+                      title: const Text('Check for updates'),
+                      onTap: () => host.check(requested: true),
+                    ),
+                    if (!host.safe &&
+                        (host.offer != null || host.message != null))
+                      ListTile(
+                        title: const Text('View update details'),
+                        onTap: () => host.viewDeferredDetails(context),
+                      ),
+                    if (host.downloaded != null)
+                      ListTile(
+                        title: const Text('Resume update'),
+                        onTap: host.resumeInstall,
+                      ),
+                  ],
+                ],
+              ),
+            ),
     );
   }
 }

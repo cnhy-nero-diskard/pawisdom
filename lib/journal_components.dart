@@ -98,10 +98,12 @@ class JournalRow extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.selected = false,
+    this.icon,
   });
   final String label;
   final VoidCallback? onPressed;
   final bool selected;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -127,7 +129,9 @@ class JournalRow extends StatelessWidget {
           ),
           child: Row(
             children: [
+              if (icon != null) ...[Icon(icon), const SizedBox(width: 16)],
               Expanded(child: Text(label)),
+              if (icon != null) const Icon(Icons.chevron_right),
               if (selected) const Icon(Icons.check),
             ],
           ),
