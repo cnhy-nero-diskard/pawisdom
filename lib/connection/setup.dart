@@ -254,7 +254,7 @@ class _SetupState extends State<Setup> {
               child: TextButton(onPressed: cancel, child: const Text('Cancel')),
             ),
           ] else ...[
-            const Text(
+            Text(
               'Pawisdom keeps your journal in a Firebase project you own. '
               'Connect the project whose Android app is $appPackage. Only the '
               'project ID, project number, app ID and API key are kept, on '

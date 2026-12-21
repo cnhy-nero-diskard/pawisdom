@@ -47,6 +47,7 @@ android {
     defaultConfig {
         // Final; the release key and Firebase registrations depend on it (app-identity spec).
         applicationId = "dev.diskard.pawisdom"
+        manifestPlaceholders["appLabel"] = "Pawisdom"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -72,6 +73,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Pawisdom Debug"
+        }
+        getByName("profile") {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Pawisdom Debug"
+        }
         release {
             // No debug fallback: without the release key, checkReleaseSigning stops the build.
             signingConfig = if (releaseSigningProblem == null) signingConfigs.getByName("release") else null
