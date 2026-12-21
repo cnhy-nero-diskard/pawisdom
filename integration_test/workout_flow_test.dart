@@ -62,6 +62,9 @@ void main() {
       Future<void> text(String label, {double delta = 220}) =>
           press(find.text(label), delta: delta);
       Future<void> tab(String name) => press(find.byKey(ValueKey(name)));
+      final pasteRoutine = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'Paste routine',
+      );
       await tab('Profile');
       await text('Import workout notes');
       await t.enterText(
@@ -76,7 +79,7 @@ void main() {
       await tab('Today');
       await text('Choose routine');
       await t.enterText(
-        find.byType(TextField).first,
+        pasteRoutine,
         'Bench press\nCable row @ Tower B / wrist handles',
       );
       await text('Review exercises');
@@ -117,7 +120,7 @@ void main() {
         await tab(destination);
         if (destination == 'Profile') {
           await text('Routines');
-          await t.enterText(find.byType(TextField).first, 'Leg press');
+          await t.enterText(pasteRoutine, 'Leg press');
           await text('Review exercises');
           expect(find.text('Save and use routine'), findsNothing);
           await text('Save routine');
@@ -155,6 +158,38 @@ void main() {
           expect(items.single['exercise'], 'Edited row');
           expect(items.single['station'], 'Tower B');
           expect(items.single['attachment'], 'wrist handles');
+
+          await text('Routines');
+          await text('Push day');
+          await t.enterText(pasteRoutine, 'Bench press\nDips');
+          await text('Review exercises');
+          await text('Save routine');
+          final revised = await store.owner
+              .collection('routines')
+              .where('name', isEqualTo: 'Push day')
+              .get(const GetOptions(source: Source.server));
+          expect(revised.docs, hasLength(1));
+          expect(revised.docs.single.id, existing.id);
+          expect(
+            (revised.docs.single.data()['items'] as List)
+                .map((item) => item['exercise'])
+                .toList(),
+            ['Bench press', 'Dips'],
+          );
+
+          await text('Routines');
+          await text('Push day');
+          await text('New routine');
+          expect(t.widget<TextField>(pasteRoutine).controller!.text, '');
+          await t.enterText(pasteRoutine, 'Deadlift');
+          await text('Review exercises');
+          await text('Save routine');
+          final separate = await store.owner
+              .collection('routines')
+              .where('name', isEqualTo: 'Deadlift')
+              .get(const GetOptions(source: Source.server));
+          expect(separate.docs, hasLength(1));
+          expect(separate.docs.single.id, isNot(existing.id));
         }
         await tab('Today');
         expect(

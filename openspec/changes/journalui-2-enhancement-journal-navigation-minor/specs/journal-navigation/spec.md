@@ -43,6 +43,17 @@ Profile SHALL group routines, gym equipment and personal shorthand under Trainin
 - **WHEN** the user opens Routines from Profile and reviews or saves a different routine
 - **THEN** Today's routine, active exercise and note are unchanged
 
+#### Scenario: Revise a saved routine's exercises
+- **GIVEN** a saved routine is open in Routines from Profile
+- **WHEN** the user changes its source, selects Review exercises and saves
+- **THEN** the existing routine document is updated with the reviewed exercises
+- **AND** no duplicate routine is created
+
+#### Scenario: Start a separate routine while editing a saved one
+- **GIVEN** a saved routine is open in Routines from Profile
+- **WHEN** the user selects New routine
+- **THEN** the loaded routine, name, source and items are cleared before a separate routine is composed
+
 #### Scenario: Separate sign-out and disconnect
 - **WHEN** a user of a build that connects to a user-chosen Firebase project opens Account and project
 - **THEN** the connected project is identified, Sign out and Disconnect project are separate actions, and disconnecting still asks for confirmation

@@ -54,9 +54,19 @@ class _RoutineEditorState extends State<RoutineEditor> {
                 'One exercise per line, optionally @ station / attachment',
           ),
         ),
+        if (editing != null)
+          TextButton(
+            onPressed: () => setState(() {
+              editing = null;
+              name.clear();
+              paste.clear();
+              rows = [];
+              error = null;
+            }),
+            child: const Text('New routine'),
+          ),
         OutlinedButton(
           onPressed: () => setState(() {
-            editing = null;
             rows = routineRows(paste.text, widget.gym, () => library.doc().id);
           }),
           child: const Text('Review exercises'),

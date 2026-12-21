@@ -21,6 +21,7 @@
 - [x] 4.2 Add a browse mode to `RoutineEditor` for Profile, without the use action. Verify with an integration test that reviewing and saving a routine from Profile leaves Today's routine, active exercise and note unchanged.
 - [x] 4.3 Build Account and project with the project ID, Sign out and Disconnect project. Verify with `disconnect_test.dart`, updated for the new path, that disconnect still confirms and sign-out stays separate.
 - [x] 4.4 Update the integration selectors that used app-bar tooltips or tab icons, and update the README wherever it refers to app-bar icons (for example "the sparkle icon in the app bar"). Verify that the integration suites pass on the emulator and that a README search for "app bar" finds no stale directions.
+- [x] 4.5 Keep a loaded routine's original document as the save target after reviewing changed source, and provide New routine to explicitly clear it. Cover revised-source saves and the New routine path in `integration_test/workout_flow_test.dart`.
 
 ## 5. Updates
 
