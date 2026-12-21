@@ -63,6 +63,22 @@ class JournalHeader extends StatelessWidget {
   }
 }
 
+/// The same outline for editable, validated and dropdown fields.
+class JournalInput extends InputDecoration {
+  const JournalInput({
+    required super.labelText,
+    super.hintText,
+    super.errorText,
+    super.focusedBorder,
+    super.helperText,
+  }) : super(
+         border: const OutlineInputBorder(),
+         errorMaxLines: 4,
+         helperMaxLines: 3,
+         hintMaxLines: 3,
+       );
+}
+
 class JournalField extends StatelessWidget {
   const JournalField(
     this.label, {
@@ -80,11 +96,9 @@ class JournalField extends StatelessWidget {
   Widget build(BuildContext context) => TextField(
     controller: controller,
     enabled: enabled,
-    decoration: InputDecoration(
+    decoration: JournalInput(
       labelText: label,
       errorText: error,
-      errorMaxLines: 4,
-      border: const OutlineInputBorder(),
       focusedBorder: OutlineInputBorder(
         borderSide: BorderSide(color: JournalRoles.of(context).focus, width: 3),
       ),
