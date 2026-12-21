@@ -11,7 +11,8 @@ import 'package:material_ui/material_ui.dart';
 Widget history(JournalStore store) => StreamBuilder(
   key: UniqueKey(),
   stream: sessionRecords(store),
-  builder: (_, snapshot) => History(store: store, snapshot: snapshot),
+  builder: (_, snapshot) =>
+      History(onToday: () {}, store: store, snapshot: snapshot),
 );
 
 void main() {

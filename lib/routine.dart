@@ -7,7 +7,13 @@ import 'interpretation.dart';
 import 'journal_store.dart';
 
 class RoutineEditor extends StatefulWidget {
-  const RoutineEditor({super.key, required this.store, required this.gym});
+  const RoutineEditor({
+    super.key,
+    required this.store,
+    required this.gym,
+    this.browse = false,
+  });
+  final bool browse;
   final JournalStore store;
   final List<Json> gym;
   @override
@@ -31,7 +37,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
   ]);
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Choose routine')),
+    appBar: AppBar(title: Text(widget.browse ? 'Routines' : 'Choose routine')),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -158,9 +164,15 @@ class _RoutineEditorState extends State<RoutineEditor> {
                       );
                     }),
               );
-              choose(rows);
+              if (widget.browse) {
+                Navigator.pop(context);
+              } else {
+                choose(rows);
+              }
             },
-            child: const Text('Save and use routine'),
+            child: Text(
+              widget.browse ? 'Save routine' : 'Save and use routine',
+            ),
           ),
         ],
         StreamBuilder(
@@ -175,7 +187,19 @@ class _RoutineEditorState extends State<RoutineEditor> {
                         .map((i) => i['exercise'])
                         .join(' · '),
                   ),
-                  onTap: () => choose(List<Json>.from(doc.data()['items'])),
+                  onTap: () {
+                    final data = doc.data();
+                    final items = List<Json>.from(data['items']);
+                    if (!widget.browse) return choose(items);
+                    setState(() {
+                      name.text = data['name'];
+                      paste.text = data['source'] ?? '';
+                      rows = [
+                        for (final item in items)
+                          {...item, 'id': library.doc().id},
+                      ];
+                    });
+                  },
                 ),
             ],
           ),

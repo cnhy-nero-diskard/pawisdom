@@ -10,9 +10,13 @@ import 'package:pawisdom/connection/record.dart';
 import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/connection/session.dart';
 import 'package:pawisdom/decisions.dart';
+import 'package:pawisdom/ai_settings.dart';
+import 'package:pawisdom/guidance.dart';
+import 'package:pawisdom/rest_timer.dart';
 import 'package:pawisdom/interpretation.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/main.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:pawisdom/model.dart';
 
 const line = 'Bench press 10kg 12rps (easy)';
@@ -78,6 +82,7 @@ void main() {
   Future<void> open(WidgetTester t) async {
     await t.pumpWidget(
       MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: ConnectionScope(session: session, child: const AuthGate()),
       ),
     );
@@ -98,9 +103,27 @@ void main() {
     await t.enterText(field, text);
   }
 
-  Future<void> disconnect(WidgetTester t) async {
-    await t.tap(find.byTooltip('Disconnect project'));
+  Future<void> accountSettings(WidgetTester t) async {
+    await t.tap(find.byKey(const ValueKey('Profile')));
     await t.pumpAndSettle();
+    final account = find.text('Account and project');
+    await t.scrollUntilVisible(
+      account,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.ensureVisible(account);
+    await t.tap(account);
+    await t.pumpAndSettle();
+    expect(find.text(session.projectId), findsOneWidget);
+    expect(find.text('Sign out'), findsOneWidget);
+  }
+
+  Future<void> disconnect(WidgetTester t) async {
+    await accountSettings(t);
+    await t.tap(find.text('Disconnect project'));
+    await t.pumpAndSettle();
+    expect(find.text('Disconnect ${session.projectId}?'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Disconnect'));
     await settle(
       t,
@@ -108,6 +131,101 @@ void main() {
           session.stage == DisconnectStage.kept ||
           session.stage == DisconnectStage.disconnecting,
     );
+  }
+
+  Future<void> tab(WidgetTester t, String name) async {
+    await t.tap(find.byKey(ValueKey(name)));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets(
+    'sign out keeps the project and starts the next account with a clean journal',
+    (t) async {
+      await store.sessions.doc().set({
+        'original': 'Private record',
+        'source': 'Workout note',
+      });
+      await saveJevKey(store, 'fixture-only-ABCD');
+      await store.draft.set({
+        'id': 'private-session',
+        'started': Timestamp.now(),
+        'items': routineRows('Private exercise', [], () => 'selected'),
+        'activeId': 'selected',
+        'lines': [
+          {'id': 'line', 'revision': 1, 'text': 'Private draft'},
+        ],
+      });
+      await open(t);
+      await t.pumpAndSettle();
+      expect(find.text('Private draft'), findsWidgets);
+      expect(t.widget<ChoiceChip>(find.byType(ChoiceChip)).selected, isTrue);
+      await t.ensureVisible(find.text('Rest'));
+      await t.tap(find.text('Rest'));
+      await t.pumpAndSettle();
+      expect(find.textContaining(RegExp(r'^1:\d\d$')), findsOneWidget);
+      await tab(t, 'History');
+      expect(find.text('Private record'), findsOneWidget);
+      await accountSettings(t);
+      await t.tap(find.text('Sign out'));
+      await settle(t, () => find.text('Sign in').evaluate().isNotEmpty);
+      expect(saved, isEmpty);
+      expect(restarts, 0);
+      expect(find.text('Account and project'), findsNothing);
+      final next = (await services.auth.signInAnonymously()).user!;
+      expect(next.uid, isNot(store.owner.id));
+      await settle(t, () => find.text('90 s').evaluate().isNotEmpty);
+      expect(
+        t.widget<RestTimer>(find.byType(RestTimer)).owner,
+        JournalStore(next.uid).localKey,
+      );
+      expect(find.text('Private draft'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.text('Choose routine'), findsOneWidget);
+      await tab(t, 'History');
+      expect(find.text('Go to Today'), findsOneWidget);
+      expect(find.text('Private record'), findsNothing);
+      await tab(t, 'Profile');
+      final ai = find.text('AI settings');
+      await t.ensureVisible(ai);
+      await t.tap(ai);
+      await t.pumpAndSettle();
+      expect(find.text('No key saved'), findsOneWidget);
+      expect(find.text('••••ABCD'), findsNothing);
+    },
+  );
+
+  for (final action in ['disconnect', 'sign out']) {
+    testWidgets('$action disposes an open detail and all hidden destinations', (
+      t,
+    ) async {
+      await store.sessions.doc().set({
+        'original': 'Private record',
+        'source': 'Workout note',
+      });
+      await open(t);
+      await t.pumpAndSettle();
+      await type(t, 'Private draft');
+      await tab(t, 'History');
+      await t.tap(find.text('Private record'));
+      await t.pumpAndSettle();
+      expect(find.text('Record detail'), findsOneWidget);
+      if (action == 'disconnect') {
+        expect(await session.disconnect(), isTrue);
+        await settle(t, () => find.byType(Disconnecting).evaluate().isNotEmpty);
+      } else {
+        await services.auth.signOut();
+        await settle(t, () => find.text('Sign in').evaluate().isNotEmpty);
+      }
+      expect(find.byType(JournalHome, skipOffstage: false), findsNothing);
+      expect(find.byType(RestTimer, skipOffstage: false), findsNothing);
+      for (final label in [
+        'Record detail',
+        'Private draft',
+        'Private record',
+      ]) {
+        expect(find.text(label, skipOffstage: false), findsNothing);
+      }
+    });
   }
 
   Future<Json?> draftAnnotation() async {

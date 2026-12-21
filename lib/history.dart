@@ -9,6 +9,7 @@ import 'interpretation.dart';
 import 'review.dart';
 import 'model.dart';
 import 'history_progress.dart';
+import 'journal_components.dart';
 import 'session_records.dart';
 import 'health.dart';
 
@@ -18,44 +19,46 @@ String dateLabel(dynamic timestamp) {
   return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 
-class History extends StatefulWidget {
-  const History({super.key, required this.store, required this.snapshot});
+class History extends StatelessWidget {
+  const History({
+    super.key,
+    required this.store,
+    required this.snapshot,
+    required this.onToday,
+    this.progress = false,
+  });
+  final VoidCallback onToday;
+  final bool progress;
   final AsyncSnapshot<List<SessionRecord>> snapshot;
   final JournalStore store;
 
   @override
-  State<History> createState() => _HistoryState();
-}
-
-class _HistoryState extends State<History> {
-  bool progress = false;
-  JournalStore get store => widget.store;
-  @override
   Widget build(BuildContext context) {
-    final snapshot = widget.snapshot;
     if (snapshot.hasError) {
-      return const Center(child: Text('Unable to load history.'));
+      return Center(
+        child: Text(
+          progress ? 'Unable to load progress.' : 'Unable to load history.',
+        ),
+      );
     }
     if (!snapshot.hasData) {
       return const Center(child: CircularProgressIndicator());
     }
     final docs = snapshot.requireData;
     if (docs.isEmpty) {
-      return const Center(child: Text('No finished workouts yet.'));
+      return EmptyRecords(progress: progress, onToday: onToday);
     }
     return ListView(
-      padding: const EdgeInsets.all(12),
+      key: PageStorageKey(progress ? 'progress' : 'history'),
+      primary: false,
+      padding: const EdgeInsets.all(16),
       children: [
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Timeline')),
-            ButtonSegment(value: true, label: Text('Progress')),
-          ],
-          selected: {progress},
-          onSelectionChanged: (v) => setState(() => progress = v.first),
-        ),
         if (progress)
-          HistoryProgress(store: store, records: [for (final d in docs) d.data])
+          HistoryProgress(
+            store: store,
+            onToday: onToday,
+            records: [for (final d in docs) d.data],
+          )
         else
           for (final doc in docs)
             ListTile(
@@ -80,6 +83,42 @@ class _HistoryState extends State<History> {
   }
 }
 
+class EmptyRecords extends StatelessWidget {
+  const EmptyRecords({
+    super.key,
+    required this.progress,
+    required this.onToday,
+  });
+  final bool progress;
+  final VoidCallback onToday;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
+    child: Column(
+      children: [
+        CircleAvatar(
+          radius: 36,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          child: Icon(progress ? Icons.bar_chart : Icons.schedule, size: 36),
+        ),
+        const SizedBox(height: 16),
+        DefaultTextStyle.merge(
+          textAlign: TextAlign.center,
+          child: JournalNotice(
+            JournalStatus.empty,
+            progress
+                ? 'Add weigh-ins or log sets with weights and reps to track changes over time.'
+                : 'Finish a workout on Today to see it here.',
+          ),
+        ),
+        const SizedBox(height: 24),
+        FilledButton(onPressed: onToday, child: const Text('Go to Today')),
+      ],
+    ),
+  );
+}
+
 class SessionDetail extends StatelessWidget {
   const SessionDetail({super.key, required this.store, required this.id});
   final JournalStore store;
@@ -92,6 +131,7 @@ class SessionDetail extends StatelessWidget {
   }) async {
     String label = data['label'] ?? '';
     final accepted = await showDialog<bool>(
+      useRootNavigator: false,
       context: context,
       builder: (c) => AlertDialog(
         title: Text(remove ? 'Remove connected workout?' : 'Activity label'),
@@ -200,6 +240,7 @@ class SessionDetail extends StatelessWidget {
   Future<void> recovery(BuildContext context) async {
     var note = '';
     final value = await showDialog<String>(
+      useRootNavigator: false,
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Recovery note'),

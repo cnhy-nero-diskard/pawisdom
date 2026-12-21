@@ -24,7 +24,10 @@ dev install -r build/app/outputs/flutter-apk/app-debug.apk >/dev/null || exit 1
 # Checks B's own state for the shared UID: none of A's.
 expect_b_alone() { # label
   wait_text '90 s' && pass "$1: B has its own rest duration"
-  tap 'AI settings' && wait_text $'Jev API key\nNo key saved' && pass "$1: B has no AI key"
+  wait_text 'Choose routine' && pass "$1: no routine is selected"
+  if grep -q 'Project A draft' "$work/ui.xml"; then fail "$1: A's draft is visible"; else pass "$1: no draft from A"; fi
+  tap 'History' && wait_text 'Go to Today' && pass "$1: the timeline is empty"
+  profile_setting 'AI settings' && wait_text $'Jev API key\nNo key saved' && pass "$1: B has no AI key"
   dev shell input keyevent 4
 }
 
@@ -36,7 +39,7 @@ create_account "owner-a-$run@example.com"
 type_into 'Workout note' 'Row 10kg 12rps'
 dev shell input keyevent 4
 first="$(pid)"
-tap 'Disconnect project' && tap 'Disconnect'
+disconnect_from_journal
 expect_setup_after_disconnect demo-pawisdom-a 'A disconnected'
 [[ "$(pid)" != "$first" ]] && pass 'setup runs in a fresh process' || fail 'setup reused the journal process'
 open_project b
@@ -46,7 +49,7 @@ create_account "owner-b-$run@example.com"
 ui
 if [[ -z "$(find_text 'Row 10kg 12rps')" ]]; then pass "B shows none of A's journal"; else fail "B shows A's note"; fi
 second="$(pid)"
-tap 'Disconnect project' && tap 'Disconnect'
+disconnect_from_journal
 expect_setup_after_disconnect demo-pawisdom-b 'B disconnected'
 open_project a
 expect_bound_only demo-pawisdom-a 'A again'
@@ -88,7 +91,7 @@ create_account "legacy-$run@example.com"
 type_into 'Workout note' 'Legacy cache note'
 dev shell input keyevent 4
 wait_text 'Legacy cache note'
-tap 'Disconnect project' && tap 'Disconnect'
+disconnect_from_journal
 wait_text 'Connect Firebase' 90
 expect_phase 'disconnected -' 'old-format disconnect'
 expect_persistence demo-pawisdom-a 'old-format disconnect'
@@ -140,8 +143,22 @@ uid="same-$run"
 # the same UID in both demo projects. Firestore keeps each project's data apart.
 create_user demo-fitness-journal "$uid" "same-$run@example.com"
 set_document demo-pawisdom-a "users/$uid/settings/ai" '{"typesafeApiKey":{"stringValue":"jev-test-key-AAAA"}}'
+set_document demo-pawisdom-a "users/$uid/sessions/sample" '{"original":{"stringValue":"Project A record"},"source":{"stringValue":"Workout note"}}'
+set_document demo-pawisdom-a "users/$uid/state/draft" '{
+  "id":{"stringValue":"draft-a"},
+  "started":{"timestampValue":"2026-01-01T00:00:00Z"},
+  "activeId":{"stringValue":"exercise-a"},
+  "items":{"arrayValue":{"values":[{"mapValue":{"fields":{
+    "id":{"stringValue":"exercise-a"},"exercise":{"stringValue":"Row"},
+    "station":{"stringValue":""},"attachment":{"stringValue":""},"movement":{"stringValue":""}
+  }}}]}},
+  "lines":{"arrayValue":{"values":[{"mapValue":{"fields":{
+    "id":{"stringValue":"line-a"},"text":{"stringValue":"Project A draft"},"revision":{"integerValue":"1"}
+  }}}]}}
+}'
 open_project a
 sign_in "same-$run@example.com"
+wait_text 'Change routine' && wait_text 'Project A draft' && pass 'A shows its own draft and routine'
 set_rest_duration 45
 wait_text '45 s' && pass 'A saves its rest duration'
 if prefs rest | grep -qx "duration/demo-pawisdom-a/$uid=45"; then
@@ -149,9 +166,11 @@ if prefs rest | grep -qx "duration/demo-pawisdom-a/$uid=45"; then
 else
   fail "A's rest duration is not keyed by project and UID: $(prefs rest | tr '\n' ' ')"
 fi
-tap 'AI settings' && wait_text $'Jev API key\n••••AAAA' && pass "A shows its own AI key"
+tap 'History' && ui
+if grep -q 'Project A record' "$work/ui.xml"; then pass 'A shows its record'; else fail 'Missing record in A'; fi
+profile_setting 'AI settings' && wait_text $'Jev API key\n••••AAAA' && pass "A shows its own AI key"
 dev shell input keyevent 4
-tap 'Disconnect project' && tap 'Disconnect'
+disconnect_from_journal
 expect_setup_after_disconnect demo-pawisdom-a 'A with the shared UID'
 if prefs rest | grep -q 'demo-pawisdom-a/'; then fail "A's rest state outlived its disconnect"; else pass "disconnect removed A's rest state"; fi
 open_project b

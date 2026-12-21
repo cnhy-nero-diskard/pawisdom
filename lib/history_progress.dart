@@ -11,8 +11,10 @@ class HistoryProgress extends StatelessWidget {
     super.key,
     required this.store,
     required this.records,
+    required this.onToday,
   });
   final JournalStore store;
+  final VoidCallback onToday;
   final List<Json> records;
 
   @override
@@ -32,6 +34,15 @@ class HistoryProgress extends StatelessWidget {
     final readings = records
         .where((r) => r['kind'] == 'weight' && r['date'] != null)
         .toList();
+    final lifts = [
+      for (final setup in setups.values)
+        if (comparableResults(records, setup) case final results
+            when results.isNotEmpty)
+          (setup, results),
+    ];
+    if (readings.isEmpty && lifts.isEmpty) {
+      return EmptyRecords(progress: true, onToday: onToday);
+    }
     void open(String id) => Navigator.push(
       context,
       MaterialPageRoute(
@@ -66,40 +77,32 @@ class HistoryProgress extends StatelessWidget {
             onTap: () => open(r['id']),
           ),
         Text('Lifting progress', style: Theme.of(context).textTheme.titleLarge),
-        for (final setup in setups.values)
-          if (comparableResults(records, setup) case final results
-              when results.isNotEmpty)
-            ExpansionTile(
-              title: Text(setup['exercise']),
-              subtitle: Text(
-                [
-                  setup['station'],
-                  setup['attachment'],
-                ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
-              ),
-              children: [
-                for (final (index, r) in results.indexed)
-                  ListTile(
-                    title: Text(targetsText(r['sets'])),
-                    subtitle: Text(
-                      [
-                            dateLabel(r['date']),
-                            r['context'],
-                            if (index + 1 < results.length)
-                              ...repChanges(
-                                r['sets'],
-                                results[index + 1]['sets'],
-                              ),
-                          ]
-                          .whereType<String>()
-                          .where((s) => s.isNotEmpty)
-                          .join('\n'),
-                    ),
-                    onTap: () => open(r['session']),
-                  ),
-              ],
+        for (final (setup, results) in lifts)
+          ExpansionTile(
+            title: Text(setup['exercise']),
+            subtitle: Text(
+              [
+                setup['station'],
+                setup['attachment'],
+              ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
             ),
-        if (!setups.values.any((s) => comparableResults(records, s).isNotEmpty))
+            children: [
+              for (final (index, r) in results.indexed)
+                ListTile(
+                  title: Text(targetsText(r['sets'])),
+                  subtitle: Text(
+                    [
+                      dateLabel(r['date']),
+                      r['context'],
+                      if (index + 1 < results.length)
+                        ...repChanges(r['sets'], results[index + 1]['sets']),
+                    ].whereType<String>().where((s) => s.isNotEmpty).join('\n'),
+                  ),
+                  onTap: () => open(r['session']),
+                ),
+            ],
+          ),
+        if (lifts.isEmpty)
           const Text('No dated lifts with resolved sets and setup yet.'),
       ],
     );

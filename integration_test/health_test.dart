@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/health.dart';
@@ -75,6 +76,7 @@ void main() {
       );
       await t.tap(finish);
       await t.pumpAndSettle();
+      await t.pump(kDoubleTapTimeout);
       await t.tap(find.text('Finish workout'));
       await t.pumpAndSettle();
       final manual =

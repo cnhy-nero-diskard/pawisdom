@@ -38,9 +38,11 @@ below the header during a download. Its note is sample content for context.
 | AuthGate → account | All | Waiting, sign in, create account, validation, busy, failed | Update menu, switch project | main.dart, account.dart | 5 | — | — |
 | Account or journal → disconnect | Configured | Confirm, refused, disconnecting, failed | Confirmation dialog | connection/session.dart | 5 | — | — |
 | RestartActivity → launcher | Configured | Restart handoff | No interactive content | Android main/AndroidManifest.xml, RestartActivity.kt | 5 | — | — |
-| JournalHome → tabs and actions | All | Today, History, Progress, Profile, pending writes | Dismissible MaterialBanner | main.dart | 2 | [Navigation](navigation.html) | — |
+| JournalHome → tabs and actions | All | Today, History, Progress, Profile, pending writes | Dismissible JournalBanner | main.dart, journal_shell.dart | 2 | [Navigation](navigation.html) | — |
 | JournalHome → History and Progress | All | Empty, return to Today | — | history.dart, history_progress.dart | 2 | [Navigation](navigation.html) | — |
-| JournalHome → Profile | All | Training, Data, Settings | — | main.dart | 2 | [Navigation](navigation.html) | — |
+| JournalHome → Profile | All | Training, Data, Settings | — | profile.dart | 2 | [Navigation](navigation.html) | — |
+| Profile → Routines | All | Review and save to library | Save failure SnackBar | profile.dart, routine.dart | 2 | — | — |
+| Profile → Account and project | All | Sign out, project ID and disconnect when configured | Disconnect confirmation | profile.dart | 2 | — | — |
 | Today → workout note | All | Loading, failed, free, planned, typing, restoring, saving, finished | Finish SnackBar, system keyboard | live_note.dart | 3 | 02 | — |
 | Today → Choose routine | All | Paste, review, select, save, invalid | Dropdowns, save failure SnackBar | live_note.dart, routine.dart | 3 | — | — |
 | Today → plan | All | Last time, proposal, repeat, active, Hard, revision, complete | Starting targets dialog, invalid input | plan_panel.dart | 3 | — | — |
@@ -48,21 +50,21 @@ below the header during a download. Its note is sample content for context.
 | Today → observation | All | Workout or exercise, category, validation | Form dialog, dropdowns | live_note.dart, training_context.dart | 3 | — | — |
 | Today → rest | All | Idle, running, elapsed, alerts unavailable | Duration dialog, system notification permission | rest_timer.dart | 3 | 02 | — |
 | Rest → Android notification channel | Android | Enabled, blocked, rest complete, tap to reopen | System channel settings and notification layout | Android RestTimer.kt | 5 | — | — |
-| Today → personal shorthand | All | Edit, invalid, save | Rules dialog | review.dart | 3 | — | — |
+| Profile → personal shorthand | All | Edit, invalid, save | Rules dialog | review.dart | 3 | — | — |
 | Note or record → review interpretation | All | Pending, correct, alias, invalid, confirm | Review dialog | review.dart | 3 | — | — |
 | Today → Finish | All | Countdown, cancel, confirm, dismissed on route removal | Timed DialogRoute | live_note.dart, finish_confirmation.dart | 3 | 04 | — |
-| Journal → gym profile | All | Empty, stations, add, edit, invalid | Station dialog, unit menu, duplicate and save error SnackBars | main.dart, gym.dart | 3 | — | — |
+| Profile → gym equipment | All | Empty, stations, add, edit, invalid | Station dialog, unit menu, duplicate and save error SnackBars | profile.dart, gym.dart | 3 | — | — |
 | History → timeline | All | Loading, failed, empty, dated and undated records | — | history.dart | 4 | 03 | — |
-| History → progress | All | Weight chart and entries, lifting comparisons, no data | — | history_progress.dart, progress.dart | 4 | 03 | — |
+| Progress | All | Weight chart and entries, lifting comparisons, no data | — | history_progress.dart, progress.dart | 4 | 03 | — |
 | History, Progress, Last time or linked workout → record | All | Loading, missing, original, interpretation, context, recovery, heart data | Review unavailable SnackBar | history.dart, history_progress.dart, plan_panel.dart, health.dart | 4 | — | — |
 | Record → activity label or remove | All | Edit, confirm, cancel, failure | Label and removal dialogs, update error SnackBar | history.dart | 4 | — | — |
 | Record → recovery | All | Enter, save, cancel, failed | Recovery dialog and save error SnackBar | history.dart | 4 | — | — |
-| History → import workout notes | All | Paste, preview, select, approve, saved, failed | System keyboard | main.dart, import_notes.dart | 5 | — | — |
-| History → import weigh-ins | All | Input, mapping, units, dates, preview, errors, saved | Dropdowns, system file picker and keyboard | main.dart, weights.dart | 5 | 04 | — |
-| History → connected workouts | Android | Unavailable, off, denied, exercise allowed, optional heart access, refreshing, result | System Health Connect permissions | main.dart, health.dart | 5 | — | — |
+| Profile → import workout notes | All | Paste, preview, select, approve, saved, failed | System keyboard | profile.dart, import_notes.dart | 5 | — | — |
+| Profile → import weigh-ins | All | Input, mapping, units, dates, preview, errors, saved | Dropdowns, system file picker and keyboard | profile.dart, weights.dart | 5 | 04 | — |
+| Profile → connected workouts | Android | Unavailable, off, denied, exercise allowed, optional heart access, refreshing, result | System Health Connect permissions | profile.dart, health.dart | 5 | — | — |
 | Health rationale or HealthPermissionUsage alias → privacy | Android | Read disclosure | System permission host | Android main/AndroidManifest.xml, HealthPrivacyActivity.kt | 5 | — | — |
-| Journal → AI settings | All | Loading, absent, masked, save, replace, remove, failure | System keyboard | main.dart, ai_settings.dart | 5 | — | — |
-| Pre-login or journal → Settings | Public release | Check, busy, download, cancel, resume, deferred | PopupMenuButton and waiting SnackBar | updates/settings.dart | 2 | — | — |
+| Profile → AI settings | All | Loading, absent, masked, save, replace, remove, failure | System keyboard | profile.dart, ai_settings.dart | 5 | — | — |
+| Pre-login → Settings or Profile → App updates | Public release | Check, busy, download, cancel, resume, deferred | Pre-login menu, journal transfer indicator | updates/settings.dart | 2 | — | — |
 | Automatic or manual → update details | Public release | Current, offer, skip, later, retry, install, read-only while unsafe | Offer and deferred dialogs, result and updated SnackBars | updates/settings.dart | 5 | — | — |
 | Update → install | Public release | Ask, cancel, grant, return | Permission explanation dialog, system settings and package installer | updates/settings.dart, Android Updates.kt | 5 | — | — |
 | Any editable control | All | Focused, selection, input method visible | System keyboard and platform pickers, Flutter selection menu | EditableText via Material fields | 1 | — | — |

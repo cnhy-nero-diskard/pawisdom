@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pawisdom/connection/services.dart';
@@ -8,6 +9,8 @@ import 'package:pawisdom/rest_timer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'wait_for_text.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -58,8 +61,9 @@ void main() {
 
       Future<void> text(String label, {double delta = 220}) =>
           press(find.text(label), delta: delta);
-      await press(find.byIcon(Icons.history));
-      await press(find.byTooltip('Import workout notes'));
+      Future<void> tab(String name) => press(find.byKey(ValueKey(name)));
+      await tab('Profile');
+      await text('Import workout notes');
       await t.enterText(
         find.byType(TextField).first,
         '2026-09-01\nCable row tower B wrist handles 10kg 12rps (easy)',
@@ -69,7 +73,7 @@ void main() {
       expect(find.text('1 sessions saved'), findsOneWidget);
       await t.pageBack();
       await t.pumpAndSettle();
-      await press(find.byIcon(Icons.edit_note));
+      await tab('Today');
       await text('Choose routine');
       await t.enterText(
         find.byType(TextField).first,
@@ -109,7 +113,45 @@ void main() {
         t.widget<TextField>(note).controller!.text,
         'Cable row 10kg 9x8rps',
       );
-      expect(await deadline(), before);
+      for (final destination in ['History', 'Progress', 'Profile']) {
+        await tab(destination);
+        if (destination == 'Profile') {
+          await text('Routines');
+          await t.enterText(find.byType(TextField).first, 'Leg press');
+          await text('Review exercises');
+          expect(find.text('Save and use routine'), findsNothing);
+          await text('Save routine');
+          final library = await store.owner
+              .collection('routines')
+              .where('name', isEqualTo: 'Leg press')
+              .get();
+          expect(library.docs, hasLength(1));
+        }
+        await tab('Today');
+        expect(
+          t.widget<TextField>(note).controller!.text,
+          'Cable row 10kg 9x8rps',
+        );
+        await t.scrollUntilVisible(
+          find.text('Change routine'),
+          -240,
+          scrollable: find.byType(Scrollable).hitTestable().first,
+        );
+        final chips = t.widgetList<ChoiceChip>(find.byType(ChoiceChip));
+        expect(chips, hasLength(2));
+        expect(
+          (chips.singleWhere((c) => c.selected).label as Text).data,
+          contains('Cable row'),
+        );
+        await t.scrollUntilVisible(
+          note,
+          240,
+          scrollable: find.byType(Scrollable).hitTestable().first,
+        );
+        await t.pumpAndSettle();
+        expect(await deadline(), before);
+        expect(before, greaterThan(DateTime.now().millisecondsSinceEpoch));
+      }
       await text('Finish');
       final dialog = t.element(find.byType(AlertDialog));
       expect(JournalRoles.of(dialog).paper, JournalRoles.dark.paper);
@@ -117,19 +159,23 @@ void main() {
         Theme.of(dialog).dialogTheme.backgroundColor,
         JournalRoles.dark.paper,
       );
+      await t.pump(kDoubleTapTimeout);
       await text('Finish workout');
-      await press(find.byIcon(Icons.history));
+      expect(find.byType(AlertDialog), findsNothing);
+      await tab('History');
       await text('Cable row 10kg 9x8rps');
       expect(find.textContaining('10 kg × 9'), findsWidgets);
       await text('Add recovery note');
       await t.enterText(find.byType(TextField).last, 'Soreness the next day');
       await text('Save');
-      expect(find.text('Soreness the next day'), findsOneWidget);
+      await waitForText(t, 'Soreness the next day');
       await t.pageBack();
       await t.pumpAndSettle();
+      await waitForText(t, 'Soreness the next day');
       await text('Soreness the next day');
+      await waitForText(t, 'Open linked workout');
       await text('Open linked workout');
-      expect(find.text('Cable row 10kg 9x8rps'), findsOneWidget);
+      await waitForText(t, 'Cable row 10kg 9x8rps');
       final saved = await store.sessions
           .where('source', isEqualTo: 'Workout note')
           .get(const GetOptions(source: Source.server));

@@ -78,7 +78,7 @@ The app asks AI models to classify the phrases in a note line's comment, to prop
 
 When neither model answers, the line offers **Retry interpretation** and keeps its parsed values. The app calls both models directly from the phone. There is no hosted model service.
 
-**Jev key.** Each account pastes its own TypeSafe API key in **AI settings**, the sparkle icon in the app bar. The app checks the key with Jev and saves it only in that account's `users/{uid}/settings/ai` document. It shows only the last four characters. You can replace or remove the key there.
+**Jev key.** Each account pastes its own TypeSafe API key in **Profile → AI settings**. The app checks the key with Jev and saves it only in that account's `users/{uid}/settings/ai` document. It shows only the last four characters. You can replace or remove the key there.
 
 No key is compiled into any build, committed or given to CI. The release check (`tool/check_apk.sh`) fails any APK that contains your local Jev key. A future public release will carry no Firebase config or keys. It gets only the signing key, and it uses Gemini until the user saves a key. The git-ignored `typesafe.local.json` holds a key for the developer benchmark only. The app never reads it.
 
@@ -132,7 +132,7 @@ The Health Connect fixture check also accepts `HEALTH_FIXTURE_ORIGIN` as a Dart 
 
 ## Check for updates
 
-Public Android builds check GitHub for stable releases at launch, at most once every 24 hours. You can use **Settings → Check for updates** from setup, sign-in or the journal at any time. The check sends no Firebase credentials or workout data. Personal and debug builds skip it.
+Public Android builds check GitHub for stable releases at launch, at most once every 24 hours. You can use **Settings → Check for updates** from setup or sign-in, or **Profile → App updates → Check for updates** in the journal at any time. The check sends no Firebase credentials or workout data. Personal and debug builds skip it.
 
 Review the notes and choose **Later** to wait for the next eligible launch or **Skip this version** to wait for a higher build. A manual check can still find a skipped version. Prompts wait while you log a workout. Downloads require your approval, and Android asks separately before installing.
 

@@ -6,19 +6,15 @@ import 'package:flutter/foundation.dart';
 import 'updates/settings.dart';
 import 'updates/checks.dart';
 import 'account.dart';
-import 'ai_settings.dart';
 import 'connection/config.dart';
 import 'connection/generation.dart';
 import 'connection/services.dart';
 import 'connection/session.dart';
 import 'connection/startup.dart';
-import 'history.dart';
 import 'session_records.dart';
 import 'health.dart';
-import 'gym.dart';
-import 'weights.dart';
-import 'import_notes.dart';
-import 'rest_timer.dart';
+import 'profile.dart';
+import 'journal_shell.dart';
 import 'journal_store.dart';
 import 'live_note.dart';
 import 'journal_theme.dart';
@@ -148,7 +144,7 @@ class AuthGate extends StatelessWidget {
         return user == null
             ? const SignIn()
             : JournalHome(
-                key: ValueKey('${user.uid}/${generation?.number}'),
+                key: ValueKey((user.uid, session?.projectId, generation)),
                 uid: user.uid,
                 generation: generation,
               );
@@ -168,149 +164,34 @@ class JournalHome extends StatefulWidget {
   State<JournalHome> createState() => _JournalHomeState();
 }
 
-class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
+class _JournalHomeState extends State<JournalHome> {
+  late final store = JournalStore(widget.uid, generation: widget.generation);
+  late final records = sessionRecords(store);
   late final connection = ConnectedWorkouts(store);
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     connection.dispose();
     super.dispose();
   }
 
+  // Scope all detail routes to this account and connection generation.
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && page == 1) connection.refresh();
-  }
-
-  late final store = JournalStore(widget.uid, generation: widget.generation);
-  late final records = sessionRecords(store);
-  int page = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(page == 0 ? 'Today' : 'History'),
-        leading: UpdateHost.of(context)?.available == true
-            ? const UpdateSettings()
-            : null,
-        actions: [
-          if (page == 1)
-            IconButton(
-              tooltip: 'Connected workouts',
-              icon: const Icon(Icons.watch_outlined),
-              onPressed: () {
-                connection.status();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => HealthSettings(connection: connection),
-                  ),
-                );
-              },
-            ),
-          if (page == 1)
-            IconButton(
-              tooltip: 'Import weigh-ins',
-              icon: const Icon(Icons.monitor_weight_outlined),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => WeightImport(store: store)),
-              ),
-            ),
-          IconButton(
-            tooltip: 'Gym equipment',
-            icon: const Icon(Icons.fitness_center),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => GymProfile(store: store)),
-            ),
-          ),
-          if (page == 1)
-            IconButton(
-              tooltip: 'Import workout notes',
-              icon: const Icon(Icons.note_add_outlined),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => HistoricalImport(store: store),
-                ),
-              ),
-            ),
-          IconButton(
-            tooltip: 'AI settings',
-            icon: const Icon(Icons.auto_awesome_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => AiSettings(store: store)),
-            ),
-          ),
-          if (ConnectionScope.maybeOf(context) case final session?)
-            IconButton(
-              tooltip: 'Disconnect project',
-              icon: const Icon(Icons.link_off),
-              onPressed: () => confirmDisconnect(context, session),
-            ),
-          IconButton(
-            tooltip: 'Sign out',
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              final session = ConnectionScope.maybeOf(context);
-              if (session == null) {
-                await services.auth.signOut();
-              } else if (!await session.signOut(services.auth.signOut)) {
-                return;
-              }
-              await RestTimer.clear(store.localKey, '');
-            },
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (ConnectionScope.maybeOf(context) case ConnectionSession(
-              :final String message,
-              :final dismiss,
-            ))
-              MaterialBanner(
-                content: Text(message),
-                actions: [
-                  TextButton(onPressed: dismiss, child: const Text('OK')),
-                ],
-              ),
-            Expanded(
-              child: StreamBuilder(
-                stream: records,
-                builder: (context, snapshot) => IndexedStack(
-                  index: page,
-                  children: [
-                    LiveNote(store: store),
-                    History(store: store, snapshot: snapshot),
-                  ],
-                ),
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
+    onPopWithResult: (result) => navigator.currentState?.pop(result),
+    child: Navigator(
+      key: navigator,
+      onGenerateRoute: (_) => MaterialPageRoute(
+        builder: (_) => JournalShell(
+          store: store,
+          records: records,
+          refresh: connection.refresh,
+          today: LiveNote(store: store),
+          profile: Profile(store: store, connection: connection),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: page,
-        onDestinationSelected: (index) {
-          setState(() => page = index);
-          if (index == 1) connection.refresh();
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.edit_note), label: 'Today'),
-          NavigationDestination(icon: Icon(Icons.history), label: 'History'),
-        ],
-      ),
-    );
-  }
+    ),
+  );
+
+  final navigator = GlobalKey<NavigatorState>();
 }

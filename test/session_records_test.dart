@@ -44,6 +44,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: History(
+              onToday: () {},
               store: _Store(),
               snapshot: AsyncSnapshot.withData(ConnectionState.active, records),
             ),

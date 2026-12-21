@@ -19,6 +19,7 @@ Future<Json?> editRules(BuildContext context, Json current) {
       .join('\n');
   String? error;
   return showDialog<Json>(
+    useRootNavigator: false,
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
@@ -137,6 +138,7 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
     'origin': value == null ? 'unknown' : 'confirmed',
   };
   return showDialog<Json>(
+    useRootNavigator: false,
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(

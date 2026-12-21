@@ -264,6 +264,7 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
   }
 
   UpdateState? updates;
+  bool workoutGuard() => logging;
   bool get logging =>
       !ready ||
       pending ||
@@ -280,12 +281,13 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     updates = UpdateHost.of(context);
-    updates?.workout = () => logging;
+    updates?.workout = workoutGuard;
   }
 
   @override
   void dispose() {
-    updates?.workout = null;
+    // A replacement journal may already have registered its own guard.
+    if (updates?.workout == workoutGuard) updates?.workout = null;
     debounce?.cancel();
     pendingSubscription.cancel();
     gymSubscription.cancel();
@@ -304,13 +306,6 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
     'lines': lines,
     'observations': observations,
   };
-
-  Future<void> configureRules() async {
-    final next = await editRules(context, rules);
-    if (next == null || !mounted) return;
-    setState(() => rules = next);
-    unawaited(writer.set(rulesRef, next).catchError(showProblem));
-  }
 
   Future<void> correct(String id) async {
     final current = annotations[id]!;
@@ -643,10 +638,6 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
               child: const Text('Retry interpretation'),
             ),
         ],
-        TextButton(
-          onPressed: configureRules,
-          child: const Text('Personal shorthand'),
-        ),
         if (pending) const Text('Saved on this device · waiting to sync'),
         FilledButton(
           onPressed: ready && !confirming && note.text.trim().isNotEmpty
