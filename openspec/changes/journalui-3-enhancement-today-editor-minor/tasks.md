@@ -25,7 +25,7 @@
 
 ## 4. Integration check
 
-- [ ] 4.1 Run `flutter analyze`, `flutter test` and the Android integration suites, then walk one guided workout on the emulator: choose a routine, accept a target, rest, type during rest, swap an exercise and finish. Verify the saved session matches the note and that the timer never restarts.
+- [x] 4.1 Run `flutter analyze`, `flutter test` and the Android integration suites, then walk one guided workout on the emulator: choose a routine, accept a target, rest, type during rest, swap an exercise and finish. Verify the saved session matches the note and that the timer never restarts.
 
 ## Workflow follow-up
 

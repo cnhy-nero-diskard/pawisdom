@@ -178,7 +178,14 @@ void main() {
       expect(find.text('Account and project'), findsNothing);
       final next = (await services.auth.signInAnonymously()).user!;
       expect(next.uid, isNot(store.owner.id));
-      await settle(t, () => find.text('90 s').evaluate().isNotEmpty);
+      final rest = find.widgetWithText(FilledButton, 'Rest');
+      await settle(
+        t,
+        () =>
+            rest.evaluate().isNotEmpty &&
+            t.widget<FilledButton>(rest).onPressed != null,
+      );
+      expect(find.text('1:30'), findsOneWidget);
       expect(
         t.widget<RestTimer>(find.byType(RestTimer)).owner,
         JournalStore(next.uid).localKey,
