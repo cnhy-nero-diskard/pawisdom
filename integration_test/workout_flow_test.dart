@@ -126,6 +126,35 @@ void main() {
               .where('name', isEqualTo: 'Leg press')
               .get();
           expect(library.docs, hasLength(1));
+
+          final existing = store.owner.collection('routines').doc('existing');
+          await store.writer.set(existing, {
+            'name': 'Push day',
+            'source': 'Cable row @ Tower B / wrist handles',
+            'items': [
+              {
+                'id': 'existing-item',
+                'exercise': 'Cable row',
+                'station': 'Tower B',
+                'attachment': 'wrist handles',
+                'movement': 'pull',
+              },
+            ],
+          });
+          await text('Routines');
+          await text('Push day');
+          await t.enterText(find.byType(TextFormField).first, 'Edited row');
+          await text('Save routine');
+          final saved = await store.owner
+              .collection('routines')
+              .where('name', isEqualTo: 'Push day')
+              .get(const GetOptions(source: Source.server));
+          expect(saved.docs, hasLength(1));
+          expect(saved.docs.single.id, existing.id);
+          final items = saved.docs.single.data()['items'] as List;
+          expect(items.single['exercise'], 'Edited row');
+          expect(items.single['station'], 'Tower B');
+          expect(items.single['attachment'], 'wrist handles');
         }
         await tab('Today');
         expect(

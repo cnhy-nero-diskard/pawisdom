@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'guidance.dart';
@@ -23,6 +24,7 @@ class RoutineEditor extends StatefulWidget {
 class _RoutineEditorState extends State<RoutineEditor> {
   final paste = TextEditingController(), name = TextEditingController();
   List<Json> rows = [];
+  DocumentReference<Fields>? editing;
   String? error;
   late final library = widget.store.owner.collection('routines');
   @override
@@ -53,13 +55,10 @@ class _RoutineEditorState extends State<RoutineEditor> {
           ),
         ),
         OutlinedButton(
-          onPressed: () => setState(
-            () => rows = routineRows(
-              paste.text,
-              widget.gym,
-              () => library.doc().id,
-            ),
-          ),
+          onPressed: () => setState(() {
+            editing = null;
+            rows = routineRows(paste.text, widget.gym, () => library.doc().id);
+          }),
           child: const Text('Review exercises'),
         ),
         if (rows.isNotEmpty) ...[
@@ -146,7 +145,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                 );
                 return;
               }
-              final ref = library.doc();
+              final ref = editing ?? library.doc();
               final title = name.text.trim().isEmpty
                   ? rows.first['exercise']
                   : name.text.trim();
@@ -192,6 +191,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                     final items = List<Json>.from(data['items']);
                     if (!widget.browse) return choose(items);
                     setState(() {
+                      editing = doc.reference;
                       name.text = data['name'];
                       paste.text = data['source'] ?? '';
                       rows = [
