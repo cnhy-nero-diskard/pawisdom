@@ -2,7 +2,7 @@
 
 ## 1. References
 
-- [ ] 1.1 Owner checkpoint: prepare light and dark references for the shell, the empty History and Progress states, and Profile, starting from board 03, then get the owner's approval. Verify the inventory records the references and the approval.
+- [x] 1.1 Owner checkpoint: prepare light and dark references for the shell, the empty History and Progress states, and Profile, starting from board 03, then get the owner's approval. Verify the inventory records the references and the approval.
 
 ## 2. Shared record read
 

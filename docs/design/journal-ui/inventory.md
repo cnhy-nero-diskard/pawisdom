@@ -16,6 +16,13 @@ Open the file locally with the repository fonts. Approval covers the header,
 field, row, metric, source row, status notice, footer, dialog, sheet, banner
 and transient feedback. Individual screen approvals remain separate.
 
+## Journal navigation
+
+The owner approved the [light and dark navigation studies](navigation.html)
+on 2026-12-21. Based on board 03, they cover the four selected tab states, empty History
+and Progress, and Profile. Today illustrates the shared transfer controls
+below the header during a download. Its note is sample content for context.
+
 | Entry path | Build mode | States | Overlays | Source file | Owning change | Reference | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | App root | All | System light and dark | Shared route defaults | main.dart | 1 | 01 D | — |
@@ -31,7 +38,9 @@ and transient feedback. Individual screen approvals remain separate.
 | AuthGate → account | All | Waiting, sign in, create account, validation, busy, failed | Update menu, switch project | main.dart, account.dart | 5 | — | — |
 | Account or journal → disconnect | Configured | Confirm, refused, disconnecting, failed | Confirmation dialog | connection/session.dart | 5 | — | — |
 | RestartActivity → launcher | Configured | Restart handoff | No interactive content | Android main/AndroidManifest.xml, RestartActivity.kt | 5 | — | — |
-| JournalHome → tabs and actions | All | Today, History, sign out, pending writes | Dismissible MaterialBanner | main.dart | 2 | 03 | — |
+| JournalHome → tabs and actions | All | Today, History, Progress, Profile, pending writes | Dismissible MaterialBanner | main.dart | 2 | [Navigation](navigation.html) | — |
+| JournalHome → History and Progress | All | Empty, return to Today | — | history.dart, history_progress.dart | 2 | [Navigation](navigation.html) | — |
+| JournalHome → Profile | All | Training, Data, Settings | — | main.dart | 2 | [Navigation](navigation.html) | — |
 | Today → workout note | All | Loading, failed, free, planned, typing, restoring, saving, finished | Finish SnackBar, system keyboard | live_note.dart | 3 | 02 | — |
 | Today → Choose routine | All | Paste, review, select, save, invalid | Dropdowns, save failure SnackBar | live_note.dart, routine.dart | 3 | — | — |
 | Today → plan | All | Last time, proposal, repeat, active, Hard, revision, complete | Starting targets dialog, invalid input | plan_panel.dart | 3 | — | — |
