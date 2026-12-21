@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke-tests a public release APK before it is published:
+# Smoke-tests the release package, overriding the shared helper’s debug package:
 #   1. the public gate: tool/check_apk.sh --public must pass. A personal build, or any APK with
 #      Firebase configuration, a Jev key, a debug token or another signer, stops here, before
 #      a device is touched.
@@ -38,6 +38,7 @@ echo
 echo "== Fresh start"
 # shellcheck source=tool/device_checks.sh
 source "$tool/device_checks.sh"
+pkg=dev.diskard.pawisdom
 if [[ "$(dev shell getprop ro.kernel.qemu | tr -d '\r')" != 1 &&
   "$(dev shell getprop ro.boot.qemu | tr -d '\r')" != 1 ]]; then
   echo "$serial is not an emulator. This check uninstalls Pawisdom and its data, so it runs only on an emulator." >&2
