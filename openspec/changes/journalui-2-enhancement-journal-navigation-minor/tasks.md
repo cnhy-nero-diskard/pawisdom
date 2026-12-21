@@ -6,7 +6,7 @@
 
 ## 2. Shared record read
 
-- [ ] 2.1 Extract the sorted, filtered session read from `History` into a shell-owned source used by History and Progress. Verify with history tests for removed records, newest-first order, undated batch and source order, and the waiting-to-sync label.
+- [x] 2.1 Extract the sorted, filtered session read from `History` into a shell-owned source used by History and Progress. Verify with history tests for removed records, newest-first order, undated batch and source order, and the waiting-to-sync label.
 
 ## 3. Shell
 

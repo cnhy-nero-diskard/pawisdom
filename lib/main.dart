@@ -13,6 +13,7 @@ import 'connection/services.dart';
 import 'connection/session.dart';
 import 'connection/startup.dart';
 import 'history.dart';
+import 'session_records.dart';
 import 'health.dart';
 import 'gym.dart';
 import 'weights.dart';
@@ -188,6 +189,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
   }
 
   late final store = JournalStore(widget.uid, generation: widget.generation);
+  late final records = sessionRecords(store);
   int page = 0;
 
   @override
@@ -284,12 +286,15 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
                 ],
               ),
             Expanded(
-              child: IndexedStack(
-                index: page,
-                children: [
-                  LiveNote(store: store),
-                  History(store: store),
-                ],
+              child: StreamBuilder(
+                stream: records,
+                builder: (context, snapshot) => IndexedStack(
+                  index: page,
+                  children: [
+                    LiveNote(store: store),
+                    History(store: store, snapshot: snapshot),
+                  ],
+                ),
               ),
             ),
           ],

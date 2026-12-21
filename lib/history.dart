@@ -9,6 +9,7 @@ import 'interpretation.dart';
 import 'review.dart';
 import 'model.dart';
 import 'history_progress.dart';
+import 'session_records.dart';
 import 'health.dart';
 
 String dateLabel(dynamic timestamp) {
@@ -18,7 +19,8 @@ String dateLabel(dynamic timestamp) {
 }
 
 class History extends StatefulWidget {
-  const History({super.key, required this.store});
+  const History({super.key, required this.store, required this.snapshot});
+  final AsyncSnapshot<List<SessionRecord>> snapshot;
   final JournalStore store;
 
   @override
@@ -30,79 +32,50 @@ class _HistoryState extends State<History> {
   JournalStore get store => widget.store;
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder(
-      stream: store.sessions.snapshots(includeMetadataChanges: true),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Center(child: Text('Unable to load history.'));
-        }
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final docs =
-            snapshot.requireData.docs
-                .where((d) => d.data()['removed'] != true)
-                .toList()
-              ..sort((a, b) {
-                final first =
-                    (a.data()['date'] as Timestamp?)?.microsecondsSinceEpoch ??
-                    -1;
-                final second =
-                    (b.data()['date'] as Timestamp?)?.microsecondsSinceEpoch ??
-                    -1;
-                if (first == second && first == -1) {
-                  final batch = (a.data()['batchId'] ?? '')
-                      .toString()
-                      .compareTo((b.data()['batchId'] ?? '').toString());
-                  if (batch != 0) return batch;
-                  return (a.data()['sourceOrder'] as int? ?? 0).compareTo(
-                    b.data()['sourceOrder'] as int? ?? 0,
-                  );
-                }
-                return second.compareTo(first);
-              });
-        if (docs.isEmpty) {
-          return const Center(child: Text('No finished workouts yet.'));
-        }
-        return ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Timeline')),
-                ButtonSegment(value: true, label: Text('Progress')),
-              ],
-              selected: {progress},
-              onSelectionChanged: (v) => setState(() => progress = v.first),
-            ),
-            if (progress)
-              HistoryProgress(
-                store: store,
-                records: [
-                  for (final d in docs) {...d.data(), 'id': d.id},
-                ],
-              )
-            else
-              for (final doc in docs)
-                ListTile(
-                  title: Text(
-                    doc.data()['label'] ?? doc.data()['original'] ?? 'Workout',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    "${dateLabel(doc.data()['date'])} · ${doc.data()['source']}${doc.metadata.hasPendingWrites ? ' · waiting to sync' : ''}",
-                  ),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => SessionDetail(store: store, id: doc.id),
-                    ),
-                  ),
-                ),
+    final snapshot = widget.snapshot;
+    if (snapshot.hasError) {
+      return const Center(child: Text('Unable to load history.'));
+    }
+    if (!snapshot.hasData) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final docs = snapshot.requireData;
+    if (docs.isEmpty) {
+      return const Center(child: Text('No finished workouts yet.'));
+    }
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Timeline')),
+            ButtonSegment(value: true, label: Text('Progress')),
           ],
-        );
-      },
+          selected: {progress},
+          onSelectionChanged: (v) => setState(() => progress = v.first),
+        ),
+        if (progress)
+          HistoryProgress(store: store, records: [for (final d in docs) d.data])
+        else
+          for (final doc in docs)
+            ListTile(
+              title: Text(
+                doc.data['label'] ?? doc.data['original'] ?? 'Workout',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                "${dateLabel(doc.data['date'])} · ${doc.data['source']}${doc.pending ? ' · waiting to sync' : ''}",
+              ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      SessionDetail(store: store, id: doc.data['id']),
+                ),
+              ),
+            ),
+      ],
     );
   }
 }
