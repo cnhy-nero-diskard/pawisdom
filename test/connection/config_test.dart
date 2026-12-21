@@ -10,6 +10,27 @@ Matcher refuses(String fragment) => throwsA(
 );
 
 void main() {
+  test('only release builds use the release package', () {
+    expect(packageFor(release: true), 'dev.diskard.pawisdom');
+    expect(packageFor(release: false), 'dev.diskard.pawisdom.debug');
+  });
+
+  test(
+    'debug setup selects the debug client even when release comes first',
+    () {
+      final source = googleServices(
+        clients: [
+          client(
+            package: 'dev.diskard.pawisdom',
+            appId: '1:$fixtureNumber:android:abcd',
+          ),
+          client(package: 'dev.diskard.pawisdom.debug'),
+        ],
+      );
+      expect(parseGoogleServices(source), fixtureConfig);
+    },
+  );
+
   test('reads the four values for the Pawisdom client', () {
     expect(parseGoogleServices(googleServices()), fixtureConfig);
   });

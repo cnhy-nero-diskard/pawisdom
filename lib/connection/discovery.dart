@@ -11,7 +11,7 @@ const firebaseReadonly = 'https://www.googleapis.com/auth/firebase.readonly';
 
 /// Why discovery stopped. Messages never include tokens or configuration.
 class DiscoveryProblem implements Exception {
-  const DiscoveryProblem._(this.message);
+  const DiscoveryProblem._(this._message);
   const DiscoveryProblem.denied()
     : this._('Google access was not granted. Nothing was saved.');
   const DiscoveryProblem.unavailable()
@@ -28,15 +28,15 @@ class DiscoveryProblem implements Exception {
     : this._('Could not reach Firebase. Check your connection and try again.');
   const DiscoveryProblem.noProjects()
     : this._('This Google account cannot open any Firebase projects.');
-  const DiscoveryProblem.noApp()
-    : this._(
-        'This project has no Android app for $appPackage. Register the app '
-        'in the Firebase console, then try again.',
-      );
+  const DiscoveryProblem.noApp() : this._(null);
   const DiscoveryProblem.malformed()
     : this._('Firebase sent a response Pawisdom could not read.');
 
-  final String message;
+  final String? _message;
+  String get message =>
+      _message ??
+      'This project has no Android app for $appPackage. Register the app '
+          'in the Firebase console, then try again.';
 
   @override
   String toString() => message;
@@ -265,7 +265,7 @@ class DiscoverySession {
           .where((a) => a.packageName == appPackage)
           .toList();
       if (apps.isEmpty) throw const DiscoveryProblem.noApp();
-      if (apps.length > 1) throw const ConfigProblem.ambiguous();
+      if (apps.length > 1) throw ConfigProblem.ambiguous();
       final app = apps.single;
       final config = matchSelection(
         await api.config(project.projectId, app.appId),
