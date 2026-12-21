@@ -13,9 +13,16 @@ import 'package:material_ui/material_ui.dart';
 
 /// Stands in for Jev and Gemini, so the suite needs no key or live model.
 class FakeDecider implements Decider {
+  bool failNext = false;
+  int calls = 0;
   @override
   Future<Decision> decide(DecisionRequest request) async {
-    expect(request.state, {'note_line': 'Bench press 10kg 12rps (easy)'});
+    calls++;
+    expectSync(request.state, {'note_line': 'Bench press 10kg 12rps (easy)'});
+    if (failNext) {
+      failNext = false;
+      throw StateError('offline');
+    }
     return const Decision({
       'observation_0': YesNoAnswer(0.95),
       'kind_0': ChoiceAnswer('effort', 0.9),
@@ -75,6 +82,65 @@ void main() {
       expect(reviewed['annotation']['exercise']['value'], 'Bench press');
       expect(reviewed['annotation']['context']['effort'], 'easy');
       expect(reviewed['annotation']['context']['model'], 'fake-decider');
+    },
+  );
+
+  testWidgets(
+    'offline draft keeps sync separate from retry and preserves focus',
+    (t) async {
+      await connectEmulators();
+      final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
+      final store = JournalStore(user.uid);
+      final db = FirebaseFirestore.instance;
+      final fake = FakeDecider()..failNext = true;
+      decider = fake;
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.light),
+          home: Scaffold(body: LiveNote(store: store)),
+        ),
+      );
+      Future<void> wait(Finder target) async {
+        for (var i = 0; i < 100 && target.evaluate().isEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(target, findsOneWidget);
+      }
+
+      final note = find.byType(TextField);
+      await wait(note);
+      await db.disableNetwork();
+      try {
+        const text = 'Bench press 10kg 12rps (easy)';
+        await t.enterText(note, text);
+        final editable = t.widget<EditableText>(find.byType(EditableText));
+        final selection = editable.controller.selection;
+        final offline = find.textContaining('waiting to sync');
+        await wait(offline);
+        final retry = find.text('Retry interpretation');
+        await wait(retry);
+        expect(editable.focusNode.hasFocus, isTrue);
+        expect(editable.controller.selection, selection);
+        expect(fake.calls, 1);
+        final button = find.widgetWithText(TextButton, 'Retry interpretation');
+        await t.ensureVisible(button);
+        await t.pumpAndSettle();
+        expect(retry.hitTestable(), findsOneWidget);
+        await t.tap(button);
+        await t.pumpAndSettle();
+        expect(fake.calls, 2);
+        await wait(find.textContaining('via fake-decider'));
+        expect(offline, findsOneWidget);
+        expect(editable.controller.text, text);
+        expect(editable.controller.selection, selection);
+        expect(editable.focusNode.hasFocus, isTrue);
+      } finally {
+        await db.enableNetwork();
+      }
+      await db.waitForPendingWrites();
+      await t.pumpAndSettle();
+      expect(find.textContaining('waiting to sync'), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
     },
   );
 }

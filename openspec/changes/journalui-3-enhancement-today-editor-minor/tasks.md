@@ -20,8 +20,8 @@
 
 - [x] 3.1 Present exercise order, Next, swaps, Last time, starting targets, proposals and revisions as decided in design decision 3. Verify with guidance, swap and progression tests that a pending proposal shows its reason with Accept target and Repeat last time without expanding anything, and cover accepting, repeating, deferring, a busy station, unavailable evidence, retry and no suitable substitute.
 - [x] 3.2 Restyle routine paste, preview, reuse and selection, and the gym equipment and station forms. Verify duplicate errors, long names, aliases, attachments and increments in widget tests.
-- [ ] 3.3 Restyle training context entry, inline interpretations, corrections and personal shorthand. Verify that `integration_test/pending_review_test.dart` and the interpretation tests cover the model that answered, unresolved fields, aliases, stale results, retry and the separate offline save status, and that no asynchronous update moves focus.
-- [ ] 3.4 Restyle the finish confirmation and the completion feedback. Verify that `test/finish_confirmation_test.dart` and `integration_test/finish_confirmation_test.dart` still cover timeout, Continue workout, dismissal, backgrounding, repeated taps and one save, including a standalone sport note.
+- [x] 3.3 Restyle training context entry, inline interpretations, corrections and personal shorthand. Verify that `integration_test/pending_review_test.dart` and the interpretation tests cover the model that answered, unresolved fields, aliases, stale results, retry and the separate offline save status, and that no asynchronous update moves focus.
+- [x] 3.4 Restyle the finish confirmation and the completion feedback. Verify that `test/finish_confirmation_test.dart` and `integration_test/finish_confirmation_test.dart` still cover timeout, Continue workout, dismissal, backgrounding, repeated taps and one save, including a standalone sport note.
 
 ## 4. Integration check
 

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'journal_components.dart';
 import 'journal_store.dart';
 
 class ObservationForm extends StatefulWidget {
@@ -35,10 +36,12 @@ class _ObservationFormState extends State<ObservationForm> {
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          spacing: 14,
           children: [
             DropdownButtonFormField<String>(
+              itemHeight: null,
               initialValue: line ?? '',
-              decoration: const InputDecoration(labelText: 'Attach to'),
+              decoration: const JournalInput(labelText: 'Attach to'),
               isExpanded: true,
               items: [
                 const DropdownMenuItem(value: '', child: Text('Workout')),
@@ -54,6 +57,9 @@ class _ObservationFormState extends State<ObservationForm> {
             ),
             DropdownButtonFormField<String>(
               initialValue: when,
+              isExpanded: true,
+              itemHeight: null,
+              decoration: const JournalInput(labelText: 'Timing'),
               items: [
                 for (final value in [
                   'Before workout',
@@ -65,23 +71,19 @@ class _ObservationFormState extends State<ObservationForm> {
               onChanged: (v) => when = v!,
             ),
             TextField(
-              decoration: const InputDecoration(labelText: 'Effort'),
+              decoration: const JournalInput(labelText: 'Effort'),
               onChanged: (v) => effort = v,
             ),
             TextField(
-              decoration: const InputDecoration(
-                labelText: 'Before · BPM or zone',
-              ),
+              decoration: const JournalInput(labelText: 'Before · BPM or zone'),
               onChanged: (v) => before = v,
             ),
             TextField(
-              decoration: const InputDecoration(
-                labelText: 'After · BPM or zone',
-              ),
+              decoration: const JournalInput(labelText: 'After · BPM or zone'),
               onChanged: (v) => after = v,
             ),
             TextField(
-              decoration: const InputDecoration(labelText: 'Observation'),
+              decoration: const JournalInput(labelText: 'Observation'),
               maxLines: null,
               onChanged: (v) => note = v,
             ),

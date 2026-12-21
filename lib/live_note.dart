@@ -497,8 +497,7 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
       started = DateTime.now();
       sessionId = widget.store.sessions.doc().id;
     });
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Workout finished')));
+    showJournalFeedback(context, 'Workout finished');
   }
 
   @override
@@ -526,44 +525,55 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (problem != null) Text(problem!),
+        if (problem != null) JournalNotice(JournalStatus.error, problem!),
+        if (pending)
+          const JournalNotice(
+            JournalStatus.warning,
+            'Saved on this device · waiting to sync',
+          ),
         for (final observation in observations)
           Text(observationText(observation)),
-        TextButton(
-          onPressed: ready ? addContext : null,
-          child: const Text('Add training context'),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: addContext,
+              icon: const Icon(Icons.add),
+              label: const Text('Training context'),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Flexible(child: Text('Interpretations')),
+                PopupMenuButton<String>(
+                  tooltip: 'Interpretation settings',
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'rules',
+                      child: Text('Personal shorthand'),
+                    ),
+                  ],
+                  onSelected: (_) async {
+                    final next = await editRules(context, rules);
+                    if (mounted && next != null) {
+                      unawaited(
+                        writer.set(rulesRef, next).catchError(showProblem),
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
-        for (final entry in annotations.entries) ...[
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              entry.value['annotation']['exercise']['value'] ??
-                  'Unresolved exercise',
-            ),
-            subtitle: Text(
-              [
-                setSummary(entry.value['annotation']),
-                ...entry.value['annotation']['review'],
-                entry.value['annotation']['comment'],
-                previewText(entry.value['annotation']),
-                if (entry.value['state'] == 'pending') 'Interpretation pending',
-                if (entry.value['state'] == 'reviewed') 'Reviewed',
-              ].whereType<String>().where((s) => s.isNotEmpty).join('\n'),
-            ),
-            trailing: IconButton(
-              tooltip: 'Correct interpretation',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => correct(entry.key),
-            ),
+        for (final entry in annotations.entries)
+          InterpretationRow(
+            key: ValueKey(entry.key),
+            entry: entry.value,
+            correct: () => correct(entry.key),
+            retry: () => preview(lines.firstWhere((l) => l['id'] == entry.key)),
           ),
-          if (entry.value['state'] == 'retry')
-            TextButton(
-              onPressed: () =>
-                  preview(lines.firstWhere((l) => l['id'] == entry.key)),
-              child: const Text('Retry interpretation'),
-            ),
-        ],
-        if (pending) const Text('Saved on this device · waiting to sync'),
       ],
     );
     final actions = [

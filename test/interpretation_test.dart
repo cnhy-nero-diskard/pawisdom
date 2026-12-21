@@ -1,3 +1,6 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:pawisdom/journal_theme.dart';
+import 'package:pawisdom/review.dart';
 import 'package:pawisdom/interpretation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -72,4 +75,43 @@ void main() {
       2,
     );
   });
+
+  testWidgets(
+    'inline review shows unresolved fields and preserves the alias source',
+    (t) async {
+      final annotation = interpret('Row 10kg').toJson();
+      Json? corrected;
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.dark),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => InterpretationRow(
+                entry: {'annotation': annotation, 'state': 'suggested'},
+                correct: () async =>
+                    corrected = await correctAnnotation(context, annotation),
+                retry: () => fail('unexpected retry'),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('Reps open'), findsOneWidget);
+      await t.tap(find.byTooltip('Correct interpretation'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextFormField).first, 'Seated row');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await t.pumpAndSettle();
+      final alias = find.text('Save exercise name as an alias');
+      await t.ensureVisible(alias);
+      await t.pumpAndSettle();
+      await t.tap(alias);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Confirm'));
+      await t.pumpAndSettle();
+      expect(corrected!['alias'], 'Row');
+      expect(corrected!['annotation']['exercise']['value'], 'Seated row');
+      expect(corrected!['annotation']['sets'].first['reps']['value'], isNull);
+    },
+  );
 }

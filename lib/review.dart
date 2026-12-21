@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'journal_components.dart';
 import 'interpretation.dart';
+import 'model.dart';
 
 String setSummary(Json a) => (a['sets'] as List? ?? [])
     .map(
@@ -27,29 +29,30 @@ Future<Json?> editRules(BuildContext context, Json current) {
         scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          spacing: 14,
           children: [
             TextFormField(
               initialValue: sets,
-              decoration: const InputDecoration(labelText: 'Default sets'),
+              decoration: const JournalInput(labelText: 'Default sets'),
               onChanged: (v) => sets = v,
             ),
             TextFormField(
               initialValue: reps,
-              decoration: const InputDecoration(
+              decoration: const JournalInput(
                 labelText: 'Default reps (optional)',
               ),
               onChanged: (v) => reps = v,
             ),
             TextFormField(
               initialValue: unit,
-              decoration: const InputDecoration(
+              decoration: const JournalInput(
                 labelText: 'Default unit (kg, lb or blank)',
               ),
               onChanged: (v) => unit = v.trim().toLowerCase(),
             ),
             TextFormField(
               initialValue: warmup,
-              decoration: const InputDecoration(
+              decoration: const JournalInput(
                 labelText: 'Usual warm-up minutes',
               ),
               onChanged: (v) => warmup = v,
@@ -57,13 +60,13 @@ Future<Json?> editRules(BuildContext context, Json current) {
             TextFormField(
               initialValue: aliases,
               maxLines: null,
-              decoration: const InputDecoration(
+              decoration: const JournalInput(
                 labelText: 'Aliases',
                 hintText: 'nickname = exercise, one per line',
               ),
               onChanged: (v) => aliases = v,
             ),
-            if (error != null) Text(error!),
+            if (error != null) JournalNotice(JournalStatus.error, error!),
           ],
         ),
         actions: [
@@ -146,26 +149,27 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
         scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          spacing: 14,
           children: [
             TextFormField(
               initialValue: exercise,
-              decoration: const InputDecoration(labelText: 'Exercise'),
+              decoration: const JournalInput(labelText: 'Exercise'),
               onChanged: (v) => exercise = v.trim(),
             ),
             TextFormField(
               initialValue: station,
-              decoration: const InputDecoration(labelText: 'Station or setup'),
+              decoration: const JournalInput(labelText: 'Station or setup'),
               onChanged: (v) => station = v.trim(),
             ),
             TextFormField(
               initialValue: handle,
-              decoration: const InputDecoration(labelText: 'Attachment'),
+              decoration: const JournalInput(labelText: 'Attachment'),
               onChanged: (v) => handle = v.trim(),
             ),
             TextFormField(
               initialValue: values,
               maxLines: null,
-              decoration: const InputDecoration(
+              decoration: const JournalInput(
                 labelText: 'Sets · weight unit × reps',
                 hintText: '20 kg × 12',
               ),
@@ -174,13 +178,13 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
             TextFormField(
               initialValue: comment,
               maxLines: null,
-              decoration: const InputDecoration(labelText: 'Comment'),
+              decoration: const JournalInput(labelText: 'Comment'),
               onChanged: (v) => comment = v,
             ),
             for (final field in ['effort', 'during', 'after'])
               TextFormField(
                 initialValue: reported[field] ?? '',
-                decoration: InputDecoration(
+                decoration: JournalInput(
                   labelText: {
                     'effort': 'Effort',
                     'during': 'During exercise',
@@ -194,7 +198,7 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
               onChanged: (v) => update(() => saveAlias = v!),
               title: const Text('Save exercise name as an alias'),
             ),
-            if (error != null) Text(error!),
+            if (error != null) JournalNotice(JournalStatus.error, error!),
           ],
         ),
         actions: [
@@ -245,4 +249,58 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
       ),
     ),
   );
+}
+
+class InterpretationRow extends StatelessWidget {
+  const InterpretationRow({
+    super.key,
+    required this.entry,
+    required this.correct,
+    required this.retry,
+  });
+  final Json entry;
+  final VoidCallback correct, retry;
+  @override
+  Widget build(BuildContext context) {
+    final a = entry['annotation'] as Json;
+    final summary = [
+      setSummary(a),
+      a['comment'],
+      previewText(a),
+    ].whereType<String>().where((v) => v.isNotEmpty).join('\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                a['exercise']['value'] ?? 'Unresolved exercise',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Correct interpretation',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: correct,
+            ),
+          ],
+        ),
+        if (summary.isNotEmpty) Text(summary),
+        for (final warning in a['review'])
+          JournalNotice(JournalStatus.warning, warning),
+        if (entry['state'] == 'pending')
+          const JournalNotice(JournalStatus.loading, 'Interpretation pending'),
+        if (entry['state'] == 'reviewed')
+          const JournalNotice(JournalStatus.success, 'Reviewed'),
+        if (entry['state'] == 'retry')
+          JournalRow(
+            'Retry interpretation',
+            icon: Icons.refresh,
+            onPressed: retry,
+          ),
+      ],
+    );
+  }
 }
