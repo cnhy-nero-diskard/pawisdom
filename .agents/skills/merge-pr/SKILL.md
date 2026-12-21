@@ -1,6 +1,6 @@
 ---
 name: merge-pr
-description: Verify and merge a Pawisdom GitHub pull request into main, and complete a stable release only on an explicit request. Use whenever asked to merge a PR, including "merge PR 20" or "merge, no release", and for release requests such as "merge and release minor" or "release patch", including bump requests during or following a merge. Check OpenSpec implementation and verification before merging, even when CI is green.
+description: Verify and merge a Pawisdom GitHub pull request into main or an explicitly confirmed integration branch, and complete a stable release only on an explicit request. Use whenever asked to merge a PR, including "merge PR 20" or "merge, no release", and for release requests such as "merge and release minor" or "release patch", including bump requests during or following a merge. Check OpenSpec implementation and verification before merging, even when CI is green.
 license: MIT
 compatibility: Requires Git, authenticated GitHub CLI, and OpenSpec for associated changes.
 ---
@@ -18,7 +18,7 @@ Determine the requested scope before starting and update it when the user follow
 ## 1. Identify the PR and read its scope
 
 - Verify `origin` points to the intended Pawisdom repository. Use the PR number or URL the user gave; otherwise list open PRs targeting `main` and ask which one to merge. Never auto-select.
-- Read the PR body, changed paths, state, draft status, base, head SHA, and reviews. Only merge an open, non-draft PR targeting `main`. Report conflicts or blocking reviews instead of bypassing them.
+- Read the PR body, changed paths, state, draft status, base, head SHA, and reviews. Only merge an open, non-draft PR. Accept `main` as the default base; for a non-`main` integration branch, name the exact configured base and get explicit user confirmation before making changes or merging, unless the user already named that branch as the destination. If the intended destination and configured base differ, stop and report the mismatch; do not retarget the PR. Report conflicts or blocking reviews instead of bypassing them.
 - Match OpenSpec changes by the PR body, changed `openspec/changes/` paths, or head branch name (strip a leading `type/` if present). Look under `openspec/changes/archive/` too. Inspect the files at the PR head, not a possibly stale local branch. If no change is associated, say so and confirm before merging. If the association is ambiguous, ask which changes apply.
 
 ## 2. Gate on implementation and verification
@@ -31,14 +31,14 @@ Determine the requested scope before starting and update it when the user follow
 ## 3. Merge the verified head
 
 - Review `gh pr checks <number>` and confirm the current head has passing `Flutter`, `Firestore rules`, and `Backend` CI jobs, plus any other required checks. For queued or pending checks, run `gh pr checks <number> --watch` and continue automatically when they pass. After a push, allow time for checks to register. Recheck the head SHA and all required results after watching. If the head changed, repeat verification for the new head. Stop on failed or cancelled required checks, persistently missing results or a blocker requiring intervention. Report the affected checks and run links. Do not enable auto-merge or bypass branch protection.
-- Reconfirm the PR is open, ready, and targeting `main`. Merge using the verified head SHA:
+- Reconfirm the PR is open, ready, and still targeting the verified base. For a release version PR, that base must be `main`. If the base changed, stop and reverify the destination and checks before proceeding. Merge using the verified head SHA:
 
   ```bash
   gh pr merge <number> --merge --match-head-commit <verified-head-sha>
   ```
 
   Use squash or rebase only if requested. Do not delete branches. If GitHub rejects the merge, report the blocker rather than retrying with weaker checks.
-- Verify GitHub reports `MERGED`. Report the merge SHA, what was synced or archived, and any explicitly accepted gaps. Do not bump a version, push a tag or publish a release as part of a merge. If the user explicitly asked for a release, continue with section 4 once the merge is verified; otherwise stop here.
+- Verify GitHub reports `MERGED`. Report the destination branch, merge SHA, what was synced or archived, and any explicitly accepted gaps. Do not bump a version, push a tag or publish a release as part of a merge. If the user explicitly asked for a release, continue with section 4 only after the merge into `main` is verified. An integration-branch merge does not put the change on `main`; report that the release must wait until it lands there.
 
 ## 4. Release on an explicit request
 
