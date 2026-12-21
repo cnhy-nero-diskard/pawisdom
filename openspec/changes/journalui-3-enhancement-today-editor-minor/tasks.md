@@ -2,7 +2,7 @@
 
 ## 1. References
 
-- [ ] 1.1 Owner checkpoint: prepare light and dark Today references for four states, then get the owner's approval:
+- [x] 1.1 Owner checkpoint: prepare light and dark Today references for four states, then get the owner's approval:
   - writing freely
   - a guided session with a pending target proposal and its reason
   - rest with a planned next set
