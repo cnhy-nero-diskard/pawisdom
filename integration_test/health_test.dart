@@ -4,6 +4,7 @@ import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/health.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/live_note.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,6 +60,7 @@ void main() {
       }
       await t.pumpWidget(
         MaterialApp(
+          theme: journalTheme(Brightness.light),
           home: Scaffold(body: LiveNote(store: store)),
         ),
       );

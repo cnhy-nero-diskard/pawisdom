@@ -84,18 +84,16 @@ void main() {
       );
       await text('Review exercises');
       await text('Save and use routine');
+      await text('Routine · 1 of 2');
       await text('Cable row');
       await text('Accept target');
       await text('Rest');
-      expect(find.textContaining('Set 2 ·'), findsOneWidget);
+      expect(find.textContaining('Planned\n'), findsOneWidget);
       await text('Hard');
       await text('Accept revision');
       final note = find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == 'Workout note',
       );
-      await t.ensureVisible(note);
-      await t.enterText(note, 'Cable row 10kg 9x8rps');
-      await t.pumpAndSettle();
       // Compare absolute deadlines so elapsed wall time cannot mask a restart.
       Future<int> deadline() async {
         final timer = t.widget<RestTimer>(find.byType(RestTimer));
@@ -107,6 +105,10 @@ void main() {
       }
 
       final before = await deadline();
+      await t.ensureVisible(note);
+      await t.enterText(note, 'Cable row 10kg 9x8rps');
+      await t.pumpAndSettle();
+      expect(await deadline(), before);
       expect(before, greaterThan(DateTime.now().millisecondsSinceEpoch));
       expect(JournalRoles.of(t.element(note)).paper, JournalRoles.light.paper);
       t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
@@ -116,6 +118,9 @@ void main() {
         t.widget<TextField>(note).controller!.text,
         'Cable row 10kg 9x8rps',
       );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await t.pumpAndSettle();
+      expect(await deadline(), before);
       for (final destination in ['History', 'Progress', 'Profile']) {
         await tab(destination);
         if (destination == 'Profile') {
@@ -201,11 +206,10 @@ void main() {
           -240,
           scrollable: find.byType(Scrollable).hitTestable().first,
         );
-        final chips = t.widgetList<ChoiceChip>(find.byType(ChoiceChip));
-        expect(chips, hasLength(2));
+        expect(find.text('Routine · 2 of 2'), findsOneWidget);
         expect(
-          (chips.singleWhere((c) => c.selected).label as Text).data,
-          contains('Cable row'),
+          t.widget<Text>(find.byKey(const ValueKey('active-exercise'))).data,
+          'Cable row',
         );
         await t.scrollUntilVisible(
           note,

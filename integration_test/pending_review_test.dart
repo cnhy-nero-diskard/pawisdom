@@ -5,6 +5,7 @@ import 'package:pawisdom/decisions.dart';
 import 'package:pawisdom/interpretation.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/live_note.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:pawisdom/model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -50,6 +51,7 @@ void main() {
       try {
         await t.pumpWidget(
           MaterialApp(
+            theme: journalTheme(Brightness.light),
             home: Scaffold(body: LiveNote(store: store)),
           ),
         );

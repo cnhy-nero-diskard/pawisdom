@@ -112,12 +112,14 @@ class _JournalShellState extends State<JournalShell>
 
   @override
   Widget build(BuildContext context) {
+    final insets = MediaQuery.viewInsetsOf(context);
+    final today = page == Destination.today;
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            JournalHeader(page.label),
+            if (!today) JournalHeader(page.label),
             const UpdatePresenter(),
             const TransferIndicator(),
             if (ConnectionScope.maybeOf(context) case ConnectionSession(
@@ -133,7 +135,14 @@ class _JournalShellState extends State<JournalShell>
                   children: [
                     ExcludeFocus(
                       excluding: page != Destination.today,
-                      child: widget.today,
+                      // Scaffold consumes the inset when it resizes its body.
+                      child: Builder(
+                        builder: (context) => MediaQuery(
+                          data: MediaQuery.of(context)
+                              .copyWith(viewInsets: insets),
+                          child: widget.today,
+                        ),
+                      ),
                     ),
                     for (final progress in [false, true])
                       History(
@@ -150,16 +159,18 @@ class _JournalShellState extends State<JournalShell>
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Divider(height: 1),
-            Row(children: Destination.values.map(tab).toList()),
-          ],
-        ),
-      ),
+      bottomNavigationBar: today && insets.bottom > 0
+          ? null
+          : SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Divider(height: 1),
+                  Row(children: Destination.values.map(tab).toList()),
+                ],
+              ),
+            ),
     );
   }
 }

@@ -36,10 +36,12 @@ void main() {
         );
         await t.pumpAndSettle();
         void selected(String tab) {
-          expect(
-            t.widget<JournalHeader>(find.byType(JournalHeader)).title,
-            tab,
-          );
+          if (tab != 'Today') {
+            expect(
+              t.widget<JournalHeader>(find.byType(JournalHeader)).title,
+              tab,
+            );
+          }
           final node = t.getSemantics(find.byKey(ValueKey(tab)));
           expect(node.label, tab);
           expect(node.flagsCollection.isSelected, Tristate.isTrue);

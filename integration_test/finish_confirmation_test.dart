@@ -8,6 +8,7 @@ import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/finish_confirmation.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/live_note.dart';
+import 'package:pawisdom/journal_theme.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,7 @@ void main() {
     const server = GetOptions(source: Source.server);
     await t.pumpWidget(
       MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: Scaffold(
           appBar: AppBar(title: const Text('Workout')),
           body: LiveNote(store: store),
@@ -57,6 +59,7 @@ void main() {
     await t.pumpAndSettle();
     await press('Review exercises');
     await press('Save and use routine');
+    await press('Routine · 1 of 2');
     await press('Cable row');
     const workout = 'Bench press 20kg 8rps';
     await reveal(note);
@@ -132,10 +135,11 @@ void main() {
       expect(find.byType(FinishConfirmation), findsNothing);
       await reveal(note, -220);
       expect(t.widget<TextField>(note).controller!.text, workout);
-      final active = find.widgetWithText(ChoiceChip, 'Cable row');
-      await reveal(active, -220);
-      expect(t.widget<ChoiceChip>(active).selected, isTrue);
-      expect(find.byType(ChoiceChip), findsNWidgets(2));
+      expect(
+        t.widget<Text>(find.byKey(const ValueKey('active-exercise'))).data,
+        'Cable row',
+      );
+      expect(find.text('Routine · 2 of 2'), findsOneWidget);
       expect((await store.draft.get(server)).data(), draft);
       expect((await store.sessions.get(server)).docs, isEmpty);
     }

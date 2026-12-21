@@ -15,6 +15,7 @@ class RestTimer extends StatefulWidget {
     required this.session,
     required this.onStart,
     this.onStatus,
+    this.builder,
     this.now = _now,
   });
   final String owner;
@@ -22,6 +23,8 @@ class RestTimer extends StatefulWidget {
   final VoidCallback onStart;
   final ValueChanged<RestStatus>? onStatus;
   final int Function() now;
+  // Keep the native subscription above both the dock and the training header.
+  final Widget Function(Widget controls, String? countdown)? builder;
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
 
@@ -91,12 +94,16 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
       final status = remaining > 0 ? RestStatus.running : RestStatus.idle;
       widget.onStatus?.call(status);
       if (status == RestStatus.running) {
+        var displayed = remaining;
         ticker = Timer.periodic(const Duration(milliseconds: 250), (timer) {
           if (current != request) {
             timer.cancel();
             return;
           }
-          if (remaining == 0) {
+          final left = remaining;
+          if (left == displayed && left > 0) return;
+          displayed = left;
+          if (left == 0) {
             timer.cancel();
             widget.onStatus?.call(RestStatus.idle);
           }
@@ -120,6 +127,7 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
       context: context,
       builder: (context) {
         return AlertDialog(
+          scrollable: true,
           title: const Text('Rest duration'),
           content: TextFormField(
             initialValue: input,
@@ -157,56 +165,74 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final display = deadline == 0
-        ? '$seconds s'
-        : remaining == 0
-        ? 'Rest complete'
-        : '${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            OutlinedButton.icon(
-              onPressed: ready
-                  ? () {
-                      widget.onStart();
-                      call('schedule', {'deadline': now + seconds * 1000});
-                    }
-                  : null,
-              icon: const Icon(Icons.timer_outlined),
-              label: const Text('Rest'),
+    final left = remaining;
+    String clock(int value) =>
+        '${value ~/ 60}:${(value % 60).toString().padLeft(2, '0')}';
+    final countdown = left > 0 ? clock(left) : null;
+    final controls = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (deadline != 0 && left == 0 && problem == null)
+            const Text(
+              'Rest complete',
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
-            Text(
-              display,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontFamily: 'Inter',
-                fontFeatures: const [FontFeature.tabularFigures()],
+          Row(
+            children: [
+              Expanded(
+                child: countdown == null
+                    ? FilledButton.icon(
+                        onPressed: ready && problem == null
+                            ? () {
+                                widget.onStart();
+                                call('schedule', {
+                                  'deadline': now + seconds * 1000,
+                                });
+                              }
+                            : null,
+                        icon: const Icon(Icons.timer_outlined),
+                        label: Wrap(
+                          spacing: 10,
+                          children: [const Text('Rest'), Text(clock(seconds))],
+                        ),
+                      )
+                    : Text('Duration · ${clock(seconds)}'),
+              ),
+              IconButton(
+                onPressed: ready ? configure : null,
+                tooltip: 'Rest duration',
+                icon: const Icon(Icons.tune),
+              ),
+            ],
+          ),
+          if (!alerts || !exact)
+            TextButton.icon(
+              icon: const Icon(Icons.notifications_off_outlined),
+              onPressed: () => call('access'),
+              label: Text(
+                alerts ? 'Allow precise rest alerts' : 'Enable rest alerts',
               ),
             ),
-            IconButton(
-              onPressed: ready ? configure : null,
-              tooltip: 'Rest duration',
-              icon: const Icon(Icons.tune),
+          if (problem != null) ...[
+            Text(
+              problem!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.refresh),
+              onPressed: () => call('read'),
+              label: const Text('Retry rest timer'),
             ),
           ],
-        ),
-        if (!alerts || !exact)
-          TextButton(
-            onPressed: () => call('access'),
-            child: Text(
-              alerts ? 'Allow precise rest alerts' : 'Enable rest alerts',
-            ),
-          ),
-        if (problem != null) Text(problem!),
-        if (problem != null)
-          TextButton(
-            onPressed: () => call('read'),
-            child: const Text('Retry rest timer'),
-          ),
-      ],
+        ],
+      ),
     );
+    return widget.builder?.call(controls, countdown) ??
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [if (countdown != null) Text(countdown), controls],
+        );
   }
 }

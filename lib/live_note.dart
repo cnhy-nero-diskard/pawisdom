@@ -15,6 +15,9 @@ import 'guidance.dart';
 import 'routine.dart';
 import 'swap.dart';
 import 'plan_panel.dart';
+import 'journal_components.dart';
+import 'today_editor.dart';
+import 'progress.dart';
 import 'rest_timer.dart';
 import 'training_context.dart';
 import 'connection/generation.dart';
@@ -42,7 +45,7 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
   List<String> busy = [];
   Json? get active => items.where((i) => i['id'] == activeId).firstOrNull;
   late final StreamSubscription<DocumentSnapshot<Fields>> gymSubscription;
-  late final historyStream = widget.store.sessions.snapshots();
+  late var historyStream = widget.store.sessions.snapshots();
   void updateItem(Json item) {
     items = [
       for (final row in items)
@@ -503,105 +506,27 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) updates?.refresh();
     });
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        if (ready)
-          TextButton.icon(
-            onPressed: chooseRoutine,
-            icon: const Icon(Icons.list_alt),
-            label: Text(items.isEmpty ? 'Choose routine' : 'Change routine'),
-          ),
-        if (items.isNotEmpty) ...[
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final item in items)
-                ChoiceChip(
-                  label: Text(
-                    "${remainingItems(items, annotations).contains(item) ? '' : '✓ '}${item['exercise']}",
-                  ),
-                  selected: item['id'] == activeId,
-                  onSelected: (_) {
-                    activeId = item['id'];
-                    savePlan();
-                  },
-                ),
-            ],
-          ),
-          if (suggestNext(
-                remainingItems(items, annotations),
-                active?['station'] ?? '',
-                busy,
-              )
-              case final Json next)
-            TextButton(
-              onPressed: () {
-                activeId = next['id'];
-                savePlan();
-              },
-              child: Text("Next · ${next['exercise']}"),
-            ),
+    if (!ready) {
+      return Column(
+        children: [
+          const LinearProgressIndicator(),
+          if (problem != null) Text(problem!),
         ],
-        if (active case final Json item)
-          TextButton(
-            onPressed: () async {
-              final result = await chooseSwap(context, item, equipment, busy, (
-                value,
-              ) {
-                busy = value;
-                savePlan();
-              });
-              if (result == null || !mounted) return;
-              items = [
-                for (final row in items)
-                  if (row['id'] == item['id']) result else row,
-              ];
-              savePlan();
-            },
-            child: const Text('Swap exercise'),
-          ),
-        if (active case final Json current)
-          StreamBuilder(
-            stream: historyStream,
-            builder: (context, snapshot) => PlanPanel(
-              key: ValueKey(current['id']),
-              item: current,
-              gym: equipment,
-              store: widget.store,
-              records: [
-                for (final d in snapshot.data?.docs ?? [])
-                  {...d.data(), 'id': d.id},
-              ],
-              onChange: updateItem,
-            ),
-          ),
-        if (ready)
-          RestTimer(
-            key: ValueKey(sessionId),
-            owner: widget.store.localKey,
-            session: sessionId,
-            onStart: startRest,
-            onStatus: (value) {
-              restStatus = value;
-              updates?.refresh();
-            },
-          ),
+      );
+    }
+    final current = active;
+    final remaining = remainingItems(items, annotations);
+    final next = suggestNext(
+      remaining.where((row) => row['id'] != activeId).toList(),
+      current?['station'] ?? '',
+      busy,
+    );
+    final cursor = current?['cursor'] as int? ?? 0;
+    final targets = List<Json>.from(current?['targets'] ?? []);
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         if (problem != null) Text(problem!),
-        if (!ready) const LinearProgressIndicator(),
-        TextField(
-          controller: note,
-          enabled: ready,
-          minLines: 5,
-          maxLines: null,
-          onChanged: change,
-          decoration: const InputDecoration(
-            labelText: 'Workout note',
-            hintText: 'One line per finished exercise',
-            alignLabelWithHint: true,
-            border: OutlineInputBorder(),
-          ),
-        ),
         for (final observation in observations)
           Text(observationText(observation)),
         TextButton(
@@ -639,13 +564,103 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
             ),
         ],
         if (pending) const Text('Saved on this device · waiting to sync'),
-        FilledButton(
-          onPressed: ready && !confirming && note.text.trim().isNotEmpty
-              ? confirmFinish
-              : null,
-          child: const Text('Finish'),
-        ),
       ],
+    );
+    final actions = [
+      TextButton(
+        onPressed: () async {
+          final chosen = await showJournalSheet<String>(
+            context,
+            title: 'Routine',
+            builder: (sheet) => Column(
+              children: [
+                for (final row in items)
+                  JournalRow(
+                    "${remaining.contains(row) ? '' : '✓ '}${row['exercise']}",
+                    selected: row['id'] == activeId,
+                    onPressed: () => Navigator.pop(sheet, row['id']),
+                  ),
+              ],
+            ),
+          );
+          if (mounted && chosen != null) {
+            activeId = chosen;
+            savePlan();
+          }
+        },
+        child: Text(
+          'Routine · ${items.indexOf(current ?? {}) + 1} of ${items.length}',
+        ),
+      ),
+      if (current != null)
+        TextButton(
+          onPressed: () async {
+            final result = await chooseSwap(context, current, equipment, busy, (
+              value,
+            ) {
+              busy = value;
+              savePlan();
+            });
+            if (result != null && mounted) updateItem(result);
+          },
+          child: const Text('Swap exercise'),
+        ),
+    ];
+    return RestTimer(
+      key: ValueKey(sessionId),
+      owner: widget.store.localKey,
+      session: sessionId,
+      onStart: startRest,
+      onStatus: (value) {
+        restStatus = value;
+        updates?.refresh();
+      },
+      builder: (controls, countdown) => TodayEditor(
+        note: note,
+        onChanged: change,
+        onRoutine: chooseRoutine,
+        onFinish: !confirming && note.text.trim().isNotEmpty
+            ? confirmFinish
+            : null,
+        exercise: current?['exercise'],
+        next: next == null
+            ? null
+            : TextButton(
+                onPressed: () {
+                  activeId = next['id'];
+                  savePlan();
+                },
+                child: Text("Next · ${next['exercise']}"),
+              ),
+        controls: controls,
+        countdown: countdown,
+        target: cursor < targets.length ? targetsText([targets[cursor]]) : null,
+        guidance: current == null
+            ? null
+            : StreamBuilder(
+                stream: historyStream,
+                builder: (context, snapshot) => PlanPanel(
+                  key: ValueKey(current['id']),
+                  item: current,
+                  gym: equipment,
+                  store: widget.store,
+                  records: [
+                    for (final d in snapshot.data?.docs ?? [])
+                      {...d.data(), 'id': d.id},
+                  ],
+                  onChange: updateItem,
+                  actions: actions,
+                  resting: countdown != null,
+                  retry: snapshot.hasError
+                      ? () => setState(
+                          () =>
+                              historyStream = widget.store.sessions.snapshots(),
+                        )
+                      : null,
+                ),
+              ),
+        details: details,
+      ),
     );
   }
 }

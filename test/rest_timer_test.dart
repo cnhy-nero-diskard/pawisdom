@@ -4,6 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/rest_timer.dart';
+import 'package:pawisdom/today_editor.dart';
+import 'package:pawisdom/journal_shell.dart';
+import 'package:pawisdom/journal_theme.dart';
+import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/updates/checks.dart';
 import 'package:pawisdom/updates/settings.dart';
 
@@ -186,4 +190,134 @@ void main() {
       session.dispose();
     },
   );
+  testWidgets(
+    'typing at 320 dp and 200% keeps one running timer and the caret',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 680);
+      addTearDown(t.view.reset);
+      final statuses = <RestStatus>[];
+      final requests = <String>[];
+      messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+        requests.add(call.method);
+        return _state(48000);
+      });
+      final note = TextEditingController();
+      addTearDown(note.dispose);
+      final details = ValueNotifier('Pending');
+      addTearDown(details.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.light),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: JournalShell(
+            store: _Store(),
+            records: Stream.value([]),
+            profile: const SizedBox(),
+            refresh: () {},
+            today: RestTimer(
+              owner: 'account',
+              session: 'session',
+              now: () => 0,
+              onStart: () => fail('unexpected set'),
+              onStatus: statuses.add,
+              builder: (controls, countdown) => TodayEditor(
+                note: note,
+                onChanged: (_) {},
+                onFinish: () {},
+                onRoutine: () {},
+                exercise: 'Bench press',
+                target: '60 kg × 8',
+                controls: controls,
+                countdown: countdown,
+                details: ValueListenableBuilder(
+                  valueListenable: details,
+                  builder: (_, value, _) => Text(value),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final field = find.byType(TextField);
+      await t.ensureVisible(field);
+      await t.showKeyboard(field);
+      final value = TextEditingValue(
+        text: List.filled(16, 'Bench').join('\n'),
+        selection: const TextSelection.collapsed(offset: 11),
+        composing: const TextRange(start: 6, end: 11),
+      );
+      t.testTextInput.updateEditingValue(value);
+      t.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('History')), findsNothing);
+      for (final label in ['Bench press', '0:48', '60 kg × 8', 'Finish']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      final editable = t.state<EditableTextState>(find.byType(EditableText));
+      final render = editable.renderEditable;
+      Offset caret() => render.localToGlobal(
+        render.getLocalRectForCaret(value.selection.extent).bottomLeft,
+      );
+      final before = caret();
+      expect(before.dy, inInclusiveRange(65, 360));
+      details.value = 'Reviewed';
+      await t.pumpAndSettle();
+      expect(caret(), before);
+      expect(editable.widget.focusNode.hasFocus, isTrue);
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      expect(note.value, value);
+      expect(find.byKey(const ValueKey('History')), findsOneWidget);
+      expect(requests, ['read']);
+      expect(statuses, [RestStatus.unknown, RestStatus.running]);
+    },
+  );
+
+  testWidgets(
+    'duration changes adjust the original deadline and resume never logs a set',
+    (t) async {
+      var deadline = 90000;
+      var now = 10000;
+      var reads = 0;
+      messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+        if (call.method == 'read') reads++;
+        if (call.method == 'schedule') deadline = call.arguments['deadline'];
+        return _state(deadline);
+      });
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RestTimer(
+              owner: 'owner',
+              session: 'session',
+              now: () => now,
+              onStart: () => fail('unexpected set'),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Rest duration'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextFormField), '120');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(deadline, 120000);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      now = 130000;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(reads, 2);
+      expect(find.text('Rest complete'), findsOneWidget);
+    },
+  );
 }
+
+class _Store extends Fake implements JournalStore {}

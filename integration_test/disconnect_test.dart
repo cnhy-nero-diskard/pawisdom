@@ -98,9 +98,11 @@ void main() {
       t,
       () =>
           field.evaluate().isNotEmpty &&
-          t.widget<TextField>(field).enabled == true,
+          t.widget<TextField>(field).enabled != false,
     );
     await t.enterText(field, text);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
   }
 
   Future<void> accountSettings(WidgetTester t) async {
@@ -158,7 +160,10 @@ void main() {
       await open(t);
       await t.pumpAndSettle();
       expect(find.text('Private draft'), findsWidgets);
-      expect(t.widget<ChoiceChip>(find.byType(ChoiceChip)).selected, isTrue);
+      expect(
+        t.widget<Text>(find.byKey(const ValueKey('active-exercise'))).data,
+        'Private exercise',
+      );
       await t.ensureVisible(find.text('Rest'));
       await t.tap(find.text('Rest'));
       await t.pumpAndSettle();
@@ -179,7 +184,7 @@ void main() {
         JournalStore(next.uid).localKey,
       );
       expect(find.text('Private draft'), findsNothing);
-      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.text('Private exercise'), findsNothing);
       expect(find.text('Choose routine'), findsOneWidget);
       await tab(t, 'History');
       expect(find.text('Go to Today'), findsOneWidget);

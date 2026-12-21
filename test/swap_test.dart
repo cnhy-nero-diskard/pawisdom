@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pawisdom/journal_theme.dart';
+import 'package:pawisdom/swap.dart';
 import 'package:pawisdom/assist.dart';
 import 'package:pawisdom/decisions.dart';
 import 'package:pawisdom/guidance.dart';
@@ -67,6 +70,65 @@ void main() {
       'fits': YesNoAnswer(fits),
       'replacement': ChoiceAnswer(id, 0.8),
     }, 'jev-1.14.0');
+
+    testWidgets(
+      'busy station, failed suggestion, retry and no suitable substitute',
+      (t) async {
+        final gym = <Json>[
+          {
+            'id': 'B',
+            'name': 'Tower B',
+            'moves': [
+              {'exercise': 'Seated row', 'movement': 'pull'},
+            ],
+          },
+        ];
+        List<String> busy = [];
+        var calls = 0;
+        decider = _Decide((_) async {
+          if (calls++ == 0) throw StateError('offline');
+          return answer(.1, 'B/0');
+        });
+        await t.pumpWidget(
+          MaterialApp(
+            theme: journalTheme(Brightness.light),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => chooseSwap(
+                    context,
+                    item,
+                    gym,
+                    busy,
+                    (value) => busy = value,
+                  ),
+                  child: const Text('Swap exercise'),
+                ),
+              ),
+            ),
+          ),
+        );
+        Future<void> tap(String label) async {
+          await t.tap(find.text(label));
+          await t.pumpAndSettle();
+        }
+
+        await tap('Swap exercise');
+        await tap('Tower B');
+        expect(busy, ['Tower B']);
+        await tap('Suggest substitute');
+        expect(
+          find.textContaining('No available alternatives'),
+          findsOneWidget,
+        );
+        await tap('Tower B');
+        await tap('Suggest substitute');
+        expect(find.textContaining('Try again'), findsOneWidget);
+        await tap('Retry');
+        expect(find.textContaining('No matching substitute'), findsOneWidget);
+        expect(find.text('Use substitute'), findsNothing);
+      },
+    );
 
     test('asks with every offered option described', () {
       final swap = swapDecision(item, options);
