@@ -223,7 +223,8 @@ if data.strip():
 # Adds one integer preference while the app is stopped.
 put_int_pref() { # file key value
   local xml
-  xml="$(dev exec-out run-as "$pkg" cat "shared_prefs/$1.xml" 2>/dev/null)"
+  # Keep a missing file's diagnostic out of the XML for a fresh installation.
+  xml="$(dev shell -T run-as "$pkg" cat "shared_prefs/$1.xml" 2>/dev/null)"
   xml="$(printf '%s' "${xml:-<map></map>}" | python3 -I -c '
 import sys, xml.etree.ElementTree as ET
 root = ET.fromstring(sys.stdin.read())

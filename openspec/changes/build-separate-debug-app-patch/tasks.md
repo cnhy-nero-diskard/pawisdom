@@ -27,7 +27,7 @@
 - [x] 5.2 Owner step, done or approved by the owner: register the Android app `dev.diskard.pawisdom.debug` in Firebase project `pawisdom`, and save its client config as `firebase-client.debug.local.json`. Verify by listing the project's Android apps (`firebase apps:list ANDROID --project pawisdom`): both packages appear
 - [x] 5.3 On an emulator cold-booted on the host GPU, install a release build, open it and grant Health Connect access, then install the debug build. Verify `adb shell pm list packages | grep pawisdom` lists both packages, the app drawer shows "Pawisdom" and "Pawisdom Debug", and `adb uninstall dev.diskard.pawisdom.debug` leaves the release app installed with its state and Health Connect access intact
 - [x] 5.4 In the debug build, grant Health Connect access, open the app's privacy information from Health Connect's permission screen, and verify the debug build's health data privacy screen appears
-- [ ] 5.5 Run the device checks against the emulators: `tool/test_connection_device.sh` and `LEGACY_REF=HEAD tool/test_migration_device.sh`, each under `firebase emulators:exec` as their headers describe. Verify both report no failures, and that the release app installed in 5.3 is still present afterwards
+- [x] 5.5 Run the device checks against the emulators: `tool/test_connection_device.sh` and `LEGACY_REF=HEAD tool/test_migration_device.sh`, each under `firebase emulators:exec` as their headers describe. Verify both report no failures, and that the release app installed in 5.3 is still present afterwards
 
 ## Workflow follow-up
 

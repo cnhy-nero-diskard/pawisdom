@@ -59,14 +59,25 @@ fresh_personal() { # email: a personal build with an account, a rest duration an
   launch
   create_account "$1"
   uid="$(uid_of "$project" "$1")"
-  set_rest_duration 45
-  wait_text '45 s'
+  # Recent legacy refs already scope new settings by project. Seed the old
+  # UID-only preference while stopped so the upgrade must actually migrate it.
+  stop
+  put_int_pref rest "duration/$uid" 45
+  expect_unscoped_rest
+  launch
+  wait_text 'Today'
 }
 draft_has() { # text
   document "$project" "users/$uid/state/draft" | grep -q "$1"
 }
 expect_unscoped_rest() {
-  if prefs rest | grep -qx "duration/$uid=45"; then pass 'the personal build keyed rest state by UID alone'; else fail "unexpected personal rest state: $(prefs rest | tr '\n' ' ')"; fi
+  local rest
+  rest="$(prefs rest)"
+  if grep -qx "duration/$uid=45" <<<"$rest" && ! grep -q "^duration/$project/" <<<"$rest"; then
+    pass 'the legacy rest duration is keyed by UID alone'
+  else
+    fail "unexpected personal rest state: $rest"
+  fi
 }
 expect_scoped_rest() { # label
   local rest
@@ -127,7 +138,6 @@ expect_gate() { # label: launches the installed public build in a fresh process
 
 echo "== personal → offline transition build → public gate → repair build → public"
 fresh_personal "bridge-$run@example.com"
-expect_unscoped_rest
 offline
 type_into 'Workout note' 'Bridge draft 5x5'
 dev shell input keyevent 4
