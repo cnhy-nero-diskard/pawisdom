@@ -2,6 +2,8 @@
 # the repository root; it picks the device (ANDROID_SERIAL, or the first attached) and
 # expects the Auth and Firestore emulators on this machine's ports 9099 and 8080.
 #
+# Checks target Pawisdom Debug. Only the public release smoke test overrides pkg.
+#
 # Software rendering makes the timing these checks rely on unreliable, so they refuse an
 # emulator rendering with SwiftShader. Cold-boot it on the host GPU instead:
 #   emulator -avd <avd> -no-snapshot -gpu host -feature GuestAngle
@@ -9,7 +11,7 @@
 # shellcheck shell=bash
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
-pkg=dev.diskard.pawisdom
+pkg=dev.diskard.pawisdom.debug
 serial="${ANDROID_SERIAL:-$(adb devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')}"
 [[ -n "$serial" ]] || { echo "No Android device attached." >&2; exit 1; }
 work="$(mktemp -d)"
@@ -73,7 +75,7 @@ except Exception: print("none -")'
 fault() { dev shell "run-as $pkg sh -c 'mkdir -p no_backup && echo \"$1\" > no_backup/connection.fault'"; }
 reset() { dev shell am force-stop "$pkg"; dev shell pm clear "$pkg" >/dev/null; }
 stop() { dev shell am force-stop "$pkg"; }
-launch() { dev logcat -c; dev shell am start -n "$pkg/.MainActivity" >/dev/null; }
+launch() { dev logcat -c; dev shell am start -n "$pkg/dev.diskard.pawisdom.MainActivity" >/dev/null; }
 pid() { dev shell pidof "$pkg" 2>/dev/null | tr -d '\r' || true; }
 logs() { dev logcat -d -s flutter:I | grep -o 'pawisdom-connection: .*' || true; }
 

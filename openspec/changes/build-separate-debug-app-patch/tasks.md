@@ -12,8 +12,8 @@
 
 ## 3. Device checks
 
-- [ ] 3.1 Set `pkg=dev.diskard.pawisdom.debug` in `tool/device_checks.sh`, and set `pkg=dev.diskard.pawisdom` in `tool/smoke_public_apk.sh` right after it sources the helper. Update both scripts' header comments. Verify with `bash -n` on both files and `git grep -n "pkg=" tool`
-- [ ] 3.2 In `tool/test_migration_device.sh`, build the legacy app from `${LEGACY_REF:-origin/main}` and document `LEGACY_REF` next to `EMULATOR_HOST` in the header. Verify with `bash -n tool/test_migration_device.sh`
+- [x] 3.1 Set `pkg=dev.diskard.pawisdom.debug` in `tool/device_checks.sh`, and set `pkg=dev.diskard.pawisdom` in `tool/smoke_public_apk.sh` right after it sources the helper. Update both scripts' header comments. Verify with `bash -n` on both files and `git grep -n "pkg=" tool`
+- [x] 3.2 In `tool/test_migration_device.sh`, build the legacy app from `${LEGACY_REF:-origin/main}` and document `LEGACY_REF` next to `EMULATOR_HOST` in the header. Verify with `bash -n tool/test_migration_device.sh`
 
 ## 4. Docs
 

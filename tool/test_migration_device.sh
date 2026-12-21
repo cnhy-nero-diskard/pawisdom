@@ -9,8 +9,8 @@
 #   - process death at every migration step and phase write
 #   - an explicit disconnect that never imports again, then the same UID in another project
 #
-# The personal build is origin/main from before runtime configuration, in emulator mode. The
-# transition and repair builds carry the same project's values, so they adopt its data. All
+# The personal build uses the legacy ref in emulator mode. The transition and
+# repair builds carry the same project's values, so they adopt its data. All
 # builds are debug builds with the version codes the owner would issue: personal 3, transition
 # 4, public 10, repair 11 and public 12. It uninstalls the app, so use an emulator. Run it
 # from the repository root:
@@ -19,6 +19,7 @@
 #     'bash tool/test_migration_device.sh'
 #
 # ANDROID_SERIAL picks the device; EMULATOR_HOST overrides 10.0.2.2.
+# LEGACY_REF defaults to origin/main. Use HEAD until main builds the debug package.
 set -uo pipefail
 source "$(dirname "$0")/device_checks.sh"
 
@@ -28,7 +29,7 @@ trap 'online >/dev/null 2>&1; rm -rf "$work"' EXIT
 
 echo "== building"
 mkdir "$work/legacy"
-git archive origin/main | tar -x -C "$work/legacy"
+git archive "${LEGACY_REF:-origin/main}" | tar -x -C "$work/legacy"
 (cd "$work/legacy" && flutter build apk --debug --build-number 3 \
   --dart-define=USE_FIREBASE_EMULATORS=true --dart-define=EMULATOR_HOST="$host") || exit 1
 cp "$work/legacy/build/app/outputs/flutter-apk/app-debug.apk" "$work/personal.apk"
