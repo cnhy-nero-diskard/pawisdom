@@ -76,7 +76,10 @@ void main() {
             scrollable: find.byType(Scrollable).hitTestable().first,
           );
         }
+        // The jump moves nothing until a frame, and a scroll still running, such
+        // as the caret's, ignores taps.
         await t.ensureVisible(f.first);
+        await t.pumpAndSettle();
         await t.tap(f.first);
         await t.pumpAndSettle();
       }
@@ -271,6 +274,7 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       await tab('History');
       await text('Cable row 10kg 9x8rps');
+      await waitForText(t, 'Read from your note');
       expect(find.textContaining('10 kg × 9'), findsWidgets);
       await text('Add recovery note');
       await t.enterText(find.byType(TextField).last, 'Soreness the next day');
