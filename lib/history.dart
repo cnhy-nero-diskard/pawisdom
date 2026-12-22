@@ -506,7 +506,7 @@ class _SessionDetailState extends State<SessionDetail> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Record detail')),
+    appBar: AppBar(title: const JournalFit('Record detail')),
     body: StreamBuilder(
       stream: record,
       builder: (context, snapshot) {

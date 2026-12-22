@@ -99,20 +99,82 @@ class JournalMark extends StatelessWidget {
 }
 
 /// The same outline for editable, validated and dropdown fields.
+///
+/// Its label shrinks to fit a narrow field in large text. Flutter's own label
+/// would end in an ellipsis.
 class JournalInput extends InputDecoration {
-  const JournalInput({
-    required super.labelText,
+  JournalInput({
+    required String labelText,
     super.hintText,
     super.errorText,
     super.focusedBorder,
     super.helperText,
     super.alignLabelWithHint,
   }) : super(
+         label: JournalFit(labelText),
          border: const OutlineInputBorder(),
-         errorMaxLines: 4,
-         helperMaxLines: 3,
-         hintMaxLines: 3,
+         errorMaxLines: 8,
+         helperMaxLines: 8,
+         hintMaxLines: 8,
        );
+}
+
+/// Whether text is so large that things side by side need a line each.
+bool journalLarge(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) > 20;
+
+/// One line of text that shrinks instead of losing its end, such as the title
+/// of a page in its AppBar.
+class JournalFit extends StatelessWidget {
+  const JournalFit(this.text, {super.key, this.style});
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(text, style: style),
+  );
+}
+
+/// A title that wraps between words, never inside one. When its longest word
+/// is wider than the screen less [inset], the whole title shrinks to fit it.
+class JournalWords extends StatelessWidget {
+  const JournalWords(this.text, {super.key, required this.inset, this.style});
+
+  /// The room a dialog's margins and padding leave out in large text.
+  static const dialog = 64.0;
+
+  final String text;
+  final double inset;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final drawn = DefaultTextStyle.of(context).style
+        .merge(style)
+        .copyWith(
+          fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
+        );
+    final scaler = MediaQuery.textScalerOf(context);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: drawn),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    final word = painter.minIntrinsicWidth;
+    painter.dispose();
+    final room = MediaQuery.sizeOf(context).width - inset;
+    final size = drawn.fontSize!;
+    return Text(
+      text,
+      style: style,
+      textScaler: word <= room
+          ? scaler
+          : TextScaler.linear(scaler.scale(size) / size * (room - 1) / word),
+    );
+  }
 }
 
 class JournalField extends StatelessWidget {
@@ -239,8 +301,9 @@ class JournalHeading extends StatelessWidget {
     padding: const EdgeInsets.only(top: 20, bottom: 8),
     child: Semantics(
       header: true,
-      child: Text(
+      child: JournalWords(
         text,
+        inset: 32,
         style: Theme.of(context).textTheme.titleLarge!
             .copyWith(color: Theme.of(context).colorScheme.primary),
       ),
@@ -607,6 +670,43 @@ class JournalNotice extends StatelessWidget {
   }
 }
 
+/// An error below the fields of a dialog. It scrolls into sight each time the
+/// action reports it, since the action stays in reach while the fields scroll.
+class JournalDialogError extends StatefulWidget {
+  const JournalDialogError(this.message, {super.key});
+  final String message;
+
+  @override
+  State<JournalDialogError> createState() => _JournalDialogErrorState();
+}
+
+class _JournalDialogErrorState extends State<JournalDialogError> {
+  @override
+  void initState() {
+    super.initState();
+    reveal();
+  }
+
+  @override
+  void didUpdateWidget(JournalDialogError old) {
+    super.didUpdateWidget(old);
+    reveal();
+  }
+
+  void reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 1,
+      duration: journalDuration(context, const Duration(milliseconds: 200)),
+    );
+  });
+
+  @override
+  Widget build(BuildContext context) =>
+      JournalNotice(JournalStatus.error, widget.message);
+}
+
 class JournalFooter extends StatelessWidget {
   const JournalFooter(
     this.label, {
@@ -695,13 +795,14 @@ Future<bool?> showJournalConfirmation(
   choices: [('Cancel', false), (action, true)],
 );
 
-/// Shows a dialog without its animation when the system's are off.
+/// Shows a dialog without its animation when the system's are off. It takes the
+/// theme of the page, not that of the header or row that opened it.
 Future<T?> showJournalDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool useRootNavigator = true,
 }) => showDialog<T>(
-  context: context,
+  context: Navigator.of(context, rootNavigator: useRootNavigator).context,
   useRootNavigator: useRootNavigator,
   animationStyle: journalAnimation(context),
   builder: builder,
@@ -722,7 +823,7 @@ Future<T?> showJournalChoice<T>(
   builder: (context) => AlertDialog(
     scrollable: true,
     actionsOverflowButtonSpacing: 8,
-    title: Text(title),
+    title: JournalWords(title, inset: JournalWords.dialog),
     content: Text(message),
     actions: [
       for (final (index, (label, value)) in choices.indexed)
@@ -748,7 +849,8 @@ Future<T?> showJournalSheet<T>(
   required String title,
   required WidgetBuilder builder,
 }) => showModalBottomSheet<T>(
-  context: context,
+  // The theme of the page, as in showJournalDialog.
+  context: Navigator.of(context).context,
   sheetAnimationStyle: journalAnimation(context),
   isScrollControlled: true,
   useSafeArea: true,
@@ -767,7 +869,11 @@ Future<T?> showJournalSheet<T>(
         children: [
           Semantics(
             header: true,
-            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            child: JournalWords(
+              title,
+              inset: 32,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           ),
           const SizedBox(height: 12),
           builder(context),

@@ -20,7 +20,10 @@ Future<Json?> chooseSwap(
     context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
-        title: Text("Swap ${item['exercise']}"),
+        title: JournalWords(
+          "Swap ${item['exercise']}",
+          inset: JournalWords.dialog,
+        ),
         scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -29,6 +32,8 @@ Future<Json?> chooseSwap(
             Text('Busy stations', style: Theme.of(c).textTheme.titleMedium),
             for (final station in gym)
               CheckboxListTile(
+                // Leaves room for whole words in large text.
+                contentPadding: journalLarge(c) ? EdgeInsets.zero : null,
                 title: Text(station['name']),
                 value: busy.contains(station['name']),
                 onChanged: loading

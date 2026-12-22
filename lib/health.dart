@@ -316,7 +316,7 @@ class HealthSettings extends StatelessWidget {
   final ConnectedWorkouts connection;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Connected workouts')),
+    appBar: AppBar(title: const JournalFit('Connected workouts')),
     body: ListenableBuilder(
       listenable: connection,
       builder: (context, _) {

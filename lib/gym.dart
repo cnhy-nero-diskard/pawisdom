@@ -40,12 +40,12 @@ Future<Json?> editStation(
           children: [
             TextFormField(
               initialValue: name,
-              decoration: const JournalInput(labelText: 'Station name'),
+              decoration: JournalInput(labelText: 'Station name'),
               onChanged: (v) => name = v.trim(),
             ),
             TextFormField(
               initialValue: aliases,
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Aliases',
                 helperText: 'Separate entries with commas',
               ),
@@ -53,7 +53,7 @@ Future<Json?> editStation(
             ),
             TextFormField(
               initialValue: handles,
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Attachments',
                 helperText: 'Separate entries with commas',
               ),
@@ -62,7 +62,7 @@ Future<Json?> editStation(
             TextFormField(
               initialValue: moves,
               maxLines: null,
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Exercises at this station',
                 hintText:
                     'Leg curl | knee flexion\nLeg extension | knee extension',
@@ -74,14 +74,14 @@ Future<Json?> editStation(
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Increment',
                 helperText: 'Optional weight step',
               ),
               onChanged: (v) => increment = v.trim(),
             ),
             DropdownButtonFormField(
-              decoration: const JournalInput(labelText: 'Unit'),
+              decoration: JournalInput(labelText: 'Unit'),
               initialValue: unit,
               items: [
                 for (final u in ['kg', 'lb'])
@@ -89,7 +89,7 @@ Future<Json?> editStation(
               ],
               onChanged: (v) => unit = v!,
             ),
-            if (error != null) JournalNotice(JournalStatus.error, error!),
+            if (error != null) JournalDialogError(error!),
           ],
         ),
         actions: [
@@ -176,7 +176,7 @@ class _GymProfileState extends State<GymProfile> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Gym equipment')),
+    appBar: AppBar(title: const JournalFit('Gym equipment')),
     body: StreamBuilder(
       stream: ref.snapshots(),
       builder: (context, snapshot) {

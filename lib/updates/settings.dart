@@ -451,15 +451,17 @@ class TransferIndicator extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
-                  child: Row(
+                  // In large text the action moves below the progress.
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    runAlignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          job == null
-                              ? 'Installing update…'
-                              : 'Downloading · $progress',
-                          style: TextStyle(color: roles.onAccent),
-                        ),
+                      Text(
+                        job == null
+                            ? 'Installing update…'
+                            : 'Downloading · $progress',
+                        style: TextStyle(color: roles.onAccent),
                       ),
                       if (job != null)
                         TextButton(
@@ -498,7 +500,7 @@ class AppUpdates extends StatelessWidget {
   Widget build(BuildContext context) {
     final host = UpdateHost.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('App updates')),
+      appBar: AppBar(title: const JournalFit('App updates')),
       body: host == null || !host.available
           ? const Padding(
               padding: EdgeInsets.all(16),

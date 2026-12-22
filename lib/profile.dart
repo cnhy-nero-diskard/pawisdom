@@ -132,7 +132,7 @@ class AccountProject extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = ConnectionScope.maybeOf(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Account and project')),
+      appBar: AppBar(title: const JournalFit('Account and project')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [

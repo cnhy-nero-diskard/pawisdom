@@ -3,6 +3,7 @@ import 'dart:ui' show FlutterView, lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'journal_components.dart' show journalLarge;
 import 'journal_motion.dart';
 import 'journal_theme.dart';
 import 'rest_timer.dart';
@@ -159,7 +160,7 @@ class _TodayEditorState extends State<TodayEditor>
     final scaler = MediaQuery.textScalerOf(context);
     final resting = widget.rest.running;
     final complete = widget.rest.complete;
-    final large = scaler.scale(14) > 20;
+    final large = journalLarge(context);
     final exercise = widget.exercise;
     final target = widget.target;
     final headerButton = TextButton.styleFrom(
@@ -177,8 +178,8 @@ class _TodayEditorState extends State<TodayEditor>
               onPressed: widget.onNext,
               child: Text(
                 'Next · ${widget.next}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: large ? null : 1,
+                overflow: large ? null : TextOverflow.ellipsis,
               ),
             ),
           );
@@ -213,7 +214,15 @@ class _TodayEditorState extends State<TodayEditor>
                       key: ValueKey(compact),
                       height: 48,
                       child: compact
-                          ? Row(
+                          // Side by side, large text would leave the name too
+                          // little room to read.
+                          ? Flex(
+                              direction: large
+                                  ? Axis.vertical
+                                  : Axis.horizontal,
+                              crossAxisAlignment: large
+                                  ? CrossAxisAlignment.start
+                                  : CrossAxisAlignment.center,
                               children: [
                                 title(
                                   exercise ?? 'Pawisdom',
@@ -505,13 +514,15 @@ class _RestPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final roles = JournalRoles.of(context);
+    // Below the name of the exercise, both get half the height of the line.
+    final large = journalLarge(context);
     return Flexible(
-      flex: 2,
+      flex: large ? 1 : 2,
       child: Semantics(
         container: true,
         child: Container(
-          margin: const EdgeInsets.only(left: 6),
-          padding: const EdgeInsets.all(6),
+          margin: EdgeInsets.only(left: large ? 0 : 6),
+          padding: EdgeInsets.symmetric(horizontal: 6, vertical: large ? 2 : 6),
           decoration: BoxDecoration(
             color: roles.accent,
             borderRadius: BorderRadius.circular(10),

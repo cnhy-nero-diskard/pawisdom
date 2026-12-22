@@ -496,7 +496,7 @@ class _WeightImportState extends State<WeightImport> {
         values.isNotEmpty &&
         values.every((r) => r['problem'] == null && r['duplicate'] == true);
     return Scaffold(
-      appBar: AppBar(title: const Text('Import weigh-ins')),
+      appBar: AppBar(title: const JournalFit('Import weigh-ins')),
       bottomNavigationBar: rows.isEmpty ? null : footer(valid, duplicateOnly),
       body: rows.isEmpty
           ? choose(context)
@@ -615,9 +615,7 @@ class _WeightImportState extends State<WeightImport> {
             DropdownButtonFormField<String>(
               initialValue: headerUnit,
               isExpanded: true,
-              decoration: const JournalInput(
-                labelText: 'Unit from export header',
-              ),
+              decoration: JournalInput(labelText: 'Unit from export header'),
               items: [
                 for (final u in ['', 'kg', 'lb'])
                   DropdownMenuItem(
@@ -632,7 +630,7 @@ class _WeightImportState extends State<WeightImport> {
                 key: ValueKey(['order', date, rows.first.join('|')].join(':')),
                 initialValue: dayFirst,
                 isExpanded: true,
-                decoration: const JournalInput(labelText: 'Date order'),
+                decoration: JournalInput(labelText: 'Date order'),
                 items: const [
                   DropdownMenuItem(
                     value: false,

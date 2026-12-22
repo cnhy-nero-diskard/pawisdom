@@ -91,13 +91,20 @@ class _JournalShellState extends State<JournalShell>
               children: [
                 Icon(destination.icon, color: color),
                 const SizedBox(height: 4),
-                Text(
-                  destination.label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: color,
-                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                // Four words share the width of a narrow phone, so they stop
+                // growing at 125% and stay whole.
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.25,
+                  child: Text(
+                    destination.label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: color,
+                      fontWeight: selected
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),

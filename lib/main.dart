@@ -62,18 +62,27 @@ class WorkoutJournal extends StatelessWidget {
     try {
       compiled = compiledConfig;
     } on ConfigProblem catch (problem) {
-      return EntryPage(
-        children: [
-          const JournalHeading('This build cannot connect'),
-          JournalNotice(
-            JournalStatus.error,
-            '$problem Install a build with a valid Firebase configuration.',
-          ),
-        ],
-      );
+      return InvalidBuild(problem);
     }
     return Startup(journal: (_) => const AuthGate(), compiled: compiled);
   }
+}
+
+/// Shown when the build carries a configuration it can't use.
+class InvalidBuild extends StatelessWidget {
+  const InvalidBuild(this.problem, {super.key});
+  final ConfigProblem problem;
+
+  @override
+  Widget build(BuildContext context) => EntryPage(
+    children: [
+      const JournalHeading('This build cannot connect'),
+      JournalNotice(
+        JournalStatus.error,
+        '$problem Install a build with a valid Firebase configuration.',
+      ),
+    ],
+  );
 }
 
 /// Starts the emulators' fixed configuration.

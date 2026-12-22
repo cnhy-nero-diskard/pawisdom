@@ -12,6 +12,8 @@ page gutters and use multiples of 4 dp for gaps.
 | JournalField | Collect a value with a persistent label. Pass the controller owned by the screen and a useful validation message. Set lines for a paste and secret for a password or key. | gallery, Note |
 | JournalRow | Offer a choice. Set selected for the current item or pass a null callback when unavailable. | gallery, Tower B and C |
 | JournalHeading | Name a section of a scrolling page. Screen readers can jump between them. | history goldens, day headings |
+| JournalFit | Title a page in its AppBar. The line shrinks in large text instead of losing its end. JournalInput does the same for its label. | health goldens, Connected workouts |
+| JournalWords | Title a dialog or sheet of your own. It wraps between words and shrinks when the longest is wider than the screen. | correct-interpretation goldens |
 | JournalEntry | List a record or result that opens another page. Set expanded for a group that opens in place, and badge for a short result beside the title. | history goldens, timeline |
 | JournalFact | Show a labeled value or a state that opens nothing. Add an icon and color when the detail names a state. | setup goldens, Project ID |
 | JournalMark | Head an empty, failed or finished state with a round symbol. | setup goldens |
@@ -19,11 +21,12 @@ page gutters and use multiples of 4 dp for gaps.
 | JournalMetric | Show a changing target with its unit. Supply formatted strings in display order. | gallery, 32.5 kg |
 | JournalSourceRow | Link a result to the record behind it. Include the date or another identifying detail. | gallery, Last time |
 | JournalNotice | Explain loading, empty, success, warning or error states inline. The component supplies the status word. | gallery, all five statuses |
+| JournalDialogError | Explain a refused action below the fields of a dialog. It scrolls into sight, so the reason is never below the fold. | gym-problem goldens |
 | JournalProgress | Show work under way, with a label that a screen reader announces. | — |
 | JournalFooter | Put a primary action in Scaffold.bottomNavigationBar. It handles the keyboard inset. Set busy while saving to prevent duplicate submissions. Put the result in notice and a quieter way out in secondary. | gallery, Save and Save changes |
 | showJournalConfirmation | Ask for a decision with a concrete verb. Only true confirms. Keep timed workout confirmation separate. | dialog, Save routine |
 | showJournalChoice | Ask for one of several choices, such as Skip this version, Later or Download. The last choice is the filled action. | disconnect goldens |
-| showJournalDialog | Show a form or any other dialog of your own. It opens at once when the system's animations are off, as every helper here does. | — |
+| showJournalDialog | Show a form or any other dialog of your own. It takes its colors from the page, not from the header that opened it. It opens at once when the system's animations are off, as every helper here does. | — |
 | showJournalSheet | Present a short, scrollable chooser. Return the choice through Navigator.pop. | sheet, Choose a station |
 | JournalBanner | Keep a dismissible condition such as offline mode visible above the content. | gallery, Offline |
 | showJournalFeedback | Acknowledge a completed action briefly. | feedback, Workout finished |
@@ -45,12 +48,19 @@ captures each case in both appearances at 400 dp and at 320 dp with 200% text.
 The tall viewport keeps the full gallery visible. The [widget tests](../../../test/journal_components_test.dart)
 exercise the keyboard inset, traversal, semantics, contrast and reduced motion.
 
+[The surfaces](../../../test/surfaces.dart) open every page, dialog and sheet
+at 320 dp with 200% text. Add a new one there. The [surface goldens](../../../test/surface_golden_test.dart)
+capture each in both appearances, and the [layout test](../../../test/surface_layout_test.dart)
+fails on cut text, broken words, low contrast and small or unnamed targets on
+every platform.
+
 On Linux with Flutter 3.50.1, regenerate only after reviewing a design change.
 
 ```sh
 flutter test --update-goldens test/journal_golden_test.dart
 flutter test --update-goldens test/records_golden_test.dart
 flutter test --update-goldens test/supporting_golden_test.dart
+flutter test --update-goldens test/surface_golden_test.dart
 flutter test
 ```
 

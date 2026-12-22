@@ -41,7 +41,7 @@ class PlanPanel extends StatelessWidget {
           title: const Text('Starting targets'),
           content: TextField(
             maxLines: null,
-            decoration: InputDecoration(
+            decoration: JournalInput(
               labelText: 'One set per line',
               hintText: '10 kg × 12',
               errorText: error,

@@ -178,7 +178,7 @@ class _AiSettingsState extends State<AiSettings> {
             },
           );
           return Scaffold(
-            appBar: AppBar(title: const Text('AI settings')),
+            appBar: AppBar(title: const JournalFit('AI settings')),
             bottomNavigationBar: keyboardOpen ? null : footer,
             body: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

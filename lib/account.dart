@@ -157,7 +157,10 @@ class _SignInState extends State<SignIn> {
                   creating = !creating;
                   error = null;
                 }),
-          child: Text(creating ? 'Use existing account' : 'Create an account'),
+          child: Text(
+            creating ? 'Use existing account' : 'Create an account',
+            textAlign: TextAlign.center,
+          ),
         ),
         if (ConnectionScope.maybeOf(context) case final session?) ...[
           const JournalHeading('Firebase project'),

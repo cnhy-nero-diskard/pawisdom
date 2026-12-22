@@ -368,7 +368,7 @@ class _HistoricalImportState extends State<HistoricalImport> {
       ),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Import workout notes')),
+      appBar: AppBar(title: const JournalFit('Import workout notes')),
       bottomNavigationBar: keyboardOpen ? null : footer,
       body: !ready
           ? Padding(

@@ -53,7 +53,9 @@ class _RoutineEditorState extends State<RoutineEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.browse ? 'Routines' : 'Choose routine')),
+    appBar: AppBar(
+      title: JournalFit(widget.browse ? 'Routines' : 'Choose routine'),
+    ),
     body: ListView(
       controller: scroll,
       padding: const EdgeInsets.all(16),
@@ -64,7 +66,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
           controller: paste,
           minLines: 3,
           maxLines: null,
-          decoration: const JournalInput(
+          decoration: JournalInput(
             labelText: 'Paste routine',
             hintText: 'Cable row @ Tower B / wrist handles',
             helperText:
@@ -209,6 +211,7 @@ class RoutineCard extends StatelessWidget {
     final theme = Theme.of(context);
     final text = theme.textTheme;
     final quiet = TextStyle(color: theme.colorScheme.onSurfaceVariant);
+    final large = journalLarge(context);
     // A last line saying "1 more" would take the room of that exercise.
     final shown = items.length <= preview + 1 ? items.length : preview;
     final count = items.length == 1
@@ -258,22 +261,35 @@ class RoutineCard extends StatelessWidget {
                   for (final item in items.take(shown))
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 12,
-                        children: [
-                          Expanded(flex: 3, child: Text(item['exercise'])),
-                          if ((item['station'] ?? '') != '')
-                            Expanded(
-                              flex: 2,
-                              child: Text(
-                                item['station'],
-                                textAlign: TextAlign.end,
-                                style: quiet,
-                              ),
+                      child: large
+                          // The station moves below its exercise.
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item['exercise']),
+                                if ((item['station'] ?? '') != '')
+                                  Text(item['station'], style: quiet),
+                              ],
+                            )
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 12,
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: Text(item['exercise']),
+                                ),
+                                if ((item['station'] ?? '') != '')
+                                  Expanded(
+                                    flex: 2,
+                                    child: Text(
+                                      item['station'],
+                                      textAlign: TextAlign.end,
+                                      style: quiet,
+                                    ),
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
                     ),
                   if (shown < items.length)
                     Padding(
@@ -316,14 +332,14 @@ class RoutineExercise extends StatelessWidget {
             TextFormField(
               maxLines: null,
               initialValue: row['exercise'],
-              decoration: const JournalInput(labelText: 'Exercise'),
+              decoration: JournalInput(labelText: 'Exercise'),
               onChanged: (v) => row['exercise'] = v.trim(),
             ),
             DropdownButtonFormField<String>(
               initialValue: row['station'],
               isExpanded: true,
               itemHeight: null,
-              decoration: const JournalInput(labelText: 'Station'),
+              decoration: JournalInput(labelText: 'Station'),
               items: [
                 for (final s in {
                   '',
@@ -351,7 +367,7 @@ class RoutineExercise extends StatelessWidget {
               initialValue: row['attachment'],
               isExpanded: true,
               itemHeight: null,
-              decoration: const JournalInput(labelText: 'Attachment'),
+              decoration: JournalInput(labelText: 'Attachment'),
               items: [
                 for (final h in {
                   '',
