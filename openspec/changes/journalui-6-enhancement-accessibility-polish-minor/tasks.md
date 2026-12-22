@@ -25,3 +25,10 @@
 - Open the PR into `feat/enhancement-training-journal-ui-minor`, not `main`.
 - After review, archive this change on the integration branch and sync `interface-design`.
 - Once all six `journalui` changes are archived there, open one PR from `feat/enhancement-training-journal-ui-minor` into `main` and merge it with the `merge-pr` skill. Decide on a release separately.
+
+## Review follow-up
+
+- [x] 5.1 Keep rest completion and alert cancellation gated on visible Today; test another tab, a dialog and a pushed page.
+- [x] 5.2 Re-arm future rest deadlines on native reads when alert access improves; test access granted during a rest on Android.
+- [x] 5.3 Let newer feedback replace a persistent failure; test finishing offline while that failure is showing.
+- [x] 5.4 Calculate dialog title width from AlertDialog's scaled padding; test long titles at 150% and 180% text.

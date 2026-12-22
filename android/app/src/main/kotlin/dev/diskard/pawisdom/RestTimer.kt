@@ -19,6 +19,15 @@ import io.flutter.plugin.common.MethodChannel
 private const val channel = "rest_complete"
 private const val notificationId = 1
 
+internal data class RestAlarm(val deadline: Long, val exact: Boolean)
+
+internal fun restAlarm(
+    deadline: Long,
+    now: Long,
+    enabled: Boolean,
+    exact: Boolean,
+): RestAlarm? = if (enabled && deadline > now) RestAlarm(deadline, exact) else null
+
 class RestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val owner = intent.getStringExtra("owner") ?: return
@@ -74,8 +83,23 @@ class RestTimer(private val activity: MainActivity) : MethodChannel.MethodCallHa
         val session = call.argument<String>("session") ?: ""
         val exact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
         try {
+            val importance = if (Build.VERSION.SDK_INT < 26) NotificationManager.IMPORTANCE_HIGH
+                else notifications.getNotificationChannel(channel).importance
+            val enabled = notifications.areNotificationsEnabled() &&
+                importance != NotificationManager.IMPORTANCE_NONE
             when (call.method) {
-                "read" -> Unit
+                "read" -> {
+                    val deadline = if (prefs.getString("session/$owner", "") == session)
+                        prefs.getLong("deadline/$owner", 0) else 0L
+                    restAlarm(deadline, System.currentTimeMillis(), enabled, exact)?.let { schedule ->
+                        val pending = alarm(activity, owner, schedule.deadline)
+                        alarms.cancel(pending)
+                        if (schedule.exact) alarms.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP, schedule.deadline, pending)
+                        else alarms.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP, schedule.deadline, pending)
+                    }
+                }
                 "access" -> {
                     if (Build.VERSION.SDK_INT >= 33 &&
                         activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -97,17 +121,13 @@ class RestTimer(private val activity: MainActivity) : MethodChannel.MethodCallHa
                     notifications.cancel(notificationId)
                     prefs.edit().putString("session/$owner", session)
                         .putLong("deadline/$owner", deadline).apply()
-                    if (deadline > 0 && notifications.areNotificationsEnabled()) {
+                    if (deadline > 0 && enabled) {
                         if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadline, pending)
                         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadline, pending)
                     }
                 }
                 else -> return result.notImplemented()
             }
-            val importance = if (Build.VERSION.SDK_INT < 26) NotificationManager.IMPORTANCE_HIGH
-                else notifications.getNotificationChannel(channel).importance
-            val enabled = notifications.areNotificationsEnabled() &&
-                importance != NotificationManager.IMPORTANCE_NONE
             // A screen reader reads out an alert that arrives on time and that
             // neither its channel nor Do Not Disturb silences.
             val spoken = enabled && exact && importance >= NotificationManager.IMPORTANCE_DEFAULT &&

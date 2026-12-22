@@ -5,6 +5,7 @@ import 'history.dart';
 import 'journal_components.dart';
 import 'journal_store.dart';
 import 'journal_theme.dart';
+import 'rest_timer.dart';
 import 'session_records.dart';
 import 'updates/settings.dart';
 
@@ -142,7 +143,10 @@ class _JournalShellState extends State<JournalShell>
               builder: (context, snapshot) => IndexedStack(
                 index: page.index,
                 children: [
-                  ExcludeFocus(excluding: !today, child: widget.today),
+                  RestAnnouncementScope(
+                    visible: today,
+                    child: ExcludeFocus(excluding: !today, child: widget.today),
+                  ),
                   for (final progress in [false, true])
                     History(
                       store: widget.store,

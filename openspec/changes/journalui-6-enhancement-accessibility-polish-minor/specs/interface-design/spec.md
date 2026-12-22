@@ -14,6 +14,20 @@ Every Pawisdom screen SHALL keep its essential text and actions reachable withou
 - **THEN** the remaining time can be read on demand and is not announced every second
 - **AND** completion is announced once
 
+#### Scenario: Rest ends while Today is covered
+- **WHEN** a rest ends while Today is not selected or a dialog or page covers it
+- **THEN** the hidden live region does not count as heard and the phone alert is not cancelled
+- **AND** completion is announced once by the alert or when Today becomes current
+
+#### Scenario: Rest alert access changes during a rest
+- **WHEN** notification or exact-alarm access is allowed while a rest is running and the timer is read
+- **THEN** its future deadline is scheduled with the newly available access
+- **AND** the screen reader announcement reflects whether that alarm can speak on time
+
+#### Scenario: Dialog titles at intermediate large text
+- **WHEN** a long dialog title is shown at 150% or 180% text on a 320 dp screen
+- **THEN** its words stay whole and the longest word fits the title's available width
+
 #### Scenario: Finish with a screen reader
 - **WHEN** a screen reader user taps Finish
 - **THEN** the confirmation countdown lasts 30 seconds instead of 5, so there is time to hear it and reach either action
@@ -24,7 +38,7 @@ Every Pawisdom screen SHALL keep its essential text and actions reachable withou
 - **THEN** each layout change is immediate and the remaining rest time still updates
 
 ### Requirement: Understandable feedback
-Pawisdom SHALL tell loading, empty, saving, success, offline, permission denied and failure states apart wherever they occur. A failure SHALL name the affected action and the available recovery without exposing keys or tokens. Feedback that needs a decision SHALL stay available until resolved or dismissed, except existing timed confirmations.
+Pawisdom SHALL tell loading, empty, saving, success, offline, permission denied and failure states apart wherever they occur. A failure SHALL name the affected action and the available recovery without exposing keys or tokens. Feedback that needs a decision SHALL stay available until resolved or dismissed, except when newer feedback replaces it and for existing timed confirmations.
 
 #### Scenario: Mixed import
 - **WHEN** an import preview contains valid, duplicate and invalid readings
@@ -33,3 +47,7 @@ Pawisdom SHALL tell loading, empty, saving, success, offline, permission denied 
 #### Scenario: Finish while offline
 - **WHEN** a user finishes a workout without connectivity
 - **THEN** the feedback says the workout is saved on the device and waiting to sync, in words that differ from a failure
+
+#### Scenario: New feedback replaces an old message
+- **WHEN** new feedback appears while a failure message is showing
+- **THEN** the new message is shown without requiring the old message to be closed

@@ -171,6 +171,15 @@ class JournalWords extends StatelessWidget {
           fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
         );
     final scaler = MediaQuery.textScalerOf(context);
+    final scale = (scaler.scale(14) / 14).clamp(1.0, 2.0);
+    final dialogPaddingScale = 1 - (2 / 3) * (scale - 1);
+    final room =
+        MediaQuery.sizeOf(context).width -
+        (inset == dialog
+            ? (DialogTheme.of(context).insetPadding?.horizontal ?? 80) +
+                  48 * dialogPaddingScale
+            : inset);
+    final size = drawn.fontSize!;
     final painter = TextPainter(
       text: TextSpan(text: text, style: drawn),
       textDirection: Directionality.of(context),
@@ -178,8 +187,6 @@ class JournalWords extends StatelessWidget {
     )..layout();
     final word = painter.minIntrinsicWidth;
     painter.dispose();
-    final room = MediaQuery.sizeOf(context).width - inset;
-    final size = drawn.fontSize!;
     return Text(
       text,
       style: style,
@@ -937,10 +944,21 @@ class JournalBanner extends StatelessWidget {
   }
 }
 
+void _replaceJournalFeedback(
+  ScaffoldMessengerState messenger,
+  SnackBar snackBar,
+  AnimationStyle? animation,
+) {
+  messenger.clearSnackBars();
+  messenger.removeCurrentSnackBar();
+  messenger.showSnackBar(snackBar, snackBarAnimationStyle: animation);
+}
+
 void showJournalFeedback(BuildContext context, String message) =>
-    ScaffoldMessenger.of(context).showSnackBar(
+    _replaceJournalFeedback(
+      ScaffoldMessenger.of(context),
       SnackBar(content: Text(message)),
-      snackBarAnimationStyle: journalMessageAnimation(context),
+      journalMessageAnimation(context),
     );
 
 /// Reports that [action] failed, until the user closes the message. Take it
@@ -951,12 +969,13 @@ void Function(Object error) journalFailure(
 ) {
   final messenger = ScaffoldMessenger.of(context);
   final style = journalMessageAnimation(context);
-  return (error) => messenger.showSnackBar(
+  return (error) => _replaceJournalFeedback(
+    messenger,
     SnackBar(
       content: Text(failureText(action, error)),
       duration: const Duration(days: 1),
       showCloseIcon: true,
     ),
-    snackBarAnimationStyle: style,
+    style,
   );
 }

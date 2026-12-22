@@ -34,7 +34,8 @@ The countdown isn't a live region, so the second-by-second changes stay silent. 
 One voice announces completion:
 
 - Android's own alert, when it arrives on time and nothing silences it. TalkBack reads out that notification even while the app is in front, so the header stays quiet and its notice has no label. TalkBack's focus moves there when the countdown it was on disappears. The native timer reports this as `spoken`.
-- Otherwise a live region in the header. If the phone alert can still arrive late, the app cancels it once a screen reader has heard the header.
+- Otherwise a live region in the header, but only while Today is selected and its route is current. If Today is hidden by another tab or route, the deadline stays unannounced and the phone alert stays pending. When Today becomes visible, the live region announces the completion once and cancels an alert that could otherwise arrive late.
+- A native `read` re-arms any future deadline using the notification and exact-alarm access available now. This keeps `spoken` aligned with the alarm that is actually scheduled when access changes during a rest.
 
 The live region is a node of its own that outlives header layout changes, because Android announces a live region again whenever its node is recreated. For the same reason, the header line stays in the semantics tree behind the notice: TalkBack's focus would otherwise fall on the notice and read it a second time.
 
@@ -51,6 +52,14 @@ Route every custom transition through the shared motion helpers from `journalui-
 ### 4. How the integration branch reaches `main`
 
 Once all six changes are archived on `feat/enhancement-training-journal-ui-minor`, that branch opens one PR into `main`, merged with the `merge-pr` skill. Whether to release is decided at that time.
+
+### 5. Dialog titles use their actual layout width
+
+`JournalWords` calculates the title's available width from the themed dialog inset and `AlertDialog`'s text-scale-adjusted title padding, not a fixed estimate. This keeps the longest word intact at intermediate text scales.
+
+### 6. New feedback replaces older feedback
+
+The newest journal message replaces the current and queued SnackBars. A persistent failure remains visible until dismissed unless newer feedback gives the user a more relevant next step.
 
 ## Risks / Trade-offs
 

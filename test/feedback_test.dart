@@ -155,6 +155,36 @@ void main() {
       expect(find.text('Bench press 60kg 8rps'), findsOne);
     });
 
+    testWidgets('offline finish replaces a visible station failure', (t) async {
+      store.interrupt = (_) => refusal();
+      mockRest(t);
+      await openJournal(t, store);
+      await tap(t, 'Profile');
+      await tap(t, 'Gym equipment');
+      await tap(t, 'Add station');
+      await t.enterText(find.byType(TextFormField).first, 'Tower B');
+      await tap(t, 'Save station');
+      final failure = find.textContaining('Could not save this station.');
+      expect(failure, findsOne);
+
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('Today')));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.byKey(const ValueKey('workout-note')),
+        'Bench press 60kg 8rps',
+      );
+      await t.pumpAndSettle();
+      store
+        ..interrupt = null
+        ..offline = true;
+      await finish(t);
+
+      expect(find.text(waiting), findsOne);
+      expect(failure, findsNothing);
+    });
+
     testWidgets('says so later when the connection just dropped', (t) async {
       await write(t);
       // Let the reading of the line finish while still online.

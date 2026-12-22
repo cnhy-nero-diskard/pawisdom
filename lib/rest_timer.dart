@@ -91,6 +91,26 @@ class RestAnnouncement extends StatelessWidget {
   );
 }
 
+class RestAnnouncementScope extends InheritedWidget {
+  const RestAnnouncementScope({
+    super.key,
+    required this.visible,
+    required super.child,
+  });
+
+  final bool visible;
+
+  static bool visibleOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<RestAnnouncementScope>()
+          ?.visible ??
+      true;
+
+  @override
+  bool updateShouldNotify(RestAnnouncementScope oldWidget) =>
+      visible != oldWidget.visible;
+}
+
 class RestTimer extends StatefulWidget {
   const RestTimer({
     super.key,
@@ -129,6 +149,7 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   bool exact = true;
   bool spoken = false;
   bool ready = false;
+  bool announcementVisible = true;
   String? problem;
   int request = 0;
 
@@ -155,10 +176,27 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   int get now => widget.now();
   int get remaining => math.max(0, ((deadline - now) / 1000).ceil());
 
-  /// Shows a finished rest once, while the app is in front to show it.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final currentRoute = ModalRoute.isCurrentOf(context);
+    final rootRoute = ModalRoute.isCurrentOf(
+      Navigator.of(context, rootNavigator: true).context,
+    );
+    announcementVisible =
+        RestAnnouncementScope.visibleOf(context) &&
+        currentRoute != false &&
+        rootRoute != false;
+    if (ready && remaining == 0) announce();
+  }
+
+  /// Announces a finished rest once, only while Today is the current surface.
   void announce() {
     final state = WidgetsBinding.instance.lifecycleState;
-    if (state != null && state != AppLifecycleState.resumed) return;
+    if ((state != null && state != AppLifecycleState.resumed) ||
+        !announcementVisible) {
+      return;
+    }
     // Every read returns the last deadline, even one from an earlier day.
     if (deadline == announced) return;
     if (now - deadline > restStale.inMilliseconds) return;

@@ -656,6 +656,103 @@ void main() {
       expect(notice, findsNothing);
     });
   });
+
+  group('a rest that finishes while Today is covered', () {
+    late int now, deadline;
+    late List<String> calls;
+
+    Future<void> open(WidgetTester t) async {
+      now = 0;
+      deadline = 1000;
+      calls = [];
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+        calls.add(call.method);
+        return {..._state(deadline), 'spoken': false};
+      });
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.light),
+          home: JournalShell(
+            store: _Store(),
+            records: () => Stream.value([]),
+            refresh: () {},
+            profile: const SizedBox(),
+            today: RestTimer(
+              owner: 'owner',
+              session: 'session',
+              now: () => now,
+              onStart: () {},
+              builder: (rest) => Column(
+                children: [
+                  RestAnnouncement(rest),
+                  if (rest.running) rest.countdown(),
+                  if (rest.complete) const Text('Rest complete'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    Future<void> expire(WidgetTester t) async {
+      now = deadline;
+      await t.pump(const Duration(milliseconds: 250));
+      await t.pumpAndSettle();
+      expect(calls, ['read']);
+    }
+
+    Future<void> returnToToday(WidgetTester t) async {
+      await t.tap(find.byKey(const ValueKey('Today')));
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(calls, ['read', 'clear']);
+    }
+
+    testWidgets('keeps the alert pending on another tab', (t) async {
+      await open(t);
+      await t.tap(find.byKey(const ValueKey('History')));
+      await t.pumpAndSettle();
+      await expire(t);
+      await returnToToday(t);
+    });
+
+    testWidgets('keeps the alert pending behind a dialog', (t) async {
+      await open(t);
+      final shell = t.element(find.byType(JournalShell));
+      showDialog<void>(
+        context: shell,
+        builder: (_) => const AlertDialog(title: Text('Covered dialog')),
+      );
+      await t.pumpAndSettle();
+      await expire(t);
+      Navigator.of(shell, rootNavigator: true).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(calls, ['read', 'clear']);
+    });
+
+    testWidgets('keeps the alert pending behind a pushed page', (t) async {
+      await open(t);
+      final shell = t.element(find.byType(JournalShell));
+      Navigator.of(shell, rootNavigator: true).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Covered page')),
+        ),
+      );
+      await t.pumpAndSettle();
+      await expire(t);
+      Navigator.of(shell, rootNavigator: true).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(calls, ['read', 'clear']);
+    });
+  });
 }
 
 class _Store extends Fake implements JournalStore {}
