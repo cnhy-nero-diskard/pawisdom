@@ -16,7 +16,7 @@ class TodayEditor extends StatefulWidget {
     required this.controls,
     required this.countdown,
     required this.details,
-    this.dismissRest,
+    this.restComplete = false,
     this.status,
     this.exercise,
     this.target,
@@ -30,8 +30,8 @@ class TodayEditor extends StatefulWidget {
   final VoidCallback onRoutine, onContext;
   final String? exercise, target, countdown;
 
-  /// Set while a finished rest waits to be dismissed.
-  final VoidCallback? dismissRest;
+  /// True for a moment after a rest finishes.
+  final bool restComplete;
   final Widget controls, details;
   final Widget? guidance, next, status;
 
@@ -148,18 +148,16 @@ class _TodayEditorState extends State<TodayEditor>
     final roles = JournalRoles.of(context);
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final running = widget.countdown != null;
+    final countdown = widget.countdown;
+    final complete = widget.restComplete;
     final exercise = widget.exercise;
     final target = widget.target;
-    final rest = widget.dismissRest == null
-        ? widget.countdown
-        : 'Rest complete';
     final headerButton = TextButton.styleFrom(
       foregroundColor: roles.onHeader,
       disabledForegroundColor: roles.onHeader.withValues(alpha: .65),
       minimumSize: const Size(48, 48),
     );
-    final compact = typing && (exercise != null || rest != null);
+    final compact = typing && (exercise != null || countdown != null);
     Widget title(String text, TextStyle style) => Expanded(
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -182,11 +180,16 @@ class _TodayEditorState extends State<TodayEditor>
               child: AnimatedSwitcher(
                 duration: still ? Duration.zero : layout.duration!,
                 child: SizedBox(
-                  key: ValueKey(compact),
+                  key: ValueKey((compact, complete)),
                   height: 48,
                   child: Row(
                     children: [
-                      if (!compact) ...[
+                      if (compact)
+                        title(
+                          exercise ?? 'Pawisdom',
+                          theme.textTheme.titleMedium!,
+                        )
+                      else if (!complete) ...[
                         Image.asset(
                           'assets/icon/pawisdom_foreground_1024.png',
                           width: 48,
@@ -194,34 +197,22 @@ class _TodayEditorState extends State<TodayEditor>
                           excludeFromSemantics: true,
                         ),
                         title('Pawisdom', theme.textTheme.headlineLarge!),
-                      ] else ...[
-                        title(
-                          exercise ?? 'Pawisdom',
-                          theme.textTheme.titleMedium!,
-                        ),
-                        if (rest != null)
-                          Flexible(
-                            flex: 2,
-                            child: Container(
-                              margin: const EdgeInsets.only(left: 6),
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: roles.accent,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  spacing: 8,
-                                  children: [
-                                    Text(rest),
-                                    if (target != null) Text(target),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
                       ],
+                      // The line keeps its height, so a finished rest comes
+                      // and goes without moving the note.
+                      if (complete)
+                        _RestPill([
+                          const Icon(Icons.check, size: 18),
+                          Semantics(
+                            liveRegion: true,
+                            child: const Text('Rest complete'),
+                          ),
+                        ])
+                      else if (compact && countdown != null)
+                        _RestPill([
+                          Text(countdown),
+                          if (target != null) Text(target),
+                        ]),
                     ],
                   ),
                 ),
@@ -268,7 +259,7 @@ class _TodayEditorState extends State<TodayEditor>
                 color: roles.onHeader,
               ),
             ),
-          if (rest != null)
+          if (countdown != null)
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(top: 8),
@@ -277,40 +268,22 @@ class _TodayEditorState extends State<TodayEditor>
                 borderRadius: BorderRadius.circular(16),
               ),
               padding: const EdgeInsets.all(12),
-              child: Row(
+              child: Wrap(
+                spacing: 16,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 16,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Semantics(
-                          liveRegion: !running,
-                          child: Text(
-                            rest,
-                            style:
-                                (running
-                                        ? theme.textTheme.displayMedium
-                                        : theme.textTheme.titleLarge)!
-                                    .copyWith(color: roles.onAccent),
-                          ),
-                        ),
-                        if (target != null)
-                          Text(
-                            'Planned\n$target',
-                            style: theme.textTheme.titleMedium!.copyWith(
-                              color: roles.onAccent,
-                            ),
-                          ),
-                      ],
+                  Text(
+                    countdown,
+                    style: theme.textTheme.displayMedium!.copyWith(
+                      color: roles.onAccent,
                     ),
                   ),
-                  if (widget.dismissRest != null)
-                    IconButton(
-                      tooltip: 'Dismiss rest',
-                      color: roles.onAccent,
-                      onPressed: widget.dismissRest,
-                      icon: const Icon(Icons.close),
+                  if (target != null)
+                    Text(
+                      'Planned\n$target',
+                      style: theme.textTheme.titleMedium!.copyWith(
+                        color: roles.onAccent,
+                      ),
                     ),
                 ],
               ),
@@ -366,8 +339,16 @@ class _TodayEditorState extends State<TodayEditor>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      trainingHeader,
-                      if (running) widget.controls,
+                      _Resize(
+                        still: still,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            trainingHeader,
+                            if (countdown != null) widget.controls,
+                          ],
+                        ),
+                      ),
                       ?widget.guidance,
                     ],
                   ),
@@ -419,11 +400,57 @@ class _TodayEditorState extends State<TodayEditor>
           ),
         ),
         _NoteBar(onContext: widget.onContext, status: widget.status),
-        if (!running)
+        if (countdown == null)
           _Collapse(shown, child: _RestDock(child: widget.controls)),
       ],
     );
   }
+}
+
+/// The rest timer on the header's single line.
+class _RestPill extends StatelessWidget {
+  const _RestPill(this.children);
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = JournalRoles.of(context);
+    return Flexible(
+      flex: 2,
+      child: Container(
+        margin: const EdgeInsets.only(left: 6),
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: roles.accent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: IconTheme.merge(
+            data: IconThemeData(color: roles.onAccent),
+            child: Row(spacing: 8, children: children),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Eases the note into place when the rest countdown comes and goes.
+class _Resize extends StatelessWidget {
+  const _Resize({required this.still, required this.child});
+  final bool still;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => still
+      ? child
+      : AnimatedSize(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: child,
+        );
 }
 
 /// Ends the workout. Mint is kept for rest and progress, so this is ivory.

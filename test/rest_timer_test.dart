@@ -225,7 +225,7 @@ void main() {
               now: () => 0,
               onStart: () => fail('unexpected set'),
               onStatus: statuses.add,
-              builder: (controls, countdown, dismiss) => TodayEditor(
+              builder: (controls, countdown, complete) => TodayEditor(
                 note: note,
                 onChanged: (_) {},
                 onFinish: () {},
@@ -235,7 +235,7 @@ void main() {
                 target: '60 kg × 8',
                 controls: controls,
                 countdown: countdown,
-                dismissRest: dismiss,
+                restComplete: complete,
                 details: ValueListenableBuilder(
                   valueListenable: details,
                   builder: (_, value, _) => Text(value),
@@ -381,57 +381,146 @@ void main() {
     expect(state['seconds'], 75);
   });
 
-  testWidgets('a finished rest replaces the countdown until dismissed', (
-    t,
-  ) async {
-    var now = 0;
-    final calls = <String>[];
-    messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
-      calls.add(call.method);
-      return _state(call.method == 'clear' ? 0 : 48000);
-    });
-    final note = TextEditingController();
-    addTearDown(note.dispose);
-    await t.pumpWidget(
-      MaterialApp(
-        theme: journalTheme(Brightness.light),
-        home: Scaffold(
-          body: RestTimer(
-            owner: 'owner',
-            session: 'session',
-            now: () => now,
-            onStart: () => fail('unexpected set'),
-            builder: (controls, countdown, dismiss) => TodayEditor(
-              note: note,
-              onChanged: (_) {},
-              onFinish: null,
-              onRoutine: () {},
-              onContext: () {},
-              exercise: 'Bench press',
-              target: '60 kg × 8',
-              controls: controls,
-              countdown: countdown,
-              dismissRest: dismiss,
-              details: const SizedBox(),
+  group('a finished rest', () {
+    late int now, deadline;
+    late List<String> calls;
+
+    Future<void> open(WidgetTester t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(400, 880);
+      addTearDown(t.view.reset);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      calls = [];
+      messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+        calls.add(call.method);
+        return _state(deadline);
+      });
+      final note = TextEditingController(text: 'Bench');
+      addTearDown(note.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.light),
+          home: Scaffold(
+            body: RestTimer(
+              owner: 'owner',
+              session: 'session',
+              now: () => now,
+              onStart: () => calls.add('start'),
+              builder: (controls, countdown, complete) => TodayEditor(
+                note: note,
+                onChanged: (_) {},
+                onFinish: () {},
+                onRoutine: () {},
+                onContext: () {},
+                exercise: 'Bench press',
+                target: '60 kg × 8',
+                controls: controls,
+                countdown: countdown,
+                restComplete: complete,
+                details: const SizedBox(),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await t.pumpAndSettle();
-    final place = t.getTopLeft(find.text('0:48'));
-    now = 48000;
-    await t.pump(const Duration(milliseconds: 250));
-    await t.pumpAndSettle();
-    expect(find.text('0:48'), findsNothing);
-    expect(t.getTopLeft(find.text('Rest complete')).dx, place.dx);
-    expect(t.getTopLeft(find.text('Rest complete')).dy, closeTo(place.dy, 24));
-    expect(find.text('Planned\n60 kg × 8'), findsOneWidget);
-    expect(find.text('Rest').hitTestable(), findsOneWidget);
-    await t.tap(find.byTooltip('Dismiss rest'));
-    await t.pumpAndSettle();
-    expect(find.text('Rest complete'), findsNothing);
-    expect(calls, ['read', 'clear']);
+      );
+      await t.pumpAndSettle();
+    }
+
+    final notice = find.text('Rest complete');
+    Future<void> expire(WidgetTester t) async {
+      now = deadline;
+      await t.pump(const Duration(milliseconds: 250));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('shows briefly in the header line and moves nothing', (
+      t,
+    ) async {
+      now = 0;
+      deadline = 48000;
+      await open(t);
+      expect(find.text('0:48'), findsOneWidget);
+      await expire(t);
+      expect(find.text('0:48'), findsNothing);
+      expect(notice, findsOneWidget);
+      expect(find.byTooltip('Dismiss rest'), findsNothing);
+      // It shares Finish's line, so it can't push the note down.
+      expect(
+        t.getCenter(notice).dy,
+        closeTo(t.getCenter(find.text('Finish')).dy, 4),
+      );
+      expect(t.getSize(notice).height, lessThan(32));
+      expect(find.text('Rest').hitTestable(), findsOneWidget);
+      final field = t.getTopLeft(find.byType(TextField));
+      await t.pump(restNotice);
+      await t.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(find.text('Pawisdom'), findsOneWidget);
+      expect(t.getTopLeft(find.byType(TextField)), field);
+      // Clearing the native timer would also cancel a late alert.
+      expect(calls, ['read']);
+
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(calls, ['read', 'read']);
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('takes the countdown\'s place while typing', (t) async {
+      now = 0;
+      deadline = 48000;
+      await open(t);
+      await t.showKeyboard(find.byType(TextField));
+      t.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await t.pumpAndSettle();
+      final field = t.getTopLeft(find.byType(TextField));
+      await expire(t);
+      expect(notice, findsOneWidget);
+      expect(find.text('Bench press').hitTestable(), findsOneWidget);
+      expect(t.getTopLeft(find.byType(TextField)), field);
+      await t.pump(restNotice);
+      await t.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(t.getTopLeft(find.byType(TextField)), field);
+    });
+
+    testWidgets('waits for the app to return', (t) async {
+      now = 0;
+      deadline = 48000;
+      await open(t);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await expire(t);
+      await t.pump(restNotice);
+      expect(notice, findsNothing);
+      now += 60000;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(notice, findsOneWidget);
+      await t.pump(restNotice);
+      await t.pumpAndSettle();
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('gives way to a new rest', (t) async {
+      now = 0;
+      deadline = 48000;
+      await open(t);
+      await expire(t);
+      deadline = 96000;
+      await t.tap(find.text('Rest'));
+      await t.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(find.text('0:48'), findsOneWidget);
+      expect(calls, ['read', 'start', 'schedule']);
+    });
+
+    testWidgets('from an earlier day is not announced', (t) async {
+      now = const Duration(days: 1).inMilliseconds;
+      deadline = 48000;
+      await open(t);
+      expect(notice, findsNothing);
+    });
   });
 }
 

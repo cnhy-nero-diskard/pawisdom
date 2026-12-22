@@ -112,9 +112,15 @@ While a dialog or sheet covers Today, the editor behind it doesn't resize for th
 
 The duration control opens a sheet with 0:40, 1:00, 1:30, 2:00, 3:00 and 5:00. One tap saves and closes it. A field for any other duration from 1 to 3600 seconds stays below, and doesn't open the keyboard until it's tapped.
 
-### 10. A finished rest replaces the countdown in place
+### 10. A finished rest shows a brief notice
 
-"Rest complete" takes the countdown's place on the mint panel with the next planned target, because that's where the lifter was looking. It stays until it's dismissed or the next rest starts. Dismissing clears the finished deadline, so it doesn't return after a restart. It never records a set.
+"Rest complete" appears as a small pill in the header's top line for 4 seconds. It stands in for the wordmark, or for the countdown while typing. That line has a fixed height, so the pill comes and goes without moving the note. The countdown panel folds away with a short animation when the rest ends.
+
+Each rest is announced once, while the app is in front. A rest that finished in the background is announced on return, unless it ended more than 10 minutes ago. It never records a set.
+
+The notice only hides itself. It doesn't clear the native timer, because that would also cancel a phone alert that Android is delivering late.
+
+**Alternative considered.** Keeping the mint panel until it was dismissed made a passing event the largest thing on the screen and asked for a tap to remove it. The owner rejected it after using it on a phone.
 
 ## Risks / Trade-offs
 

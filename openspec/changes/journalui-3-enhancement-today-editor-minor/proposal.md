@@ -21,7 +21,7 @@ Today is one scrolling list. The routine picker, exercise chips, Next, Swap, the
   - Training context and the sync status sit in a fixed bar that never moves with the note. The sync status appears only when a save stays unsynced.
   - Each interpretation names the line it came from.
   - Finish is a filled button.
-  - Rest duration offers common presets from 0:40. A finished rest is announced where the countdown was.
+  - Rest duration offers common presets from 0:40. A finished rest shows a small notice for a few seconds.
   - The layout animates as the keyboard opens and closes, without rebuilding the editor on every keyboard frame.
 
 ## Capabilities
@@ -32,7 +32,7 @@ None.
 
 ### Modified Capabilities
 
-- `workout-notes`: adds requirements for the adaptive editor, uninterrupted typing and reachable session actions, and extends the configurable rest timer with presets and a dismissible completion.
+- `workout-notes`: adds requirements for the adaptive editor, uninterrupted typing and reachable session actions, and extends the configurable rest timer with presets and a brief completion notice.
 
 `training-guidance` is unchanged. This change keeps the pending proposal with its reason visible when an exercise opens, and keeps the next target visible during rest, including while typing.
 

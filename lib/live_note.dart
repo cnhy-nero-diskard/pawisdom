@@ -593,7 +593,7 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
         restStatus = value;
         updates?.refresh();
       },
-      builder: (controls, countdown, dismiss) => TodayEditor(
+      builder: (controls, countdown, complete) => TodayEditor(
         note: note,
         onChanged: change,
         onRoutine: chooseRoutine,
@@ -614,7 +614,7 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
               ),
         controls: controls,
         countdown: countdown,
-        dismissRest: dismiss,
+        restComplete: complete,
         target: cursor < targets.length ? targetsText([targets[cursor]]) : null,
         guidance: current == null
             ? null

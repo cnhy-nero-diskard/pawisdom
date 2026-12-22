@@ -13,6 +13,12 @@ bool restBlocksUpdates(RestStatus status) => status != RestStatus.idle;
 /// Common rests, from short accessory work to heavy sets.
 const restPresets = [40, 60, 90, 120, 180, 300];
 
+/// How long a finished rest stays on screen.
+const restNotice = Duration(seconds: 4);
+
+/// A rest that finished longer ago than this isn't news.
+const restStale = Duration(minutes: 10);
+
 String restClock(int seconds) =>
     '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
@@ -32,12 +38,8 @@ class RestTimer extends StatefulWidget {
   final ValueChanged<RestStatus>? onStatus;
   final int Function() now;
   // Keep the native subscription above both the dock and the training header.
-  // [dismiss] is set while a finished rest waits to be dismissed.
-  final Widget Function(
-    Widget controls,
-    String? countdown,
-    VoidCallback? dismiss,
-  )?
+  // [complete] is true for a moment after a rest finishes.
+  final Widget Function(Widget controls, String? countdown, bool complete)?
   builder;
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
@@ -52,9 +54,10 @@ class RestTimer extends StatefulWidget {
 }
 
 class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
-  Timer? ticker;
+  Timer? ticker, notice;
   int seconds = 90;
   int deadline = 0;
+  int announced = 0;
   bool alerts = true;
   bool exact = true;
   bool ready = false;
@@ -76,12 +79,25 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   @override
   void dispose() {
     ticker?.cancel();
+    notice?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   int get now => widget.now();
   int get remaining => math.max(0, ((deadline - now) / 1000).ceil());
+
+  /// Shows a finished rest once, while the app is in front to show it.
+  void announce() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    // Every read returns the last deadline, even one from an earlier day.
+    if (deadline == announced) return;
+    if (now - deadline > restStale.inMilliseconds) return;
+    announced = deadline;
+    notice?.cancel();
+    notice = Timer(restNotice, () => setState(() => notice = null));
+  }
 
   Future<void> call(
     String command, [
@@ -104,6 +120,12 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
         exact = data['exact'];
         ready = true;
         problem = null;
+        if (remaining > 0) {
+          notice?.cancel();
+          notice = null;
+        } else {
+          announce();
+        }
       });
       final status = remaining > 0 ? RestStatus.running : RestStatus.idle;
       widget.onStatus?.call(status);
@@ -120,6 +142,7 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
           if (left == 0) {
             timer.cancel();
             widget.onStatus?.call(RestStatus.idle);
+            announce();
           }
           if (mounted) setState(() {});
         });
@@ -155,9 +178,7 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final left = remaining;
     final countdown = left > 0 ? restClock(left) : null;
-    final dismiss = deadline != 0 && left == 0 && problem == null
-        ? () => unawaited(call('clear'))
-        : null;
+    final complete = notice != null;
     final controls = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Column(
@@ -216,16 +237,12 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
         ],
       ),
     );
-    return widget.builder?.call(controls, countdown, dismiss) ??
+    return widget.builder?.call(controls, countdown, complete) ??
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (countdown != null) Text(countdown),
-            if (dismiss != null)
-              TextButton(
-                onPressed: dismiss,
-                child: const Text('Rest complete'),
-              ),
+            if (complete) const Text('Rest complete'),
             controls,
           ],
         );

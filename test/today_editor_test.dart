@@ -86,7 +86,7 @@ Widget today(
       owner: 'owner',
       session: 'session',
       onStart: () {},
-      builder: (controls, countdown, dismiss) => TodayEditor(
+      builder: (controls, countdown, complete) => TodayEditor(
         note: note,
         onChanged: (_) {},
         onFinish: () {},
@@ -94,7 +94,7 @@ Widget today(
         onContext: () {},
         controls: controls,
         countdown: countdown,
-        dismissRest: dismiss,
+        restComplete: complete,
         details: details,
       ),
     ),
@@ -152,7 +152,7 @@ void main() {
                   owner: 'owner',
                   session: 'session',
                   onStart: () {},
-                  builder: (controls, countdown, dismiss) => TodayEditor(
+                  builder: (controls, countdown, complete) => TodayEditor(
                     note: note,
                     onChanged: (_) => update(() {}),
                     onFinish: note.text.isEmpty ? null : () {},
@@ -160,7 +160,7 @@ void main() {
                     onContext: () {},
                     controls: controls,
                     countdown: countdown,
-                    dismissRest: dismiss,
+                    restComplete: complete,
                     exercise: guided ? 'Cable raise' : null,
                     guidance: guided ? panel((_) {}) : null,
                     details: reading(note.text),
