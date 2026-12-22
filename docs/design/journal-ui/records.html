@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawisdom · History, records and Progress</title>
+<style>
+@font-face {font-family:Lora; src:url(../../../assets/fonts/Lora.ttf)}
+@font-face {font-family:Inter; src:url(../../../assets/fonts/Inter.ttf)}
+* {box-sizing:border-box}
+body {margin:0; background:#deded6; color:#172821; font:16px/1.5 Inter,sans-serif}
+main {max-width:1552px; margin:auto; padding:0 24px 24px}
+h1 {font:600 24px Lora; margin:24px 0 16px}
+section {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:20px;
+  --paper:#f8f5ed; --ink:#172821; --header:#285c49; --mint:#c5f2d7; --deep:#143d2d; --rule:#617369; --action:#285c49; --error:#a32229}
+.dark {--paper:#101b17; --ink:#f8f5ed; --header:#183e32; --mint:#94dcb4; --deep:#102e22; --rule:#93a69c; --action:#94dcb4; --error:#ffb4ab}
+article {background:var(--paper); color:var(--ink); border-radius:16px; overflow:hidden; min-height:800px; display:flex; flex-direction:column}
+header {display:flex; align-items:center; gap:8px; background:var(--header); color:#f8f5ed; padding:16px; font:600 28px Lora}
+header.route {font-size:22px; gap:16px}
+img {width:48px; height:48px}
+svg {width:24px; height:24px; flex:none; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round}
+div.page {padding:0 16px 16px; flex:1}
+h2 {font:600 22px/1.3 Lora; margin:20px 0 8px; color:var(--action)}
+p {margin:0}
+.row {display:flex; gap:16px; align-items:center; min-height:64px; padding:8px 0; border-top:1px solid color-mix(in srgb,var(--rule) 40%,transparent)}
+.row > svg:last-child {margin-left:auto; width:20px}
+.row b, .row small {display:block}
+.tile {background:var(--mint); color:var(--deep); padding:8px; border-radius:12px; display:flex}
+small {font-size:14px; opacity:.8}
+.metric {background:var(--mint); color:var(--deep); border-radius:12px; padding:8px 12px; font-size:48px; line-height:1.2; font-weight:700}
+.metric i {font-size:16px; font-style:normal; font-weight:400}
+.pill {margin-left:auto; background:var(--mint); color:var(--deep); border-radius:12px; padding:2px 10px; font-size:14px; font-weight:700; white-space:nowrap}
+.pill + svg {margin-left:0 !important}
+.inset {margin-left:16px}
+.note {white-space:pre-line; border-left:3px solid var(--action); padding:4px 12px}
+aside {display:grid; justify-items:center; text-align:center; gap:16px; margin:72px auto 0; max-width:290px; font-weight:600}
+aside svg {background:var(--mint); color:var(--deep); width:72px; height:72px; padding:18px; border-radius:50%}
+aside b {margin-top:8px; padding:12px 24px; background:var(--action); color:var(--paper); border-radius:28px}
+.error {color:var(--error)}
+.chart {width:100%; height:auto; stroke-width:1; margin-top:8px}
+.chart text {fill:var(--ink); stroke:none; font:12px Inter}
+nav {border-top:1px solid var(--rule); display:grid; grid-template-columns:repeat(4,1fr); padding:12px 0 8px}
+nav span {display:grid; justify-items:center; gap:4px; font-size:14px}
+.selected {color:var(--action); font-weight:700}
+.selected:after {content:""; width:52px; height:4px; background:currentColor}
+</style>
+<main></main>
+<script>
+const icons = {
+  Today:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18',
+  History:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 6v6l4 2',
+  Progress:'M5 20v-6 M12 20V9 M19 20V4',
+  Profile:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21q0-7 8-7t8 7',
+  gym:'M2 10v4 M5 6v12 M8 8v8 M8 12h8 M16 8v8 M19 6v12 M22 10v4',
+  scale:'M3 6q0-3 3-3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3z M7 9q5-5 10 0 M12 12l2-4',
+  run:'M15 4a1 1 0 1 1-2 0 1 1 0 1 1 2 0 M7 9l4-2 3 2-2 5 3 2v5 M12 14l-3 3H5 M14 9l2 2h3',
+  text:'M4 4h16v16H4z M8 9h8 M8 13h8 M8 17h4',
+  cloud:'M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11-1 4 4 0 0 1 0 9 M4 4l16 16',
+  back:'M20 12H4 M11 5l-7 7 7 7',
+  next:'M9 5l7 7-7 7', down:'M5 9l7 7 7-7', up:'M5 16l7-7 7 7'
+};
+const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`;
+const row = (symbol,title,detail,end='next') =>
+  `<div class="row"><span class="tile">${icon(symbol)}</span><p><b>${title}</b><small>${detail}</small></p>${icon(end)}</div>`;
+const plain = (title,detail,end='next') =>
+  `<div class="row inset"><p><b>${title}</b><small>${detail}</small></p>${icon(end)}</div>`;
+const group = (title,setup,change,end) =>
+  `<div class="row"><p><b>${title}</b><small>${setup}</small></p><span class="pill">${change}</span>${icon(end)}</div>`;
+const state = (symbol,text,action,error='') =>
+  `<aside class="${error}">${icon(symbol)}${text}${action ? `<b>${action}</b>` : ''}</aside>`;
+const points = [73.9,73.4,73.3,73.5,73.1,72.8,72.6,72.4].map((v,i) => [64 + i * 39, 10 + (74 - v) * 70]);
+const chart = `<svg class="chart" viewBox="0 0 350 176" role="img" aria-label="Weight trend">
+  ${[74,73,72].map((v,i) => `<path d="M56 ${10 + i * 70}H344" stroke="var(--rule)" opacity=".4"/><text x="0" y="${14 + i * 70}">${v} kg</text>`).join('')}
+  <path d="M${points.map(p => p.join(' ')).join('L')}" stroke="var(--action)" stroke-width="2"/>
+  ${points.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="3" fill="var(--action)"/>`).join('')}
+  <text x="56" y="172">Dec 6</text><text x="344" y="172" text-anchor="end">Dec 20</text></svg>`;
+const weight = `<h2>Body weight</h2><p class="metric">72.4 <i>kg</i></p>
+  <p>Dec 20, 2026 · Down 1.5 kg since Dec 6, 2026</p>${chart}`;
+const screens = [
+  ['History',`<h2>Sunday, December 20, 2026</h2>
+    ${row('gym','Bench press 60kg 8rps','Workout note · waiting to sync')}
+    ${row('scale','72.4 kg','Arboleaf')}
+    <h2>Saturday, December 19, 2026</h2>
+    ${row('run','Pickleball','Health Connect · 75 min')}
+    ${row('text','Shoulders feel good','Recovery note')}
+    <h2>Undated</h2>
+    ${row('gym','Squats 80kg 5x5','Historical note')}`],
+  ['History',state('History','No entries · Finish a workout on Today to see it here.','Go to Today')],
+  ['History',state('cloud','Error · History could not be loaded. Check your connection, then try again.','Retry','error')],
+  ['Record detail',`<p style="margin-top:16px">Sunday, December 20, 2026 · Workout note</p>
+    <h2>Original note</h2><p class="note">Bench press 60kg 8rps (easy)
+Elliptical 20 min</p>
+    <h2>Read from your note</h2>
+    ${plain('Bench press','60 kg × 8, 8, 8','down')}
+    <h2>Activities</h2><p>Elliptical · 20 min</p>
+    <h2>Training context</h2><p>After workout · Shoulders a little tight</p>
+    <h2>Recovery</h2>
+    ${row('text','Shoulders feel good','Recovery · Dec 21, 2026','next')}
+    <div class="row">${icon('text')}Add recovery note${icon('next')}</div>`],
+  ['Record detail',`<p style="margin-top:16px">Saturday, December 19, 2026 · Health Connect</p>
+    <h2>Pickleball</h2>
+    <p>Duration · 75 min</p><p>6:00 PM – 7:15 PM</p><p>Source · com.example.watch</p>
+    ${plain('98–164 BPM','900 heart-rate samples','down')}
+    <div class="row">${icon('text')}Edit activity label${icon('next')}</div>
+    <div class="row">${icon('run')}Remove connected workout${icon('next')}</div>
+    <h2>Recovery</h2><div class="row">${icon('text')}Add recovery note${icon('next')}</div>`],
+  ['Progress',`${weight}<div class="row"><p><b>212 weigh-ins</b><small>Original values and units</small></p>${icon('down')}</div>
+    <h2>Lifting progress</h2>
+    ${group('Bench press','Barbell','+1 rep','up')}
+    ${plain('60 kg × 8','Dec 20, 2026<br>Set 1 · +1 rep at 60 kg')}
+    ${plain('60 kg × 7','Dec 13, 2026')}
+    ${group('Seated row','Tower A','New load','down')}`],
+  ['Progress',state('Progress','No entries · Add weigh-ins or log sets with weights and reps to track changes over time.','Go to Today')],
+  ['Progress',state('cloud','Error · Progress could not be loaded. Check your connection, then try again.','Retry','error')]
+];
+function screen([title,body]) {
+  const route = title === 'Record detail';
+  const links = ['Today','History','Progress','Profile'].map(name =>
+    `<span class="${title === name ? 'selected' : ''}">${icon(name)}${name}</span>`);
+  return `<article><header class="${route ? 'route' : ''}">${route ? icon('back')
+    : '<img alt="" src="../../../assets/icon/pawisdom_foreground_1024.png">'}${title}</header>
+    <div class="page">${body}</div>${route ? '' : `<nav>${links.join('')}</nav>`}</article>`;
+}
+for (const mode of ['Light','Dark']) {
+  document.querySelector('main').insertAdjacentHTML('beforeend',
+    `<h1>History, records and Progress · ${mode}</h1><section class="${mode.toLowerCase()}">${screens.map(screen).join('')}</section>`);
+}
+</script>
+</html>
