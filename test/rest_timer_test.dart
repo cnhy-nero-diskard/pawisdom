@@ -90,6 +90,7 @@ void main() {
     final key = GlobalKey<UpdateState>();
     await tester.pumpWidget(
       MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: UpdateHost(
           key: key,
           checks: Checks(enabled: false),

@@ -226,7 +226,9 @@ class _StartupState extends State<Startup> {
     OptionsMismatch() => '$error Close and reopen Pawisdom.',
     PlatformException(code: 'persistence') =>
       'Device settings could not be saved durably. Restart Pawisdom to retry.',
-    FirebaseException(:final code) => 'Firebase reported: $code.',
+    FirebaseException(:final code) =>
+      'Firebase reported: $code. Check your connection and the project, then '
+          'try again.',
     _ => 'Check your connection and try again.',
   };
 
@@ -435,10 +437,7 @@ class _Message extends StatelessWidget {
           ),
     children: [
       JournalHeading(title),
-      if (busy) ...[
-        const LinearProgressIndicator(),
-        const SizedBox(height: 16),
-      ],
+      if (busy) ...[JournalProgress(title), const SizedBox(height: 16)],
       if (problem != null) JournalNotice(JournalStatus.error, problem!),
       if (body != null) Text(body!),
       if (warning != null) ...[

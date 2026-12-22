@@ -26,12 +26,9 @@ class Profile extends StatelessWidget {
     final ref = store.owner
         .collection('settings')
         .doc(routines ? 'gym' : 'rules');
-    void problem(Object error) {
-      if (context.mounted) {
-        showJournalFeedback(context, 'Could not access settings: $error');
-      }
-    }
-
+    final name = routines ? 'gym equipment' : 'shorthand';
+    final unread = journalFailure(context, 'Could not open your $name');
+    final unsaved = journalFailure(context, 'Could not save your $name');
     try {
       final data = (await ref.get()).data();
       if (!context.mounted) return;
@@ -49,11 +46,11 @@ class Profile extends StatelessWidget {
       } else {
         final next = await editRules(context, {...defaultRules, ...?data});
         if (next != null && context.mounted) {
-          unawaited(store.writer.set(ref, next).catchError(problem));
+          unawaited(store.writer.set(ref, next).catchError(unsaved));
         }
       }
     } catch (e) {
-      problem(e);
+      unread(e);
     }
   }
 

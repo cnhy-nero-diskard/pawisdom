@@ -12,6 +12,16 @@ Duration journalDuration(BuildContext context, Duration duration) =>
 AnimationStyle? journalAnimation(BuildContext context) =>
     journalStill(context) ? AnimationStyle.noAnimation : null;
 
+/// [journalAnimation] for a brief message. Leaving takes one frame, because
+/// ScaffoldMessenger can't show a waiting message in the call that hides one.
+AnimationStyle? journalMessageAnimation(BuildContext context) =>
+    journalStill(context)
+    ? const AnimationStyle(
+        duration: Duration.zero,
+        reverseDuration: Duration(microseconds: 1),
+      )
+    : null;
+
 /// Opens pages and answers taps without animation while [journalStill].
 ///
 /// Flutter only shortens its own animations then, which still leaves frames

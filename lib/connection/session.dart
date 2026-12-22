@@ -99,7 +99,10 @@ class ConnectionSession extends ChangeNotifier {
     try {
       await signOut();
     } catch (_) {
-      _keep(closing, 'Could not sign out. Pawisdom kept your account active.');
+      _keep(
+        closing,
+        'Could not sign out. Pawisdom kept your account active. Try again.',
+      );
       return false;
     }
 
@@ -146,7 +149,7 @@ class ConnectionSession extends ChangeNotifier {
     } catch (_) {
       _keep(
         closing,
-        'Could not save the disconnect. Pawisdom kept the connection.',
+        'Could not save the disconnect. Pawisdom kept the connection. Try again.',
       );
       return false;
     }
@@ -172,7 +175,9 @@ class ConnectionSession extends ChangeNotifier {
       await save(next);
     } catch (_) {
       _stage = DisconnectStage.kept;
-      _message = 'Could not save the project change. Pawisdom kept the setup.';
+      _message =
+          'Could not save the project change. Pawisdom kept the setup. Try '
+          'again.';
       notifyListeners();
       return false;
     }
@@ -247,7 +252,7 @@ class Disconnecting extends StatelessWidget {
         if (session.message case final message?)
           JournalNotice(JournalStatus.warning, message)
         else ...[
-          const LinearProgressIndicator(),
+          JournalProgress(restarting ? 'Restarting' : 'Checking your changes'),
           const SizedBox(height: 16),
           Text(
             restarting

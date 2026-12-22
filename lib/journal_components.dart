@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'failure.dart';
 import 'journal_motion.dart';
 import 'journal_theme.dart';
 
@@ -564,6 +565,21 @@ class JournalMetric extends StatelessWidget {
   }
 }
 
+/// A bar for work under way. Screen readers hear [label] once.
+class JournalProgress extends StatelessWidget {
+  const JournalProgress(this.label, {super.key});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    label: label,
+    excludeSemantics: true,
+    child: const LinearProgressIndicator(),
+  );
+}
+
 enum JournalStatus { loading, empty, success, warning, error }
 
 class JournalNotice extends StatelessWidget {
@@ -669,8 +685,10 @@ Future<bool?> showJournalConfirmation(
   required String title,
   required String message,
   required String action,
+  bool useRootNavigator = true,
 }) => showJournalChoice<bool>(
   context,
+  useRootNavigator: useRootNavigator,
   title: title,
   message: message,
   focusFirst: true,
@@ -697,8 +715,10 @@ Future<T?> showJournalChoice<T>(
   required String message,
   required List<(String, T?)> choices,
   bool focusFirst = false,
+  bool useRootNavigator = true,
 }) => showJournalDialog<T>(
   context,
+  useRootNavigator: useRootNavigator,
   builder: (context) => AlertDialog(
     scrollable: true,
     actionsOverflowButtonSpacing: 8,
@@ -793,14 +813,25 @@ class JournalBanner extends StatelessWidget {
 }
 
 void showJournalFeedback(BuildContext context, String message) =>
-    journalFeedback(context)(message);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+      snackBarAnimationStyle: journalMessageAnimation(context),
+    );
 
-/// Shows messages later, even after the page at [context] has closed.
-ValueChanged<String> journalFeedback(BuildContext context) {
+/// Reports that [action] failed, until the user closes the message. Take it
+/// before starting the work, so that it still shows after its page closes.
+void Function(Object error) journalFailure(
+  BuildContext context,
+  String action,
+) {
   final messenger = ScaffoldMessenger.of(context);
-  final style = journalAnimation(context);
-  return (message) => messenger.showSnackBar(
-    SnackBar(content: Text(message)),
+  final style = journalMessageAnimation(context);
+  return (error) => messenger.showSnackBar(
+    SnackBar(
+      content: Text(failureText(action, error)),
+      duration: const Duration(days: 1),
+      showCloseIcon: true,
+    ),
     snackBarAnimationStyle: style,
   );
 }

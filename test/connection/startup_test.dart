@@ -123,7 +123,10 @@ void tests() {
     await tester.tap(find.text('Connect'));
     await tester.pumpAndSettle();
     expect(find.text('Could not connect to $fixtureProject'), findsOneWidget);
-    expect(find.text('Error · Firebase reported: failed.'), findsOneWidget);
+    expect(
+      find.textContaining('Error · Firebase reported: failed.'),
+      findsOneWidget,
+    );
     expect(find.byType(SignIn), findsNothing);
 
     h.connectError = null;
@@ -526,7 +529,10 @@ void tests() {
       await tester.pumpWidget(h.app);
       await tester.pumpAndSettle();
       expect(find.text('The move has not finished'), findsOneWidget);
-      expect(find.text('Error · Firebase reported: offline.'), findsOneWidget);
+      expect(
+        find.textContaining('Error · Firebase reported: offline.'),
+        findsOneWidget,
+      );
       h.migrateError = null;
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();

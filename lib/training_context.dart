@@ -18,6 +18,7 @@ class _ObservationFormState extends State<ObservationForm> {
   String before = '';
   String after = '';
   String note = '';
+  String? error;
 
   Fields? reading(String value) {
     final text = value.trim();
@@ -87,6 +88,7 @@ class _ObservationFormState extends State<ObservationForm> {
               maxLines: null,
               onChanged: (v) => note = v,
             ),
+            if (error != null) JournalNotice(JournalStatus.error, error!),
           ],
         ),
       ),
@@ -98,6 +100,9 @@ class _ObservationFormState extends State<ObservationForm> {
         FilledButton(
           onPressed: () {
             if ([effort, before, after, note].every((v) => v.trim().isEmpty)) {
+              setState(
+                () => error = 'Enter an effort, a reading or an observation.',
+              );
               return;
             }
             Navigator.pop(context, <String, dynamic>{

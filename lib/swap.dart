@@ -46,7 +46,12 @@ Future<Json?> chooseSwap(
                         updateBusy(busy.toList());
                       },
               ),
-            if (loading) const LinearProgressIndicator(),
+            if (gym.isEmpty)
+              const JournalNotice(
+                JournalStatus.empty,
+                'Add stations under Gym equipment in Profile first.',
+              ),
+            if (loading) const JournalProgress('Finding a substitute'),
             if (suggestion != null)
               Text("${suggestion!['exercise']} · ${suggestion!['station']}"),
             if (reason != null)
@@ -76,8 +81,7 @@ Future<Json?> chooseSwap(
                       final available = swapOptions(item, gym, busy.toList());
                       if (available.isEmpty) {
                         update(
-                          () => reason =
-                              'No available alternatives in your gym list.',
+                          () => reason = 'No available alternatives in your gym list. Add stations under Gym equipment in Profile.',
                         );
                         return;
                       }
@@ -102,7 +106,7 @@ Future<Json?> chooseSwap(
                               ? null
                               : {...chosen, 'suggestedBy': candidate!['model']};
                           reason = suggestion == null
-                              ? 'No matching substitute found.'
+                              ? 'No matching substitute found. Free a busy station or try again.'
                               : candidate!['reason'];
                         });
                       } catch (_) {

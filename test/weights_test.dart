@@ -318,7 +318,8 @@ void main() {
       await tap(t, file);
       final problem = find.text(
         'Error · Could not preview the export. '
-        'Include the header and at least one row.',
+        'Include the header and at least one row. Export it again, or paste a '
+        'complete copy.',
       );
       expect(problem, findsOne);
       expect(

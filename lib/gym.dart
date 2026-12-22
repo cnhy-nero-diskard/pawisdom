@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'failure.dart';
 import 'interpretation.dart';
 import 'journal_store.dart';
 import 'journal_components.dart';
@@ -162,17 +163,14 @@ class _GymProfileState extends State<GymProfile> {
       stations: stations,
     );
     if (s == null || !mounted) return;
+    final failed = journalFailure(context, 'Could not save this station');
     final next = [
       for (final existing in stations)
         if (existing['id'] != s['id']) existing else s,
       if (old == null) s,
     ];
     unawaited(
-      widget.store.writer.set(ref, {'stations': next}).catchError((Object e) {
-        if (mounted) {
-          showJournalFeedback(context, 'Could not save station: $e');
-        }
-      }),
+      widget.store.writer.set(ref, {'stations': next}).catchError(failed),
     );
   }
 
@@ -182,11 +180,20 @@ class _GymProfileState extends State<GymProfile> {
     body: StreamBuilder(
       stream: ref.snapshots(),
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Center(child: Text('Unable to load gym equipment.'));
-        }
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+        if (!snapshot.hasData || snapshot.hasError) {
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: snapshot.hasError
+                ? JournalNotice(
+                    JournalStatus.error,
+                    failureText(
+                      'Gym equipment could not be loaded',
+                      snapshot.error!,
+                      retry: 'open this screen again',
+                    ),
+                  )
+                : const JournalNotice(JournalStatus.loading, 'Gym equipment'),
+          );
         }
         final stations = List<Json>.from(
           snapshot.data?.data()?['stations'] ?? [],
@@ -194,6 +201,11 @@ class _GymProfileState extends State<GymProfile> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (stations.isEmpty)
+              const JournalNotice(
+                JournalStatus.empty,
+                'Add the stations at your gym. Routines and swaps use them.',
+              ),
             for (final s in stations)
               ListTile(
                 contentPadding: EdgeInsets.zero,

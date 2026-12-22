@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'failure.dart';
 import 'guidance.dart';
 import 'interpretation.dart';
 import 'journal_store.dart';
@@ -29,6 +30,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
   DocumentReference<Fields>? editing;
   String? error;
   late final library = widget.store.owner.collection('routines');
+  late final saved = library.snapshots();
   @override
   void dispose() {
     paste.dispose();
@@ -40,6 +42,15 @@ class _RoutineEditorState extends State<RoutineEditor> {
   void choose(List<Json> chosen) => Navigator.pop(context, [
     for (final r in chosen) {...r, 'id': library.doc().id},
   ]);
+
+  /// What stopped the last action, beside its button.
+  Widget? get problem => error == null
+      ? null
+      : Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: JournalNotice(JournalStatus.error, error!),
+        );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.browse ? 'Routines' : 'Choose routine')),
@@ -47,7 +58,6 @@ class _RoutineEditorState extends State<RoutineEditor> {
       controller: scroll,
       padding: const EdgeInsets.all(16),
       children: [
-        if (error != null) JournalNotice(JournalStatus.error, error!),
         Text('Build a routine', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         TextField(
@@ -75,15 +85,18 @@ class _RoutineEditorState extends State<RoutineEditor> {
         OutlinedButton(
           onPressed: () => setState(() {
             rows = routineRows(paste.text, widget.gym, () => library.doc().id);
+            error = rows.isEmpty ? 'Paste at least one exercise first.' : null;
           }),
           child: const Text('Review exercises'),
         ),
+        if (rows.isEmpty) ?problem,
         if (rows.isNotEmpty) ...[
           const SizedBox(height: 16),
           JournalField('Routine name', controller: name),
           const SizedBox(height: 16),
           for (final r in rows)
             RoutineExercise(key: ValueKey(r['id']), row: r, gym: widget.gym),
+          ?problem,
           FilledButton(
             onPressed: () {
               if (rows.any((r) => r['exercise'].isEmpty)) {
@@ -96,7 +109,10 @@ class _RoutineEditorState extends State<RoutineEditor> {
               final title = name.text.trim().isEmpty
                   ? rows.first['exercise']
                   : name.text.trim();
-              final report = journalFeedback(context);
+              final failed = journalFailure(
+                context,
+                'Could not save this routine',
+              );
               unawaited(
                 widget.store.writer
                     .set(ref, {
@@ -104,9 +120,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                       'items': rows,
                       'source': paste.text,
                     })
-                    .catchError((Object e) {
-                      report('Could not save routine: $e');
-                    }),
+                    .catchError(failed),
               );
               if (widget.browse) {
                 Navigator.pop(context);
@@ -122,9 +136,26 @@ class _RoutineEditorState extends State<RoutineEditor> {
         const Divider(height: 32),
         Text('Saved routines', style: Theme.of(context).textTheme.titleLarge),
         StreamBuilder(
-          stream: library.snapshots(),
+          stream: saved,
           builder: (context, snapshot) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (snapshot.hasError)
+                JournalNotice(
+                  JournalStatus.error,
+                  failureText(
+                    'Saved routines could not be loaded',
+                    snapshot.error!,
+                    retry: 'open this screen again',
+                  ),
+                )
+              else if (!snapshot.hasData)
+                const JournalNotice(JournalStatus.loading, 'Saved routines')
+              else if (snapshot.requireData.docs.isEmpty)
+                const JournalNotice(
+                  JournalStatus.empty,
+                  'Routines you build and save appear here.',
+                ),
               for (final doc in snapshot.data?.docs ?? [])
                 RoutineCard(
                   name: doc.data()['name'],

@@ -6,7 +6,7 @@
 
 ## 2. Feedback states
 
-- [ ] 2.1 Walk the inventory's loading, empty, saving, success, offline, permission and failure states, and fill gaps with the shared notices. Verify that each state row has evidence, and that failure text names the action and recovery and contains no keys or tokens. Add a test for the offline finish message.
+- [x] 2.1 Walk the inventory's loading, empty, saving, success, offline, permission and failure states, and fill gaps with the shared notices. Verify that each state row has evidence, and that failure text names the action and recovery and contains no keys or tokens. Add a test for the offline finish message.
 
 ## 3. Assistive technology
 

@@ -116,6 +116,41 @@ Android privacy screen and launch have no goldens; check them on a device.
 | Any editable control | All | Focused, selection, input method visible | System keyboard and platform pickers, Flutter selection menu | EditableText via Material fields | 1 | — | — |
 | Android instrumentation → BootstrapActivity, EmptyActivity, EmptyFloatingActivity | androidTest only | Test hosts outside production | AndroidX owns layout | Android androidTest/AndroidManifest.xml | 6 | — | — |
 
+## Feedback states
+
+Each row lists what a surface says in each state. A failure names the action and
+what to do next, and never shows the error's own text
+([failure.dart](../../../lib/failure.dart)). A failed save stays until it is
+closed. In the evidence, `name-*` is a pair of light and dark
+[goldens](../../../test/goldens/journal), and `file: name` is a test under test/.
+[inventory_test.dart](../../../test/inventory_test.dart) checks that each exists.
+
+| Surface | States | Evidence |
+| --- | --- | --- |
+| Any failure | Offline, permission denied, quota reached, disconnecting, anything else | `feedback_test: failures name the action and what to do next` |
+| Startup | Loading, could not connect, unreadable settings, cleanup failed | `updates/access_test: updates stay reachable during a stalled Firebase connection` `connection/startup_test: a connection failure offers retry with the same record` `connection/startup_test: an unreadable record opens no project` `connection/startup_test: a failed cleanup opens nothing and offers a restart` |
+| Migration | Confirm, moving, failed, complete, blocked | `migration-*-confirm` `migration-*-failed` `migration-*-blocked` `connection/startup_test: retries a failed migration step` |
+| Connect Firebase | Finding projects, Google access denied, no matching app, unreadable file, not saved | `setup-*-refused` `connection/setup_test: denial explains itself and offers retry and file import` `connection/setup_test: no key or token appears in any feedback` `connection/startup_test: a failed save connects nothing` |
+| Sign-in | Signing in, wrong email or password, offline | `sign-in-*` `account_test: a failure shows beside what it concerns` |
+| Sign-out and disconnect | Checking changes, offline and kept, restarting | `connection/session_test: pending offline writes keep the connection under a new generation` `account_test: a refused project switch explains itself on sign-in` |
+| Today note | Opening, could not load | `feedback_test: Today tells opening from a failed read` |
+| Today sync | Saved on this device and waiting to sync, synced | `today_editor_test: sync status waits out ordinary saves and then holds` |
+| Today → Finish | Finished, saved here and waiting to sync, refused | `feedback_test: online only confirms it` `feedback_test: offline says it is saved here and waits to sync` `feedback_test: says so later when the connection just dropped` `feedback_test: a refusal reads differently and returns the note` |
+| Today → rest | Alerts denied, timer unavailable | `feedback_test: the rest timer says when it fails or cannot alert` |
+| Today → plan | History unavailable | `today_editor_test: unavailable history retries, then defer, repeat or accept` |
+| Today → swap | No stations, finding, no match, unavailable | `feedback_test: a swap without stations says where to add them` `swap_test: busy station, failed suggestion, retry and no suitable substitute` |
+| Today → observation | Nothing entered | `feedback_test: training context asks for something to add` |
+| Routines | Loading, empty, could not load, nothing pasted, not saved | `feedback_test: a routine that fails to save says so after closing` `feedback_test: $name: loading, empty and failed` |
+| Gym equipment | Loading, empty, could not load, invalid, not saved | `feedback_test: $name: loading, empty and failed` `feedback_test: a failed save stays until it is closed` `routine_forms_test: duplicate station and invalid step keep entries for correction` |
+| History | Loading, empty, could not load, waiting to sync | `history-*-loading` `history-*-empty` `history-*-failed` `history-*-mixed` |
+| Progress | Loading, empty, could not load | `history_test: a failed read reaches Progress too` `journal_shell_test: labeled tabs, draft focus and empty returns at 320 dp in $mode` |
+| Record | Missing, could not load, label or recovery not saved | `history_test: a missing record says so` `feedback_test: a record that fails to load or save says what to do` |
+| Import workout notes | Nothing pasted, invalid date, saving, saved, interrupted | `import-notes-*-review` `import-notes-*-saved` `feedback_test: interrupted imports keep their details private` `import_test: an interrupted save resumes the same sessions` |
+| Import weigh-ins | Valid, duplicate and invalid readings, number to save, saved, interrupted | `import-weights-*-review` `import-weights-*-problem` `weights_test: names why each CSV row is or is not saved` `weights_test: an interrupted save keeps the readings to retry` |
+| Connected workouts | Not installed, access denied, refreshing, nothing yet, offline, could not read, refreshed | `health-*` `health_test: a device without Health Connect keeps manual entry` `health_test: denied access imports nothing and says how to go on` `health_test: tells empty, offline and failed reads apart` |
+| AI settings | Loading, could not read, checking, saved, rejected, not saved | `ai_settings_test: does not claim there is no key before it has read one` `ai_settings_test: a rejected key is marked at its field and not saved` `ai_settings_test: a failed write says the key was not updated` |
+| App updates | Checking, downloading, waiting for a workout, install permission denied, failed | `updates/settings_test: manual check in Profile and one cancellable transfer across tabs` `updates/settings_test: a declined install says so and can be retried` |
+
 ## Coverage check
 
 Repeat from the repository root when routes change. The initial scan found

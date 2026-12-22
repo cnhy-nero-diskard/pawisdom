@@ -19,13 +19,15 @@ page gutters and use multiples of 4 dp for gaps.
 | JournalMetric | Show a changing target with its unit. Supply formatted strings in display order. | gallery, 32.5 kg |
 | JournalSourceRow | Link a result to the record behind it. Include the date or another identifying detail. | gallery, Last time |
 | JournalNotice | Explain loading, empty, success, warning or error states inline. The component supplies the status word. | gallery, all five statuses |
+| JournalProgress | Show work under way, with a label that a screen reader announces. | — |
 | JournalFooter | Put a primary action in Scaffold.bottomNavigationBar. It handles the keyboard inset. Set busy while saving to prevent duplicate submissions. Put the result in notice and a quieter way out in secondary. | gallery, Save and Save changes |
 | showJournalConfirmation | Ask for a decision with a concrete verb. Only true confirms. Keep timed workout confirmation separate. | dialog, Save routine |
 | showJournalChoice | Ask for one of several choices, such as Skip this version, Later or Download. The last choice is the filled action. | disconnect goldens |
 | showJournalDialog | Show a form or any other dialog of your own. It opens at once when the system's animations are off, as every helper here does. | — |
 | showJournalSheet | Present a short, scrollable chooser. Return the choice through Navigator.pop. | sheet, Choose a station |
 | JournalBanner | Keep a dismissible condition such as offline mode visible above the content. | gallery, Offline |
-| showJournalFeedback | Acknowledge a completed action briefly. Keep errors requiring action on screen with a notice. | feedback, Workout finished |
+| showJournalFeedback | Acknowledge a completed action briefly. | feedback, Workout finished |
+| journalFailure | Report an action that failed after its screen may have closed. It stays until the reader closes it. Take it before the work starts. | — |
 
 ## Motion
 

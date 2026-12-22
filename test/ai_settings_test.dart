@@ -10,14 +10,6 @@ import 'package:pawisdom/jev.dart';
 import 'journal_harness.dart';
 import 'records_harness.dart';
 
-/// A journal whose reads fail, or never arrive.
-class _Unread extends MemoryStore {
-  _Unread(this.read);
-  final Stream<Never> read;
-  @override
-  Stream<T> watch<T>(T Function() read) => this.read;
-}
-
 void main() {
   test('the key source reads only the signed-in account', () async {
     final keys = {'owner': 'tsk-owner-key', 'other': 'tsk-other-key'};
@@ -149,18 +141,21 @@ void main() {
       await open(t);
       await t.enterText(find.byType(TextField), 'dummy-key-abcd');
       await press(t, 'Save key');
-      expect(find.text('Error · Could not update the key.'), findsOne);
+      expect(
+        find.text('Error · Could not update your key. Try again.'),
+        findsOne,
+      );
     });
 
     testWidgets('does not claim there is no key before it has read one', (
       t,
     ) async {
-      store = _Unread(StreamController<Never>().stream);
+      store = MemoryStore()..reads = (_) => silence();
       await open(t);
       expect(detail('No key saved'), findsNothing);
       expect(find.textContaining('Your saved key'), findsOne);
 
-      store = _Unread(Stream.error('private detail'));
+      store = MemoryStore()..reads = (_) => Stream.error('private detail');
       await t.pumpWidget(const SizedBox());
       await open(t);
       expect(detail('No key saved'), findsNothing);

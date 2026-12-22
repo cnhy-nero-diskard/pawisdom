@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'connection/services.dart';
+import 'failure.dart';
 import 'jev.dart';
 import 'journal_components.dart';
 import 'journal_store.dart';
@@ -80,8 +81,8 @@ class _AiSettingsState extends State<AiSettings> {
   late final settings = _settings(widget.store).snapshots();
   bool busy = false;
 
-  /// Whether Jev refused the key in the field.
-  bool rejected = false;
+  /// What is wrong with the key in the field.
+  String? problem;
   (JournalStatus, String)? result;
 
   @override
@@ -97,10 +98,13 @@ class _AiSettingsState extends State<AiSettings> {
   ]) {
     // An offline write completes only when it reaches the server, so the
     // screen follows the local snapshot instead of waiting for it.
-    write.catchError((Object _) {
+    write.catchError((Object e) {
       if (mounted) {
         setState(
-          () => result = (JournalStatus.error, 'Could not update the key.'),
+          () => result = (
+            JournalStatus.error,
+            failureText('Could not update your key', e),
+          ),
         );
       }
     });
@@ -110,10 +114,14 @@ class _AiSettingsState extends State<AiSettings> {
 
   Future<void> save() async {
     final key = field.text.trim();
-    if (key.isEmpty || busy) return;
+    if (busy) return;
+    if (key.isEmpty) {
+      setState(() => problem = 'Enter a key first.');
+      return;
+    }
     setState(() {
       busy = true;
-      rejected = false;
+      problem = null;
       result = null;
     });
     final check = widget.checkKey ?? JevDecider(() async => null).checkKey;
@@ -122,7 +130,7 @@ class _AiSettingsState extends State<AiSettings> {
     setState(() => busy = false);
     switch (answer) {
       case KeyCheck.rejected:
-        setState(() => rejected = true);
+        setState(() => problem = 'Jev rejected this key. Nothing was saved.');
       case KeyCheck.accepted:
         _write(saveJevKey(widget.store, key), 'Key saved.');
       case KeyCheck.unchecked:
@@ -144,7 +152,7 @@ class _AiSettingsState extends State<AiSettings> {
       action: 'Remove',
     );
     if (confirmed != true || !mounted) return;
-    setState(() => rejected = false);
+    setState(() => problem = null);
     _write(
       removeJevKey(widget.store),
       'Key removed. Gemini answers from now on.',
@@ -208,9 +216,7 @@ class _AiSettingsState extends State<AiSettings> {
                   controller: field,
                   secret: true,
                   onSubmitted: (_) => save(),
-                  error: rejected
-                      ? 'Jev rejected this key. Nothing was saved.'
-                      : null,
+                  error: problem,
                 ),
                 if (keyboardOpen) footer,
               ],

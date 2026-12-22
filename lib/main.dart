@@ -67,7 +67,7 @@ class WorkoutJournal extends StatelessWidget {
           const JournalHeading('This build cannot connect'),
           JournalNotice(
             JournalStatus.error,
-            "This build's Firebase configuration is invalid: $problem",
+            '$problem Install a build with a valid Firebase configuration.',
           ),
         ],
       );

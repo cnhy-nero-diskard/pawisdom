@@ -94,25 +94,35 @@ void main() {
 
       testWidgets('a failure shows beside what it concerns', (t) async {
         await open(t);
-        Future<void> fail(String code, String message) async {
-          auth.failure = FirebaseAuthException(code: code, message: message);
+        Future<void> fail(String code) async {
+          // Firebase's own text is for developers, so the screen has its own.
+          auth.failure = FirebaseAuthException(
+            code: code,
+            message: 'INTERNAL [ key=demo-secret ]',
+          );
           await t.tap(find.text('Sign in'));
           await t.pumpAndSettle();
+          expect(find.textContaining('demo-secret'), findsNothing);
         }
 
         String? error(Finder field) =>
             t.widget<TextField>(field).decoration!.errorText;
 
-        await fail('invalid-email', 'The email address is badly formatted.');
-        expect(error(email), 'The email address is badly formatted.');
+        await fail('invalid-email');
+        expect(error(email), 'Enter a valid email address.');
         expect(error(password), isNull);
-        await fail('wrong-password', 'The password is not correct.');
+        await fail('wrong-password');
         expect(error(email), isNull);
-        expect(error(password), 'The password is not correct.');
-        await fail('network-request-failed', 'Could not reach the server.');
+        expect(error(password), 'The password is not correct. Try again.');
+        await fail('network-request-failed');
         expect(error(email), isNull);
         expect(error(password), isNull);
-        expect(find.text('Error · Could not reach the server.'), findsOne);
+        expect(
+          find.text(
+            'Error · Could not sign in. Check your connection, then try again.',
+          ),
+          findsOne,
+        );
 
         await t.tap(find.text('Create an account'));
         await t.pumpAndSettle();

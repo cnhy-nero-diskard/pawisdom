@@ -273,7 +273,8 @@ class UpdateState extends State<UpdateHost> with WidgetsBindingObserver {
       try {
         await widget.checks.skip(release!);
       } catch (_) {
-        message = 'Could not save your choice.';
+        message =
+            'Could not skip this version. Check for updates to choose again.';
       }
     }
     refresh();
@@ -519,7 +520,9 @@ class AppUpdates extends StatelessWidget {
                             'Checking GitHub for updates',
                           ),
                           const SizedBox(height: 12),
-                          const LinearProgressIndicator(),
+                          const ExcludeSemantics(
+                            child: LinearProgressIndicator(),
+                          ),
                         ],
                         if (host.stopped case final reason?) ...[
                           JournalNotice(JournalStatus.warning, reason),

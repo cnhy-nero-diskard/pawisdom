@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'connection/services.dart';
 import 'connection/session.dart';
 import 'entry_page.dart';
+import 'failure.dart';
 import 'journal_components.dart';
 
 class SignIn extends StatefulWidget {
@@ -26,6 +27,34 @@ class _SignInState extends State<SignIn> {
   /// The Firebase code behind [error], which decides where it shows.
   String? code;
 
+  /// Says what to change or do next. Firebase writes its own messages for
+  /// developers, so they stay out of the screen.
+  String explain(String code) => switch (code) {
+    'invalid-email' => 'Enter a valid email address.',
+    'email-already-in-use' =>
+      'An account already has this email. Use the existing account instead.',
+    'user-not-found' =>
+      'No account in this project has this email. Check it, or create an '
+          'account.',
+    'user-disabled' =>
+      'This account is disabled. Enable it in the Firebase console, then try '
+          'again.',
+    'missing-password' => 'Enter your password.',
+    'weak-password' => 'Use a password with at least 6 characters.',
+    'wrong-password' => 'The password is not correct. Try again.',
+    'invalid-credential' || 'invalid-login-credentials' =>
+      'The email or password is not correct. Check both, then try again.',
+    'too-many-requests' =>
+      'Too many attempts. Wait a few minutes, then try again.',
+    'operation-not-allowed' =>
+      'Email sign-in is off in this project. Turn it on in the Firebase '
+          'console, then try again.',
+    _ => failureText(
+      creating ? 'Could not create the account' : 'Could not sign in',
+      FirebaseException(plugin: 'firebase_auth', code: code),
+    ),
+  };
+
   @override
   void dispose() {
     email.dispose();
@@ -38,6 +67,7 @@ class _SignInState extends State<SignIn> {
     setState(() {
       submitting = true;
       error = null;
+      code = null;
     });
     try {
       final auth = widget.auth ?? services.auth;
@@ -53,11 +83,12 @@ class _SignInState extends State<SignIn> {
           password: password.text,
         );
       }
-    } on FirebaseAuthException catch (e) {
+    } catch (e) {
+      final code = e is FirebaseException ? e.code : 'unknown';
       if (mounted) {
         setState(() {
-          error = e.message ?? e.code;
-          code = e.code;
+          error = explain(code);
+          this.code = code;
         });
       }
     } finally {
@@ -108,7 +139,7 @@ class _SignInState extends State<SignIn> {
         ),
         if (submitting) ...[
           const SizedBox(height: 12),
-          const LinearProgressIndicator(),
+          JournalProgress(creating ? 'Creating account' : 'Signing in'),
         ],
         const SizedBox(height: 4),
         TextButton(

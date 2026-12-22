@@ -174,12 +174,10 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
           if (mounted) setState(() {});
         });
       }
-    } catch (error) {
+    } catch (_) {
       if (!mounted || current != request) return;
       setState(
-        () => problem = error is PlatformException
-            ? error.message ?? error.code
-            : error.toString(),
+        () => problem = 'The rest timer did not respond. Your note is safe.',
       );
       widget.onStatus?.call(RestStatus.unavailable);
     }
@@ -273,16 +271,14 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
                     onPressed: () => call('access'),
                     label: Text(
                       alerts
-                          ? 'Allow precise rest alerts'
-                          : 'Enable rest alerts',
+                          ? 'Rest alerts can be late · Allow precise alerts'
+                          : 'Rest alerts are off · Enable',
                     ),
                   ),
                 if (problem != null) ...[
-                  Text(
-                    problem!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: JournalNotice(JournalStatus.error, problem!),
                   ),
                   TextButton.icon(
                     icon: const Icon(Icons.refresh),
