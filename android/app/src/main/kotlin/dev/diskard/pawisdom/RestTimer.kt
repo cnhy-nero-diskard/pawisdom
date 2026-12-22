@@ -28,6 +28,19 @@ internal fun restAlarm(
     exact: Boolean,
 ): RestAlarm? = if (enabled && deadline > now) RestAlarm(deadline, exact) else null
 
+private fun notificationCanSpeak(manager: NotificationManager): Boolean {
+    val importance = if (Build.VERSION.SDK_INT >= 26) {
+        manager.getNotificationChannel(channel)?.importance ?: NotificationManager.IMPORTANCE_NONE
+    } else NotificationManager.IMPORTANCE_HIGH
+    val interruptionFilterAllows = try {
+        manager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
+    } catch (_: SecurityException) {
+        false
+    }
+    return manager.areNotificationsEnabled() &&
+        importance >= NotificationManager.IMPORTANCE_DEFAULT && interruptionFilterAllows
+}
+
 class RestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val owner = intent.getStringExtra("owner") ?: return
@@ -37,11 +50,13 @@ class RestReceiver : BroadcastReceiver() {
         if (!manager.areNotificationsEnabled()) return
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val open = PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE)
+        val canSpeak = notificationCanSpeak(manager)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel)
             else @Suppress("DEPRECATION") Notification.Builder(context)
         manager.notify(notificationId, builder.setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Rest complete").setContentText("Time for your next set.")
             .setContentIntent(open).setAutoCancel(true).build())
+        if (canSpeak) prefs.edit().putLong("announced/$owner", intent.getLongExtra("deadline", -1)).apply()
     }
 }
 
@@ -120,7 +135,8 @@ class RestTimer(private val activity: MainActivity) : MethodChannel.MethodCallHa
                     alarms.cancel(pending)
                     notifications.cancel(notificationId)
                     prefs.edit().putString("session/$owner", session)
-                        .putLong("deadline/$owner", deadline).apply()
+                        .putLong("deadline/$owner", deadline)
+                        .putLong("announced/$owner", 0).apply()
                     if (deadline > 0 && enabled) {
                         if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadline, pending)
                         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadline, pending)
@@ -134,6 +150,7 @@ class RestTimer(private val activity: MainActivity) : MethodChannel.MethodCallHa
                 notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
             result.success(mapOf("seconds" to prefs.getInt("duration/$owner", 90),
                 "deadline" to if (prefs.getString("session/$owner", "") == session) prefs.getLong("deadline/$owner", 0) else 0L,
+                "announced" to if (prefs.getString("session/$owner", "") == session) prefs.getLong("announced/$owner", 0) else 0L,
                 "alerts" to enabled, "exact" to exact, "spoken" to spoken))
         } catch (error: RuntimeException) {
             result.error("rest", error.localizedMessage, null)

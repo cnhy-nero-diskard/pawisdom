@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pawisdom/journal_components.dart';
 import 'package:pawisdom/rest_timer.dart';
 import 'package:pawisdom/today_editor.dart';
 import 'package:pawisdom/journal_shell.dart';
@@ -17,6 +18,7 @@ Map<String, dynamic> _state(int deadline) => {
   'deadline': deadline,
   'alerts': true,
   'exact': true,
+  'announced': 0,
 };
 
 void main() {
@@ -323,7 +325,7 @@ void main() {
       now = 130000;
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await t.pumpAndSettle();
-      expect(reads, 2);
+      expect(reads, 3);
       expect(find.text('Rest complete'), findsOneWidget);
     },
   );
@@ -660,38 +662,53 @@ void main() {
   group('a rest that finishes while Today is covered', () {
     late int now, deadline;
     late List<String> calls;
+    var alertHeard = false;
 
     Future<void> open(WidgetTester t) async {
       now = 0;
       deadline = 1000;
       calls = [];
+      alertHeard = false;
       t.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(accessibleNavigation: true);
       addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
         calls.add(call.method);
-        return {..._state(deadline), 'spoken': false};
+        return {
+          ..._state(deadline),
+          'spoken': false,
+          'announced': call.method == 'read' && alertHeard ? deadline : 0,
+        };
       });
       await t.pumpWidget(
         MaterialApp(
           theme: journalTheme(Brightness.light),
-          home: JournalShell(
-            store: _Store(),
-            records: () => Stream.value([]),
-            refresh: () {},
-            profile: const SizedBox(),
-            today: RestTimer(
-              owner: 'owner',
-              session: 'session',
-              now: () => now,
-              onStart: () {},
-              builder: (rest) => Column(
-                children: [
-                  RestAnnouncement(rest),
-                  if (rest.running) rest.countdown(),
-                  if (rest.complete) const Text('Rest complete'),
-                ],
+          home: Builder(
+            builder: (context) => RestAnnouncementScope(
+              visible: ModalRoute.isCurrentOf(context) != false,
+              child: Navigator(
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => JournalShell(
+                    store: _Store(),
+                    records: () => Stream.value([]),
+                    refresh: () {},
+                    profile: const SizedBox(),
+                    today: RestTimer(
+                      owner: 'owner',
+                      session: 'session',
+                      now: () => now,
+                      onStart: () {},
+                      builder: (rest) => Column(
+                        children: [
+                          RestAnnouncement(rest),
+                          if (rest.running) rest.countdown(),
+                          if (rest.complete) const Text('Rest complete'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -711,7 +728,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('Today')));
       await t.pumpAndSettle();
       expect(find.text('Rest complete'), findsOneWidget);
-      expect(calls, ['read', 'clear']);
+      expect(calls, ['read', 'read', 'clear']);
     }
 
     testWidgets('keeps the alert pending on another tab', (t) async {
@@ -725,16 +742,17 @@ void main() {
     testWidgets('keeps the alert pending behind a dialog', (t) async {
       await open(t);
       final shell = t.element(find.byType(JournalShell));
-      showDialog<void>(
-        context: shell,
+      final dialog = showJournalDialog<void>(
+        shell,
         builder: (_) => const AlertDialog(title: Text('Covered dialog')),
       );
       await t.pumpAndSettle();
       await expire(t);
       Navigator.of(shell, rootNavigator: true).pop();
+      await dialog;
       await t.pumpAndSettle();
       expect(find.text('Rest complete'), findsOneWidget);
-      expect(calls, ['read', 'clear']);
+      expect(calls, ['read', 'read', 'clear']);
     });
 
     testWidgets('keeps the alert pending behind a pushed page', (t) async {
@@ -750,7 +768,35 @@ void main() {
       Navigator.of(shell, rootNavigator: true).pop();
       await t.pumpAndSettle();
       expect(find.text('Rest complete'), findsOneWidget);
-      expect(calls, ['read', 'clear']);
+      expect(calls, ['read', 'read', 'clear']);
+    });
+
+    testWidgets('keeps the alert pending behind a journal page', (t) async {
+      await open(t);
+      final shell = t.element(find.byType(JournalShell));
+      Navigator.of(shell).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Covered journal page')),
+        ),
+      );
+      await t.pumpAndSettle();
+      await expire(t);
+      Navigator.of(shell).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(calls, ['read', 'read', 'clear']);
+    });
+
+    testWidgets('does not repeat an alert heard on another tab', (t) async {
+      await open(t);
+      await t.tap(find.byKey(const ValueKey('History')));
+      await t.pumpAndSettle();
+      await expire(t);
+      alertHeard = true;
+      await t.tap(find.byKey(const ValueKey('Today')));
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsNothing);
+      expect(calls, ['read', 'read']);
     });
   });
 }

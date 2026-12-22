@@ -180,14 +180,14 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final currentRoute = ModalRoute.isCurrentOf(context);
-    final rootRoute = ModalRoute.isCurrentOf(
-      Navigator.of(context, rootNavigator: true).context,
-    );
+    final wasVisible = announcementVisible;
     announcementVisible =
-        RestAnnouncementScope.visibleOf(context) &&
-        currentRoute != false &&
-        rootRoute != false;
-    if (ready && remaining == 0) announce();
+        RestAnnouncementScope.visibleOf(context) && currentRoute != false;
+    if (!wasVisible && announcementVisible) {
+      unawaited(call('read'));
+    } else if (ready && remaining == 0) {
+      announce();
+    }
   }
 
   /// Announces a finished rest once, only while Today is the current surface.
@@ -233,6 +233,11 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
       setState(() {
         seconds = data['seconds'];
         deadline = data['deadline'];
+        if (command == 'schedule') announced = 0;
+        final nativeAnnounced = data['announced'];
+        if (nativeAnnounced is int && nativeAnnounced != 0) {
+          announced = nativeAnnounced;
+        }
         alerts = data['alerts'];
         exact = data['exact'];
         spoken = data['spoken'] ?? false;

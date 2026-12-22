@@ -144,7 +144,7 @@ class _JournalShellState extends State<JournalShell>
                 index: page.index,
                 children: [
                   RestAnnouncementScope(
-                    visible: today,
+                    visible: today && RestAnnouncementScope.visibleOf(context),
                     child: ExcludeFocus(excluding: !today, child: widget.today),
                   ),
                   for (final progress in [false, true])
