@@ -54,6 +54,15 @@ visual review happens on the pull request. The
 [history, record and progress goldens](../../../test/goldens/journal) show the
 built screens.
 
+## Supporting screens
+
+The owner approved the [light and dark supporting studies](supporting.html) on
+2026-12-22. Based on board 04, they cover setup, sign-in, migration, recovery,
+the disconnect dialog, both imports, connected workouts, AI settings, the update
+and install-permission dialogs, and the Android privacy screen. Removing a Jev
+key asks for confirmation, and the notes import names the number of sessions it
+will save. **Enter details manually** stays out of scope.
+
 ## Surfaces
 
 | Entry path | Build mode | States | Overlays | Source file | Owning change | Reference | Evidence |
@@ -62,14 +71,14 @@ built screens.
 | Android launcher → MainActivity | All | Launch, night, resume | System splash around app artwork | Android main/AndroidManifest.xml, main/res, MainActivity.kt | 5 | — | — |
 | Launch → compiled configuration | Personal | Invalid build message | — | main.dart | 5 | — | — |
 | Launch → Connecting | Emulator | Pending, failed, ready | — | main.dart | 5 | — | — |
-| Launch → Startup | Personal, public | Reading, retry, project unavailable, switch project | Update menu | connection/startup.dart | 5 | — | — |
-| Startup → settings recovery | Public, personal | Unreadable, cleaning, cleanup failure, restart | — | connection/startup.dart | 5 | — | — |
-| Startup → migration | Personal, public gate | Blocked, confirm, moving, failed, retry, complete | — | connection/startup.dart | 5 | — | — |
-| Startup → Connect Firebase | Public | Notice, busy, cancelled, invalid file, discovery failure | System file picker and Google account consent | connection/setup.dart | 5 | 04 | — |
-| Discovery → project list | Public | Empty, choices, cancel | — | connection/setup.dart | 5 | — | — |
-| Discovery or file → confirmation | Public | Identifiers, cancel, connecting, error | — | connection/setup.dart | 5 | — | — |
-| AuthGate → account | All | Waiting, sign in, create account, validation, busy, failed | Update menu, switch project | main.dart, account.dart | 5 | — | — |
-| Account or journal → disconnect | Configured | Confirm, refused, disconnecting, failed | Confirmation dialog | connection/session.dart | 5 | — | — |
+| Launch → Startup | Personal, public | Reading, retry, project unavailable, switch project | Update menu | connection/startup.dart | 5 | [Supporting](supporting.html) | — |
+| Startup → settings recovery | Public, personal | Unreadable, cleaning, cleanup failure, restart | — | connection/startup.dart | 5 | [Supporting](supporting.html) | — |
+| Startup → migration | Personal, public gate | Blocked, confirm, moving, failed, retry, complete | — | connection/startup.dart | 5 | [Supporting](supporting.html) | — |
+| Startup → Connect Firebase | Public | Notice, busy, cancelled, invalid file, discovery failure | System file picker and Google account consent | connection/setup.dart | 5 | [Supporting](supporting.html) | — |
+| Discovery → project list | Public | Empty, choices, cancel | — | connection/setup.dart | 5 | [Supporting](supporting.html) | — |
+| Discovery or file → confirmation | Public | Identifiers, cancel, connecting, error | — | connection/setup.dart | 5 | [Supporting](supporting.html) | — |
+| AuthGate → account | All | Waiting, sign in, create account, validation, busy, failed | Update menu, switch project | main.dart, account.dart | 5 | [Supporting](supporting.html) | — |
+| Account or journal → disconnect | Configured | Confirm, refused, disconnecting, failed | Confirmation dialog | connection/session.dart | 5 | [Supporting](supporting.html) | — |
 | RestartActivity → launcher | Configured | Restart handoff | No interactive content | Android main/AndroidManifest.xml, RestartActivity.kt | 5 | — | — |
 | JournalHome → tabs and actions | All | Today, History, Progress, Profile, pending writes | Dismissible JournalBanner | main.dart, journal_shell.dart | 2 | [Navigation](navigation.html) | — |
 | JournalHome → History and Progress | All | Empty, return to Today | — | history.dart, history_progress.dart | 2 | [Navigation](navigation.html) | — |
@@ -92,14 +101,14 @@ built screens.
 | History, Progress, Last time or linked workout → record | All | Loading, missing, original, interpretation, context, recovery, heart data | Review unavailable SnackBar | history.dart, history_progress.dart, plan_panel.dart, health.dart | 4 | [Records](records.html) | — |
 | Record → activity label or remove | All | Edit, confirm, cancel, failure | Label and removal dialogs, update error SnackBar | history.dart | 4 | — | — |
 | Record → recovery | All | Enter, save, cancel, failed | Recovery dialog and save error SnackBar | history.dart | 4 | — | — |
-| Profile → import workout notes | All | Paste, preview, select, approve, saved, failed | System keyboard | profile.dart, import_notes.dart | 5 | — | — |
-| Profile → import weigh-ins | All | Input, mapping, units, dates, preview, errors, saved | Dropdowns, system file picker and keyboard | profile.dart, weights.dart | 5 | 04 | — |
-| Profile → connected workouts | Android | Unavailable, off, denied, exercise allowed, optional heart access, refreshing, result | System Health Connect permissions | profile.dart, health.dart | 5 | — | — |
-| Health rationale or HealthPermissionUsage alias → privacy | Android | Read disclosure | System permission host | Android main/AndroidManifest.xml, HealthPrivacyActivity.kt | 5 | — | — |
-| Profile → AI settings | All | Loading, absent, masked, save, replace, remove, failure | System keyboard | profile.dart, ai_settings.dart | 5 | — | — |
+| Profile → import workout notes | All | Paste, preview, select, approve, saved, failed | System keyboard | profile.dart, import_notes.dart | 5 | [Supporting](supporting.html) | — |
+| Profile → import weigh-ins | All | Input, mapping, units, dates, preview, errors, saved | Dropdowns, system file picker and keyboard | profile.dart, weights.dart | 5 | [Supporting](supporting.html) | — |
+| Profile → connected workouts | Android | Unavailable, off, denied, exercise allowed, optional heart access, refreshing, result | System Health Connect permissions | profile.dart, health.dart | 5 | [Supporting](supporting.html) | — |
+| Health rationale or HealthPermissionUsage alias → privacy | Android | Read disclosure | System permission host | Android main/AndroidManifest.xml, HealthPrivacyActivity.kt | 5 | [Supporting](supporting.html) | — |
+| Profile → AI settings | All | Loading, absent, masked, save, replace, remove, failure | System keyboard | profile.dart, ai_settings.dart | 5 | [Supporting](supporting.html) | — |
 | Pre-login → Settings or Profile → App updates | Public release | Check, busy, download, cancel, resume, deferred | Pre-login menu, journal transfer indicator | updates/settings.dart | 2 | — | — |
-| Automatic or manual → update details | Public release | Current, offer, skip, later, retry, install, read-only while unsafe | Offer and deferred dialogs, result and updated SnackBars | updates/settings.dart | 5 | — | — |
-| Update → install | Public release | Ask, cancel, grant, return | Permission explanation dialog, system settings and package installer | updates/settings.dart, Android Updates.kt | 5 | — | — |
+| Automatic or manual → update details | Public release | Current, offer, skip, later, retry, install, read-only while unsafe | Offer and deferred dialogs, result and updated SnackBars | updates/settings.dart | 5 | [Supporting](supporting.html) | — |
+| Update → install | Public release | Ask, cancel, grant, return | Permission explanation dialog, system settings and package installer | updates/settings.dart, Android Updates.kt | 5 | [Supporting](supporting.html) | — |
 | Any editable control | All | Focused, selection, input method visible | System keyboard and platform pickers, Flutter selection menu | EditableText via Material fields | 1 | — | — |
 | Android instrumentation → BootstrapActivity, EmptyActivity, EmptyFloatingActivity | androidTest only | Test hosts outside production | AndroidX owns layout | Android androidTest/AndroidManifest.xml | 6 | — | — |
 

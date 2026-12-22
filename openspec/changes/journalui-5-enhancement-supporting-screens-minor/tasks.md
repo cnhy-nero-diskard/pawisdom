@@ -2,7 +2,7 @@
 
 ## 1. References
 
-- [ ] 1.1 Owner checkpoint: prepare light and dark references for setup, sign-in, migration, both imports, connected workouts, AI settings, the updater dialogs and the native privacy screen, starting from board 04. Get the owner's approval. Verify the inventory records the references and the approval.
+- [x] 1.1 Owner checkpoint: prepare light and dark references for setup, sign-in, migration, both imports, connected workouts, AI settings, the updater dialogs and the native privacy screen, starting from board 04. Get the owner's approval. Verify the inventory records the references and the approval.
 
 ## 2. Setup and account
 
