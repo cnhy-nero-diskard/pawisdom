@@ -251,13 +251,75 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
   );
 }
 
+/// Shows how each line of the note was read, under the line it came from.
+class NoteReading extends StatelessWidget {
+  const NoteReading({
+    super.key,
+    required this.lines,
+    required this.entries,
+    required this.correct,
+    required this.retry,
+    required this.shorthand,
+  });
+  final List<Json> lines;
+  final Map<String, Json> entries;
+  final ValueChanged<String> correct;
+  final ValueChanged<Json> retry;
+  final VoidCallback shorthand;
+
+  @override
+  Widget build(BuildContext context) {
+    if (entries.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Read from your note',
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: shorthand,
+              child: const Text('Shorthand'),
+            ),
+          ],
+        ),
+        Text(
+          'How each line counts in your history. Your note stays as written.',
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        for (final (index, line) in lines.indexed)
+          if (entries[line['id']] case final entry?)
+            InterpretationRow(
+              key: ValueKey(line['id']),
+              source: 'Line ${index + 1} · ${line['text']}',
+              entry: entry,
+              correct: () => correct(line['id']),
+              retry: () => retry(line),
+            ),
+      ],
+    );
+  }
+}
+
 class InterpretationRow extends StatelessWidget {
   const InterpretationRow({
     super.key,
+    required this.source,
     required this.entry,
     required this.correct,
     required this.retry,
   });
+  final String source;
   final Json entry;
   final VoidCallback correct, retry;
   @override
@@ -268,39 +330,63 @@ class InterpretationRow extends StatelessWidget {
       a['comment'],
       previewText(a),
     ].whereType<String>().where((v) => v.isNotEmpty).join('\n');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                a['exercise']['value'] ?? 'Unresolved exercise',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Correct interpretation',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: correct,
-            ),
-          ],
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsetsDirectional.only(start: 12),
+      decoration: BoxDecoration(
+        border: BorderDirectional(
+          start: BorderSide(color: theme.colorScheme.primary, width: 3),
         ),
-        if (summary.isNotEmpty) Text(summary),
-        for (final warning in a['review'])
-          JournalNotice(JournalStatus.warning, warning),
-        if (entry['state'] == 'pending')
-          const JournalNotice(JournalStatus.loading, 'Interpretation pending'),
-        if (entry['state'] == 'reviewed')
-          const JournalNotice(JournalStatus.success, 'Reviewed'),
-        if (entry['state'] == 'retry')
-          JournalRow(
-            'Retry interpretation',
-            icon: Icons.refresh,
-            onPressed: retry,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge!.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      a['exercise']['value'] ?? 'Unresolved exercise',
+                      style: theme.textTheme.titleMedium!.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Correct interpretation',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: correct,
+              ),
+            ],
           ),
-      ],
+          Text(summary.isEmpty ? 'No sets found in this line' : summary),
+          for (final warning in a['review'])
+            JournalNotice(JournalStatus.warning, warning),
+          if (entry['state'] == 'pending')
+            const JournalNotice(JournalStatus.loading, 'Reading this line'),
+          if (entry['state'] == 'reviewed')
+            const JournalNotice(JournalStatus.success, 'Reviewed'),
+          if (entry['state'] == 'retry')
+            JournalRow(
+              'Retry interpretation',
+              icon: Icons.refresh,
+              onPressed: retry,
+            ),
+        ],
+      ),
     );
   }
 }

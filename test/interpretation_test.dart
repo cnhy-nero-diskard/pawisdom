@@ -81,23 +81,43 @@ void main() {
     (t) async {
       final annotation = interpret('Row 10kg').toJson();
       Json? corrected;
+      var shorthand = 0;
       await t.pumpWidget(
         MaterialApp(
           theme: journalTheme(Brightness.dark),
           home: Scaffold(
             body: Builder(
-              builder: (context) => InterpretationRow(
-                entry: {'annotation': annotation, 'state': 'suggested'},
-                correct: () async =>
-                    corrected = await correctAnnotation(context, annotation),
-                retry: () => fail('unexpected retry'),
+              builder: (context) => NoteReading(
+                lines: const [
+                  {'id': 'heading', 'text': 'Tower B'},
+                  {'id': 'row', 'text': 'Row 10kg'},
+                  {'id': 'typo', 'text': 'rddhr'},
+                ],
+                entries: {
+                  'row': {'annotation': annotation, 'state': 'suggested'},
+                  'typo': {
+                    'annotation': interpret('rddhr').toJson(),
+                    'state': 'pending',
+                  },
+                },
+                correct: (id) async {
+                  expect(id, 'row');
+                  corrected = await correctAnnotation(context, annotation);
+                },
+                retry: (_) => fail('unexpected retry'),
+                shorthand: () => shorthand++,
               ),
             ),
           ),
         ),
       );
       expect(find.textContaining('Reps open'), findsOneWidget);
-      await t.tap(find.byTooltip('Correct interpretation'));
+      expect(find.text('Line 2 · Row 10kg'), findsOneWidget);
+      expect(find.text('Line 3 · rddhr'), findsOneWidget);
+      expect(find.text('No sets found in this line'), findsOneWidget);
+      await t.tap(find.text('Shorthand'));
+      expect(shorthand, 1);
+      await t.tap(find.byTooltip('Correct interpretation').first);
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextFormField).first, 'Seated row');
       FocusManager.instance.primaryFocus?.unfocus();

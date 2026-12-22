@@ -113,9 +113,7 @@ void main() {
       expect(find.textContaining('Planned\n'), findsOneWidget);
       await text('Hard');
       await text('Accept revision');
-      final note = find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.labelText == 'Workout note',
-      );
+      final note = find.byKey(const ValueKey('workout-note'));
       // Compare absolute deadlines so elapsed wall time cannot mask a restart.
       Future<int> deadline() async {
         final timer = t.widget<RestTimer>(find.byType(RestTimer));

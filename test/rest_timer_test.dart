@@ -225,15 +225,17 @@ void main() {
               now: () => 0,
               onStart: () => fail('unexpected set'),
               onStatus: statuses.add,
-              builder: (controls, countdown) => TodayEditor(
+              builder: (controls, countdown, dismiss) => TodayEditor(
                 note: note,
                 onChanged: (_) {},
                 onFinish: () {},
                 onRoutine: () {},
+                onContext: () {},
                 exercise: 'Bench press',
                 target: '60 kg × 8',
                 controls: controls,
                 countdown: countdown,
+                dismissRest: dismiss,
                 details: ValueListenableBuilder(
                   valueListenable: details,
                   builder: (_, value, _) => Text(value),
@@ -255,7 +257,11 @@ void main() {
       t.testTextInput.updateEditingValue(value);
       t.view.viewInsets = const FakeViewPadding(bottom: 320);
       await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('History')), findsNothing);
+      // The keyboard covers the navigation bar.
+      expect(
+        t.getTopLeft(find.byKey(const ValueKey('History'))).dy,
+        greaterThanOrEqualTo(680 - 320),
+      );
       for (final label in ['Bench press', '0:48', '60 kg × 8', 'Finish']) {
         expect(find.text(label), findsOneWidget);
       }
@@ -265,7 +271,7 @@ void main() {
         render.getLocalRectForCaret(value.selection.extent).bottomLeft,
       );
       final before = caret();
-      expect(before.dy, inInclusiveRange(65, 360));
+      expect(before.dy, inInclusiveRange(65, 360 - 48));
       details.value = 'Reviewed';
       await t.pumpAndSettle();
       expect(caret(), before);
@@ -273,7 +279,10 @@ void main() {
       t.view.resetViewInsets();
       await t.pumpAndSettle();
       expect(note.value, value);
-      expect(find.byKey(const ValueKey('History')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('History')).hitTestable(),
+        findsOneWidget,
+      );
       expect(requests, ['read']);
       expect(statuses, [RestStatus.unknown, RestStatus.running]);
     },
@@ -318,6 +327,112 @@ void main() {
       expect(find.text('Rest complete'), findsOneWidget);
     },
   );
+
+  testWidgets('presets save in one tap and custom rests are validated', (
+    t,
+  ) async {
+    var state = _state(90000);
+    messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+      state = {
+        ...state,
+        if (call.method == 'duration') 'seconds': call.arguments['seconds'],
+        if (call.method == 'schedule') 'deadline': call.arguments['deadline'],
+      };
+      return state;
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Scaffold(
+          body: RestTimer(
+            owner: 'owner',
+            session: 'session',
+            now: () => 10000,
+            onStart: () => fail('unexpected set'),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> open() async {
+      await t.tap(find.byTooltip('Rest duration'));
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isFalse);
+    }
+
+    await open();
+    for (final label in ['0:40', '1:00', '1:30', '2:00', '3:00', '5:00']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.widgetWithText(FilledButton, '1:30'), findsOneWidget);
+    await t.tap(find.text('0:40'));
+    await t.pumpAndSettle();
+    expect(find.text('Rest duration'), findsNothing);
+    expect((state['seconds'], state['deadline']), (40, 40000));
+
+    await open();
+    await t.enterText(find.byType(TextFormField), '0');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.text('Enter 1 to 3600 seconds.'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField), '75');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(state['seconds'], 75);
+  });
+
+  testWidgets('a finished rest replaces the countdown until dismissed', (
+    t,
+  ) async {
+    var now = 0;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+      calls.add(call.method);
+      return _state(call.method == 'clear' ? 0 : 48000);
+    });
+    final note = TextEditingController();
+    addTearDown(note.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Scaffold(
+          body: RestTimer(
+            owner: 'owner',
+            session: 'session',
+            now: () => now,
+            onStart: () => fail('unexpected set'),
+            builder: (controls, countdown, dismiss) => TodayEditor(
+              note: note,
+              onChanged: (_) {},
+              onFinish: null,
+              onRoutine: () {},
+              onContext: () {},
+              exercise: 'Bench press',
+              target: '60 kg × 8',
+              controls: controls,
+              countdown: countdown,
+              dismissRest: dismiss,
+              details: const SizedBox(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final place = t.getTopLeft(find.text('0:48'));
+    now = 48000;
+    await t.pump(const Duration(milliseconds: 250));
+    await t.pumpAndSettle();
+    expect(find.text('0:48'), findsNothing);
+    expect(t.getTopLeft(find.text('Rest complete')).dx, place.dx);
+    expect(t.getTopLeft(find.text('Rest complete')).dy, closeTo(place.dy, 24));
+    expect(find.text('Planned\n60 kg × 8'), findsOneWidget);
+    expect(find.text('Rest').hitTestable(), findsOneWidget);
+    await t.tap(find.byTooltip('Dismiss rest'));
+    await t.pumpAndSettle();
+    expect(find.text('Rest complete'), findsNothing);
+    expect(calls, ['read', 'clear']);
+  });
 }
 
 class _Store extends Fake implements JournalStore {}

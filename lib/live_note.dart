@@ -19,6 +19,7 @@ import 'journal_components.dart';
 import 'today_editor.dart';
 import 'progress.dart';
 import 'rest_timer.dart';
+import 'sync_status.dart';
 import 'training_context.dart';
 import 'connection/generation.dart';
 
@@ -373,6 +374,12 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> editShorthand() async {
+    final next = await editRules(context, rules);
+    if (!mounted || next == null) return;
+    unawaited(writer.set(rulesRef, next).catchError(showProblem));
+  }
+
   Future<void> addContext() async {
     final item = await showDialog<Fields>(
       context: context,
@@ -526,54 +533,15 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (problem != null) JournalNotice(JournalStatus.error, problem!),
-        if (pending)
-          const JournalNotice(
-            JournalStatus.warning,
-            'Saved on this device · waiting to sync',
-          ),
         for (final observation in observations)
           Text(observationText(observation)),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            TextButton.icon(
-              onPressed: addContext,
-              icon: const Icon(Icons.add),
-              label: const Text('Training context'),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Flexible(child: Text('Interpretations')),
-                PopupMenuButton<String>(
-                  tooltip: 'Interpretation settings',
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'rules',
-                      child: Text('Personal shorthand'),
-                    ),
-                  ],
-                  onSelected: (_) async {
-                    final next = await editRules(context, rules);
-                    if (mounted && next != null) {
-                      unawaited(
-                        writer.set(rulesRef, next).catchError(showProblem),
-                      );
-                    }
-                  },
-                ),
-              ],
-            ),
-          ],
+        NoteReading(
+          lines: lines,
+          entries: annotations,
+          correct: correct,
+          retry: preview,
+          shorthand: editShorthand,
         ),
-        for (final entry in annotations.entries)
-          InterpretationRow(
-            key: ValueKey(entry.key),
-            entry: entry.value,
-            correct: () => correct(entry.key),
-            retry: () => preview(lines.firstWhere((l) => l['id'] == entry.key)),
-          ),
       ],
     );
     final actions = [
@@ -625,10 +593,12 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
         restStatus = value;
         updates?.refresh();
       },
-      builder: (controls, countdown) => TodayEditor(
+      builder: (controls, countdown, dismiss) => TodayEditor(
         note: note,
         onChanged: change,
         onRoutine: chooseRoutine,
+        onContext: addContext,
+        status: SyncStatus(pending: pending, edit: note.text),
         onFinish: !confirming && note.text.trim().isNotEmpty
             ? confirmFinish
             : null,
@@ -644,6 +614,7 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
               ),
         controls: controls,
         countdown: countdown,
+        dismissRest: dismiss,
         target: cursor < targets.length ? targetsText([targets[cursor]]) : null,
         guidance: current == null
             ? null

@@ -29,11 +29,11 @@
 
 ## 5. Owner feedback from the phone
 
-- [ ] 5.1 Give the note title, caret and first line separate space, make Finish a filled button, and move Training context and the sync status into a fixed bar. Verify with widget tests that the caret and title don't overlap, that adding lines leaves the bar in place, that a save synced within 4 seconds shows no status and a longer one does, and with updated Today goldens.
-- [ ] 5.2 Title the interpretations section, name each interpretation's source line, and replace the overflow menu with a labeled Shorthand button. Verify with an interpretation widget test that each row shows its line number and text.
-- [ ] 5.3 Offer rest presets from 0:40 with a custom field, and show a completed rest in the countdown's place with a dismiss action. Verify in `test/rest_timer_test.dart` that a preset saves in one tap, adjusts a running rest and opens no keyboard, that custom values are validated, and that dismissing records no set.
-- [ ] 5.4 Animate the layout with the keyboard, and stop rebuilding the shell and editor on each keyboard frame. Verify with widget tests that the page height changes gradually, that intermediate keyboard frames rebuild no interpretations, that animations off switches at once, and that closing a sheet doesn't reopen a closed keyboard. Compare frame times on the emulator before and after.
-- [ ] 5.5 Run the required checks and the Android integration suites again, and view each context on the emulator.
+- [x] 5.1 Give the note title, caret and first line separate space, make Finish a filled button, and move Training context and the sync status into a fixed bar. Verify with widget tests that the caret and title don't overlap, that adding lines leaves the bar in place, that a save synced within 4 seconds shows no status and a longer one does, and with updated Today goldens.
+- [x] 5.2 Title the interpretations section, name each interpretation's source line, and replace the overflow menu with a labeled Shorthand button. Verify with an interpretation widget test that each row shows its line number and text.
+- [x] 5.3 Offer rest presets from 0:40 with a custom field, and show a completed rest in the countdown's place with a dismiss action. Verify in `test/rest_timer_test.dart` that a preset saves in one tap, adjusts a running rest and opens no keyboard, that custom values are validated, and that dismissing records no set.
+- [x] 5.4 Animate the layout with the keyboard, and stop rebuilding the shell and editor on each keyboard frame. Verify with widget tests that the page height changes gradually, that intermediate keyboard frames rebuild no interpretations, that animations off switches at once, and that closing a sheet doesn't reopen a closed keyboard. Compare frame times on the emulator before and after.
+- [x] 5.5 Run the required checks and the Android integration suites again, and view each context on the emulator.
 
 ## Workflow follow-up
 

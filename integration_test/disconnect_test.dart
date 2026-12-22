@@ -91,9 +91,7 @@ void main() {
 
   /// The note field, once the draft has loaded and it accepts input.
   Future<void> type(WidgetTester t, String text) async {
-    final field = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.labelText == 'Workout note',
-    );
+    final field = find.byKey(const ValueKey('workout-note'));
     await settle(
       t,
       () =>

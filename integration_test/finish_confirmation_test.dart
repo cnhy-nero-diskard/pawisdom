@@ -31,9 +31,7 @@ void main() {
     );
     await t.pumpAndSettle();
 
-    final note = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.labelText == 'Workout note',
-    );
+    final note = find.byKey(const ValueKey('workout-note'));
     Future<void> reveal(Finder finder, [double delta = 220]) async {
       if (finder.evaluate().isEmpty) {
         await t.scrollUntilVisible(

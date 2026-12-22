@@ -65,9 +65,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      final field = find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.labelText == 'Workout note',
-      );
+      final field = find.byKey(const ValueKey('workout-note'));
       await t.enterText(field, 'pickleball 75 min');
       await t.pumpAndSettle();
       final finish = find.text('Finish');
