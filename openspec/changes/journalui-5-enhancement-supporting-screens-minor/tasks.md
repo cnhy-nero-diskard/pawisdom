@@ -19,7 +19,7 @@
 ## 4. AI and updates
 
 - [x] 4.1 Restyle AI settings and key management. Verify with AI settings tests using dummy keys that the disclosure, masking, replacement, rejection, an unreachable service and removal are covered.
-- [ ] 4.2 Apply the shared components to the update menus, release notes, Later, Skip, progress, cancel, resume, install-permission guidance and result notices. Verify that the existing updater tests pass, and check a declined install and retry on the emulator.
+- [x] 4.2 Apply the shared components to the update menus, release notes, Later, Skip, progress, cancel, resume, install-permission guidance and result notices. Verify that the existing updater tests pass, and check a declined install and retry on the emulator.
 
 ## 5. Native Android
 
