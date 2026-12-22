@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +21,8 @@ void main() {
   late bool grant;
   late List<Object?> workouts;
   PlatformException? failure;
+  Completer<void>? statusRequested;
+  Completer<Map<String, Object>>? statusResponse;
 
   setUp(() {
     store = MemoryStore();
@@ -44,11 +48,17 @@ void main() {
       },
     ];
     failure = null;
+    statusRequested = null;
+    statusResponse = null;
     messenger.setMockMethodCallHandler(ConnectedWorkouts.channel, (call) async {
       calls.add(call.method);
       if (failure case final failure?) throw failure;
       switch (call.method) {
         case 'status':
+          if (statusResponse case final response?) {
+            statusRequested!.complete();
+            return response.future;
+          }
           return device;
         case 'requestExercise':
           device['exercise'] = grant;
@@ -110,6 +120,35 @@ void main() {
     expect(t.widget<SwitchListTile>(toggle).value, isFalse);
     expect(calls, isNot(contains('read')));
     expect(store.writes, isEmpty);
+  });
+
+  testWidgets('refresh reports revoked exercise access and clears old result', (
+    t,
+  ) async {
+    device.addAll({'enabled': true, 'exercise': true});
+    final connection = await open(t);
+    await connection.refresh();
+    await t.pumpAndSettle();
+    expect(find.text('Success · Refreshed 1 connected workout.'), findsOne);
+
+    device['exercise'] = false;
+    statusRequested = Completer<void>();
+    statusResponse = Completer<Map<String, Object>>();
+    final refresh = connection.refresh();
+    await statusRequested!.future;
+    await t.pump();
+    expect(find.text('Success · Refreshed 1 connected workout.'), findsNothing);
+    expect(connection.message, isNull);
+
+    statusResponse!.complete(device);
+    await refresh;
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('Warning · Exercise access is not allowed'),
+      findsOne,
+    );
+    expect(find.textContaining('Allow it in Health Connect'), findsOne);
+    expect(calls.where((method) => method == 'read'), hasLength(1));
   });
 
   testWidgets('a device without Health Connect keeps manual entry', (t) async {

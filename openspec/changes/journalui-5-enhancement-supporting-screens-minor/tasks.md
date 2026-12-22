@@ -30,6 +30,14 @@
 
 - [x] 6.1 Run `flutter analyze`, `flutter test` and the Android integration suites. Verify all pass.
 
+## 7. Review follow-up
+
+- [x] 7.1 Recalculate historical note date feedback after selection and boundary edits; cover exclusion, merge, save failure after exclusion and starting another import.
+- [x] 7.2 Keep the focused historical date field visible with the keyboard open and approval reachable by scrolling; test landscape and 320 dp at 200% text.
+- [x] 7.3 Distinguish duplicate-only weigh-in exports from mapping problems and retain mapping guidance for unreadable rows.
+- [x] 7.4 Clear stale Health Connect refresh feedback and report revoked exercise access; cover revocation after a successful refresh.
+- [x] 7.5 Run formatting, Flutter analysis and the relevant Flutter tests, then validate the OpenSpec change strictly.
+
 ## Workflow follow-up
 
 - Open the PR into `feat/enhancement-training-journal-ui-minor`, not `main`.

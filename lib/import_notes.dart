@@ -193,7 +193,7 @@ class _HistoricalImportState extends State<HistoricalImport> {
         'annotations': annotateLines(right, rules, old, equipment: equipment),
       });
     }
-    setState(() {});
+    setState(() => badDate = hasBadDate());
     persist();
   }
 
@@ -230,6 +230,8 @@ class _HistoricalImportState extends State<HistoricalImport> {
   }
 
   bool unreadable(String date) => date != '' && noteDate(date) == null;
+  bool hasBadDate() =>
+      sessions.any((s) => s['approved'] == true && unreadable(s['date']));
 
   Future<void> approve() async {
     final selected = sessions.where((s) => s['approved'] == true).toList();
@@ -239,6 +241,7 @@ class _HistoricalImportState extends State<HistoricalImport> {
       return;
     }
     setState(() {
+      badDate = false;
       saving = true;
       error = null;
     });
@@ -279,6 +282,7 @@ class _HistoricalImportState extends State<HistoricalImport> {
     setState(() {
       sessions = [];
       saved = false;
+      badDate = false;
       source.clear();
       batchId = newId();
     });
@@ -297,40 +301,50 @@ class _HistoricalImportState extends State<HistoricalImport> {
   @override
   Widget build(BuildContext context) {
     final selected = sessions.where((s) => s['approved'] == true).length;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final notice = error == null
         ? null
         : JournalNotice(JournalStatus.error, error!);
+    final footer = switch (null) {
+      _ when !ready =>
+        error == null
+            ? null
+            : JournalFooter(
+                'Retry',
+                notice: notice,
+                onPressed: load,
+                inScroll: keyboardOpen,
+              ),
+      _ when saved => JournalFooter(
+        'Start another import',
+        notice: notice,
+        onPressed: startOver,
+        inScroll: keyboardOpen,
+      ),
+      _ when sessions.isEmpty => JournalFooter(
+        'Preview sessions',
+        notice: notice,
+        onPressed: preview,
+        inScroll: keyboardOpen,
+      ),
+      _ => JournalFooter(
+        'Approve ${counted(selected)}',
+        busy: saving,
+        notice: badDate
+            ? const JournalNotice(
+                JournalStatus.error,
+                'Correct the dates marked above, or leave them blank.',
+              )
+            : notice,
+        onPressed: selected == 0 ? null : approve,
+        secondary: 'Edit pasted source',
+        onSecondary: editSource,
+        inScroll: keyboardOpen,
+      ),
+    };
     return Scaffold(
       appBar: AppBar(title: const Text('Import workout notes')),
-      bottomNavigationBar: switch (null) {
-        _ when !ready =>
-          error == null
-              ? null
-              : JournalFooter('Retry', notice: notice, onPressed: load),
-        _ when saved => JournalFooter(
-          'Start another import',
-          notice: notice,
-          onPressed: startOver,
-        ),
-        _ when sessions.isEmpty => JournalFooter(
-          'Preview sessions',
-          notice: notice,
-          onPressed: preview,
-        ),
-        _ => JournalFooter(
-          'Approve ${counted(selected)}',
-          busy: saving,
-          notice: badDate
-              ? const JournalNotice(
-                  JournalStatus.error,
-                  'Correct the dates marked above, or leave them blank.',
-                )
-              : notice,
-          onPressed: selected == 0 ? null : approve,
-          secondary: 'Edit pasted source',
-          onSecondary: editSource,
-        ),
-      },
+      bottomNavigationBar: keyboardOpen ? null : footer,
       body: !ready
           ? Padding(
               padding: const EdgeInsets.all(16),
@@ -350,6 +364,7 @@ class _HistoricalImportState extends State<HistoricalImport> {
                     '${counted(selected)} saved',
                   ),
                 ),
+                if (keyboardOpen) footer!,
               ],
             )
           : sessions.isEmpty
@@ -363,12 +378,13 @@ class _HistoricalImportState extends State<HistoricalImport> {
                 ),
                 const SizedBox(height: 16),
                 JournalField('Workout notes', controller: source, lines: 6),
+                if (keyboardOpen) footer!,
               ],
             )
           // Only the sessions in view build, so a long history stays quick.
           : ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              itemCount: sessions.length + 1,
+              itemCount: sessions.length + 1 + (keyboardOpen ? 1 : 0),
               itemBuilder: (context, index) => index == sessions.length
                   ? Padding(
                       padding: const EdgeInsets.only(top: 16),
@@ -378,6 +394,8 @@ class _HistoricalImportState extends State<HistoricalImport> {
                         child: const Text('Retry model review'),
                       ),
                     )
+                  : keyboardOpen && index == sessions.length + 1
+                  ? footer!
                   : review(context, index),
             ),
     );
@@ -400,7 +418,10 @@ class _HistoricalImportState extends State<HistoricalImport> {
           onChanged: saving
               ? null
               : (v) {
-                  setState(() => session['approved'] = v);
+                  setState(() {
+                    session['approved'] = v;
+                    badDate = hasBadDate();
+                  });
                   persist();
                 },
         ),
@@ -421,11 +442,7 @@ class _HistoricalImportState extends State<HistoricalImport> {
           onChanged: (v) {
             session['date'] = v.trim();
             if (badDate) {
-              setState(
-                () => badDate = sessions.any(
-                  (s) => s['approved'] == true && unreadable(s['date']),
-                ),
-              );
+              setState(() => badDate = hasBadDate());
             }
             persist();
           },

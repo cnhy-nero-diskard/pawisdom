@@ -19,11 +19,12 @@ Future<void> showScreen(
   Widget home, {
   Brightness brightness = Brightness.light,
   bool narrow = false,
+  double width = 400,
   double height = 880,
   bool settle = true,
 }) async {
   t.view.devicePixelRatio = 1;
-  t.view.physicalSize = Size(narrow ? 320 : 400, height);
+  t.view.physicalSize = Size(narrow ? 320 : width, height);
   addTearDown(t.view.reset);
   await t.pumpWidget(
     MaterialApp(

@@ -602,6 +602,7 @@ class JournalFooter extends StatelessWidget {
     this.notice,
     this.secondary,
     this.onSecondary,
+    this.inScroll = false,
   });
   final String label;
   final VoidCallback? onPressed;
@@ -613,51 +614,56 @@ class JournalFooter extends StatelessWidget {
   /// A quieter way out below the action. It waits while [busy].
   final String? secondary;
   final VoidCallback? onSecondary;
+  final bool inScroll;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SingleChildScrollView(
-      primary: false,
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (notice case final notice?) ...[
-              notice,
-              const SizedBox(height: 12),
-            ],
-            Semantics(
-              liveRegion: busy,
-              child: FilledButton(
-                style: journalButton(context).copyWith(
-                  foregroundColor: busy || onPressed == null
-                      ? WidgetStatePropertyAll(JournalRoles.of(context).ink)
-                      : null,
-                ),
-                onPressed: busy ? null : onPressed,
-                child: Text(
-                  busy ? 'Busy · $label' : label,
-                  textAlign: TextAlign.center,
-                ),
+  Widget build(BuildContext context) {
+    final content = SafeArea(
+      top: false,
+      minimum: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (notice case final notice?) ...[
+            notice,
+            const SizedBox(height: 12),
+          ],
+          Semantics(
+            liveRegion: busy,
+            child: FilledButton(
+              style: journalButton(context).copyWith(
+                foregroundColor: busy || onPressed == null
+                    ? WidgetStatePropertyAll(JournalRoles.of(context).ink)
+                    : null,
+              ),
+              onPressed: busy ? null : onPressed,
+              child: Text(
+                busy ? 'Busy · $label' : label,
+                textAlign: TextAlign.center,
               ),
             ),
-            if (secondary case final secondary?) ...[
-              const SizedBox(height: 4),
-              TextButton(
-                style: journalButton(context),
-                onPressed: busy ? null : onSecondary,
-                child: Text(secondary, textAlign: TextAlign.center),
-              ),
-            ],
+          ),
+          if (secondary case final secondary?) ...[
+            const SizedBox(height: 4),
+            TextButton(
+              style: journalButton(context),
+              onPressed: busy ? null : onSecondary,
+              child: Text(secondary, textAlign: TextAlign.center),
+            ),
           ],
-        ),
+        ],
       ),
-    ),
-  );
+    );
+    return inScroll
+        ? content
+        : Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SingleChildScrollView(primary: false, child: content),
+          );
+  }
 }
 
 Future<bool?> showJournalConfirmation(

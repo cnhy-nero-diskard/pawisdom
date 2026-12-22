@@ -264,8 +264,14 @@ void main() {
         find.textContaining('Already included', findRichText: true),
         findsNWidgets(2),
       );
-      expect(canSave(t, 'Save 0 valid readings'), isFalse);
-      expect(find.textContaining('No reading here can be saved'), findsOne);
+      expect(find.text('Save 0 valid readings'), findsNothing);
+      expect(
+        find.text(
+          'Warning · All readings are already included. Choose another export.',
+        ),
+        findsOne,
+      );
+      expect(canSave(t, 'Choose another export'), isTrue);
       expect(store.writes, hasLength(2));
     });
 
@@ -275,6 +281,7 @@ void main() {
       await pasteCsv(t, 'When,Kilos\n2026-01-01,70');
       expect(find.text('Weight'), findsWidgets);
       expect(canSave(t, 'Save 0 valid readings'), isFalse);
+      expect(find.textContaining('Check the column mapping'), findsOne);
       Future<void> choose(String field, String value) async {
         final menu = find.ancestor(
           of: find.text(field),

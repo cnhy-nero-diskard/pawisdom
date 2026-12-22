@@ -20,7 +20,7 @@ These screens are reachable from Profile (after `journalui-2`) or before sign-in
 
 - Entering Firebase details manually (shown on board 04).
 - Restyling Google consent, Android permission dialogs, the package installer or the notification layout, which the system owns.
-- Changes to setup, import, permission or updater behaviour.
+- Changes to setup or updater behaviour, and import or permission behaviour beyond the review corrections below.
 
 ## Decisions
 
@@ -52,6 +52,13 @@ These screens are reachable from Profile (after `journalui-2`) or before sign-in
 - Keep the generic copy so nothing private shows on the lock screen.
 - Use a monochrome nib small icon.
 - Keep the tap target as the launch intent, which restores the current session from the draft.
+
+### 5. Review corrections keep feedback current
+
+- Historical note date feedback follows the sessions selected for approval. Selection and boundary edits recalculate it; a valid approval and a new import clear it.
+- While the keyboard is open, the note-import footer moves into the scrolling page. The focused field stays visible, and the action remains reachable by scrolling.
+- A weigh-in export containing only duplicates says they are already included and offers another export. Mapping guidance remains for unreadable rows.
+- A workout refresh clears its old result first. If exercise access was revoked, it reports the denied state and next action.
 
 ## Risks / Trade-offs
 

@@ -488,9 +488,12 @@ class _WeightImportState extends State<WeightImport> {
     final valid = values
         .where((r) => r['problem'] == null && !r['duplicate'])
         .toList();
+    final duplicateOnly =
+        values.isNotEmpty &&
+        values.every((r) => r['problem'] == null && r['duplicate'] == true);
     return Scaffold(
       appBar: AppBar(title: const Text('Import weigh-ins')),
-      bottomNavigationBar: rows.isEmpty ? null : footer(valid),
+      bottomNavigationBar: rows.isEmpty ? null : footer(valid, duplicateOnly),
       body: rows.isEmpty
           ? choose(context)
           // Only the readings in view build, so a long export stays quick.
@@ -504,13 +507,17 @@ class _WeightImportState extends State<WeightImport> {
     );
   }
 
-  JournalFooter footer(List<Json> valid) {
+  JournalFooter footer(List<Json> valid, bool duplicateOnly) {
     void another() => setState(() {
       rows = [];
       result = null;
     });
     final notice = switch (result) {
       (final status, final text) => JournalNotice(status, text),
+      null when duplicateOnly => const JournalNotice(
+        JournalStatus.warning,
+        'All readings are already included. Choose another export.',
+      ),
       null when valid.isEmpty && !saving => const JournalNotice(
         JournalStatus.warning,
         'No reading here can be saved. Check the column mapping, or choose '
@@ -518,8 +525,9 @@ class _WeightImportState extends State<WeightImport> {
       ),
       null => null,
     };
-    // Once everything is saved, the way on is another export.
-    return result?.$1 == JournalStatus.success && valid.isEmpty
+    // When nothing new can be saved, the way on is another export.
+    return (result?.$1 == JournalStatus.success && valid.isEmpty) ||
+            duplicateOnly
         ? JournalFooter(
             'Choose another export',
             notice: notice,

@@ -133,14 +133,13 @@ class ConnectedWorkouts extends ChangeNotifier {
     if (working || closed) return;
     final version = generation;
     working = true;
+    message = null;
     changed();
     try {
       await status();
-      if (!enabled ||
-          !exercise ||
-          !available ||
-          version != generation ||
-          closed) {
+      if (version != generation || closed || !enabled || !available) return;
+      if (!exercise) {
+        _denied();
         return;
       }
       final rows = await invoke<List>('read') ?? [];

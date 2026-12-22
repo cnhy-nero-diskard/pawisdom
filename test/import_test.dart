@@ -30,11 +30,19 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<void> preview(WidgetTester t, {String notes = paste}) async {
+  Future<void> preview(
+    WidgetTester t, {
+    String notes = paste,
+    bool narrow = false,
+    double width = 400,
+    double height = 2400,
+  }) async {
     await showScreen(
       t,
       HistoricalImport(key: UniqueKey(), store: store),
-      height: 2400,
+      narrow: narrow,
+      width: width,
+      height: height,
     );
     await t.enterText(find.byType(TextField), notes);
     await tap(t, 'Preview sessions');
@@ -95,6 +103,110 @@ void main() {
     expect(find.text(problem), findsNothing);
     await tap(t, 'Approve 2 sessions');
     expect(find.text('Success · 2 sessions saved'), findsOne);
+  });
+
+  testWidgets(
+    'recalculates dates after exclusion and clears them for save and next import',
+    (t) async {
+      await preview(t);
+      await t.enterText(find.byType(TextFormField).last, '2026-13-02');
+      await tap(t, 'Approve 2 sessions');
+      expect(find.textContaining('Correct the dates marked above'), findsOne);
+
+      await t.tap(find.byType(Checkbox).last);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('Correct the dates marked above'),
+        findsNothing,
+      );
+
+      store.interrupt = (path) =>
+          path.startsWith('sessions/') ? 'offline' : null;
+      await tap(t, 'Approve 1 session');
+      expect(find.textContaining('Error · Save interrupted.'), findsOne);
+      expect(
+        find.textContaining('Correct the dates marked above'),
+        findsNothing,
+      );
+
+      store.interrupt = null;
+      await tap(t, 'Approve 1 session');
+      expect(find.text('Success · 1 session saved'), findsOne);
+      await tap(t, 'Start another import');
+      await t.enterText(
+        find.byType(TextField),
+        '2026-12-21\nBench press 60kg 8',
+      );
+      await tap(t, 'Preview sessions');
+      expect(
+        find.textContaining('Correct the dates marked above'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('merging an invalid-date session clears its date warning', (
+    t,
+  ) async {
+    await preview(t);
+    await t.enterText(find.byType(TextFormField).last, '2026-13-02');
+    await tap(t, 'Approve 2 sessions');
+    expect(find.textContaining('Correct the dates marked above'), findsOne);
+
+    await tap(t, 'Merge with previous session');
+    expect(find.text('Approve 1 session'), findsOne);
+    expect(find.textContaining('Correct the dates marked above'), findsNothing);
+    expect(
+      find.text('Use a valid YYYY-MM-DD date or leave it blank.'),
+      findsNothing,
+    );
+    await tap(t, 'Approve 1 session');
+    expect(find.text('Success · 1 session saved'), findsOne);
+  });
+
+  Future<void> checkKeyboardLayout(
+    WidgetTester t, {
+    required double width,
+    required double height,
+    required double keyboard,
+    bool narrow = false,
+  }) async {
+    await preview(t, width: width, height: height, narrow: narrow);
+    final date = find.byType(TextFormField).first;
+    await t.ensureVisible(date);
+    await t.tap(date);
+    await t.showKeyboard(date);
+    t.view.viewInsets = FakeViewPadding(bottom: keyboard);
+    await t.pumpAndSettle();
+    expect(date.hitTestable(), findsOne);
+    expect(t.getRect(date).bottom, lessThanOrEqualTo(height - keyboard));
+
+    final approve = find.text('Approve 2 sessions');
+    await t.scrollUntilVisible(
+      approve,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(approve.hitTestable(), findsOne);
+    expect(t.takeException(), isNull);
+  }
+
+  testWidgets('keeps the date field and action reachable in landscape', (
+    t,
+  ) async {
+    await checkKeyboardLayout(t, width: 800, height: 360, keyboard: 200);
+  });
+
+  testWidgets('keeps the date field and action reachable at 200% text', (
+    t,
+  ) async {
+    await checkKeyboardLayout(
+      t,
+      width: 320,
+      height: 640,
+      keyboard: 260,
+      narrow: true,
+    );
   });
 
   testWidgets('splits a session at a line and merges it back', (t) async {
