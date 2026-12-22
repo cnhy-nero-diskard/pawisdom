@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawisdom · Today editor</title>
+<style>
+@font-face {font-family:Lora; src:url(../../../assets/fonts/Lora.ttf)}
+@font-face {font-family:Inter; src:url(../../../assets/fonts/Inter.ttf)}
+* {box-sizing:border-box}
+body {margin:0; background:#deded6; color:#172821; font:16px/1.5 Inter,sans-serif}
+main {max-width:1552px; margin:auto; padding:0 24px 24px}
+h1 {font:600 24px Lora; margin:24px 0 16px}
+section {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:20px;
+  --paper:#f8f5ed; --ink:#172821; --header:#285c49; --mint:#c5f2d7; --deep:#143d2d; --rule:#617369; --action:#285c49}
+.dark {--paper:#101b17; --ink:#f8f5ed; --header:#183e32; --mint:#94dcb4; --deep:#102e22; --rule:#93a69c; --action:#94dcb4}
+article {background:var(--paper); color:var(--ink); border-radius:16px; overflow:hidden; min-height:800px; display:flex; flex-direction:column}
+header {display:flex; align-items:center; gap:8px; background:var(--header); color:#f8f5ed; padding:16px; font:600 28px Lora}
+img {width:48px; height:48px}
+svg {width:24px; height:24px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round}
+header {display:block; font:600 16px Inter}
+.row {display:flex; gap:8px; align-items:center; justify-content:space-between}
+.brand {display:flex; align-items:center; font:600 26px Lora}
+img {margin-left:-8px}
+.pill {display:inline-block; border:1px solid; border-radius:28px; padding:10px 14px; font-size:14px}
+h2 {font-size:26px; margin:12px 0}
+h3 {font:600 22px Lora; margin:0 0 8px; color:var(--action)}
+small {display:block; font:600 13px Inter; margin-bottom:4px}
+strong {font-size:26px}
+p {font:400 16px/1.4 Inter; margin:8px 0 12px}
+.mint {background:var(--mint); color:var(--deep); border-radius:16px; padding:14px}
+.choice {background:var(--deep); color:var(--mint); border-color:var(--deep)}
+.details {padding:14px 16px; color:var(--action); font-weight:600; font-size:14px; border-bottom:1px solid var(--rule)}
+time,strong {font-variant-numeric:tabular-nums}
+.mint time {font-size:48px; font-weight:750; letter-spacing:-2px}
+.note {flex:1; margin:16px; display:flex; flex-direction:column}
+.lines {flex:1; line-height:38px; font-size:17px; min-height:114px;
+  background:linear-gradient(transparent 37px,var(--rule) 37px) 0 0 / 100% 38px}
+em {color:var(--rule); font-style:normal}
+i {border-left:2px solid var(--action)}
+footer {padding:0 16px 12px; color:var(--action); font-weight:600; font-size:14px}
+.rest {display:flex; justify-content:center; align-items:center; gap:10px; margin-top:14px; border-radius:14px;
+  background:var(--action); color:var(--paper); padding:14px; font-size:19px}
+.compact {font-size:14px; padding:20px 12px}
+.compact time {background:var(--mint); color:var(--deep); padding:6px; border-radius:8px}
+aside {padding:14px 6px 24px; background:color-mix(in srgb,var(--paper) 75%,var(--rule))}
+aside div {display:flex; justify-content:center; gap:4px; margin:6px 0}
+kbd {background:var(--paper); border-radius:6px; text-align:center; font:500 16px/42px Inter; width:9%}
+kbd:last-child:first-child {width:56%}
+nav {border-top:1px solid var(--rule); display:grid; grid-template-columns:repeat(4,1fr); padding:12px 0 8px}
+span {display:grid; justify-items:center; gap:4px; font-size:14px}
+.selected {color:var(--action); font-weight:700}
+.selected:after {content:""; width:52px; height:4px; border-radius:4px; background:currentColor}
+</style>
+<main></main>
+<script>
+const tabs = ['Today','History','Progress','Profile'];
+const icons = {
+  Today:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18',
+  History:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 6v6l4 2',
+  Progress:'M5 20v-6 M12 20V9 M19 20V4',
+  Profile:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21q0-7 8-7t8 7',
+  timer:'M9 2h6 M12 9v5 M18 7l2-2 M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0'
+};
+function icon(name) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`;
+}
+const nav = tabs.map(name =>
+  `<span class="${name === 'Today' ? 'selected' : ''}">${icon(name)}${name}</span>`).join('');
+const brand = `<div class="row"><div class="brand"><img alt="" src="../../../assets/icon/pawisdom_foreground_1024.png">Pawisdom</div>Finish</div>`;
+const exercise = `<div class="row"><span class="pill">Push day ⌄</span>Next →</div>
+  <h2>Bench press</h2>`;
+const sections = `<div class="row details">Routine · 3 of 12 ⌄ <span>Last time ⌄</span> Swap ⌄</div>`;
+const proposal = `<div class="mint">
+  <small>Proposed target · 4 sets</small><strong>60 kg × 8 reps</strong>
+  <p>You hit 8 reps on all four sets at 57.5 kg. Try adding 2.5 kg.</p>
+  <div class="row"><b class="pill choice">Accept target</b><b class="pill">Repeat last time</b></div></div>`;
+const countdown = `<div class="mint row"><time>0:48</time>
+  <div><small>Planned · Set 3 of 4</small><strong>60 kg × 8</strong></div></div>
+  <div class="row" style="margin-top:12px"><span class="pill">Hard</span>Duration · 1:30 ⌄ <span>Alerts ⌄</span></div>`;
+const keyboard = ['1234567890','qwertyuiop','asdfghjkl','⇧zxcvbnm⌫',' '].map(row =>
+  `<div>${[...row].map(key => `<kbd>${key}</kbd>`).join('')}</div>`).join('');
+const warmup = 'Incline DB 20kg 10,10,9<br>Fly 12kg 12,12,10';
+function screen(header, note, guided = false, resting = false) {
+  return `<article><header>${brand}${header}</header>${guided ? sections : ''}
+    <div class="note"><h3>Workout note</h3><div class="lines">${note}</div></div>
+    <footer><div class="row">＋ Training context <span>Interpretations ⋯</span></div>
+    ${resting ? '' : `<div class="rest">${icon('timer')} Rest 1:30</div>`}</footer>
+    <nav>${nav}</nav></article>`;
+}
+const states = [
+  screen('<span class="pill">＋ Choose routine</span>', '<em>Try “Row 40kg 10,10,8”</em>'),
+  screen(exercise + proposal, warmup, true),
+  screen(exercise + countdown, warmup + '<br>Bench 60kg 8,8', true, true),
+  `<article><header class="compact row">Bench press <time>0:32</time> 60 kg × 8 <span>Finish</span></header>
+    <div class="note"><h3>Workout note</h3><div class="lines">${warmup}<br>Bench 60kg 8,8<i></i></div></div>
+    <aside aria-label="System keyboard">${keyboard}</aside></article>`
+];
+for (const mode of ['Light','Dark']) {
+  document.querySelector('main').insertAdjacentHTML('beforeend',
+    `<h1>Today · ${mode}</h1><section class="${mode.toLowerCase()}">${states.join('')}</section>`);
+}
+</script>
+</html>

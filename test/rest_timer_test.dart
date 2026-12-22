@@ -4,6 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/rest_timer.dart';
+import 'package:pawisdom/today_editor.dart';
+import 'package:pawisdom/journal_shell.dart';
+import 'package:pawisdom/journal_theme.dart';
+import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/updates/checks.dart';
 import 'package:pawisdom/updates/settings.dart';
 
@@ -186,4 +190,334 @@ void main() {
       session.dispose();
     },
   );
+  testWidgets(
+    'typing at 320 dp and 200% keeps one running timer and the caret',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 680);
+      addTearDown(t.view.reset);
+      final statuses = <RestStatus>[];
+      final requests = <String>[];
+      messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+        requests.add(call.method);
+        return _state(48000);
+      });
+      final note = TextEditingController();
+      addTearDown(note.dispose);
+      final details = ValueNotifier('Pending');
+      addTearDown(details.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.light),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: JournalShell(
+            store: _Store(),
+            records: Stream.value([]),
+            profile: const SizedBox(),
+            refresh: () {},
+            today: RestTimer(
+              owner: 'account',
+              session: 'session',
+              now: () => 0,
+              onStart: () => fail('unexpected set'),
+              onStatus: statuses.add,
+              builder: (rest) => TodayEditor(
+                note: note,
+                onChanged: (_) {},
+                onFinish: () {},
+                onRoutine: () {},
+                onContext: () {},
+                exercise: 'Bench press',
+                target: '60 kg × 8',
+                rest: rest,
+                details: ValueListenableBuilder(
+                  valueListenable: details,
+                  builder: (_, value, _) => Text(value),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final field = find.byType(TextField);
+      await t.ensureVisible(field);
+      await t.showKeyboard(field);
+      final value = TextEditingValue(
+        text: List.filled(16, 'Bench').join('\n'),
+        selection: const TextSelection.collapsed(offset: 11),
+        composing: const TextRange(start: 6, end: 11),
+      );
+      t.testTextInput.updateEditingValue(value);
+      t.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await t.pumpAndSettle();
+      // The keyboard covers the navigation bar.
+      expect(
+        t.getTopLeft(find.byKey(const ValueKey('History'))).dy,
+        greaterThanOrEqualTo(680 - 320),
+      );
+      for (final label in ['Bench press', '0:48', '60 kg × 8', 'Finish']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      final editable = t.state<EditableTextState>(find.byType(EditableText));
+      final render = editable.renderEditable;
+      Offset caret() => render.localToGlobal(
+        render.getLocalRectForCaret(value.selection.extent).bottomLeft,
+      );
+      final before = caret();
+      expect(before.dy, inInclusiveRange(65, 360 - 48));
+      details.value = 'Reviewed';
+      await t.pumpAndSettle();
+      expect(caret(), before);
+      expect(editable.widget.focusNode.hasFocus, isTrue);
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      expect(note.value, value);
+      expect(
+        find.byKey(const ValueKey('History')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(requests, ['read']);
+      expect(statuses, [RestStatus.unknown, RestStatus.running]);
+    },
+  );
+
+  testWidgets(
+    'duration changes adjust the original deadline and resume never logs a set',
+    (t) async {
+      var deadline = 90000;
+      var now = 10000;
+      var reads = 0;
+      messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+        if (call.method == 'read') reads++;
+        if (call.method == 'schedule') deadline = call.arguments['deadline'];
+        return _state(deadline);
+      });
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RestTimer(
+              owner: 'owner',
+              session: 'session',
+              now: () => now,
+              onStart: () => fail('unexpected set'),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Rest duration'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextFormField), '120');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(deadline, 120000);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      now = 130000;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(reads, 2);
+      expect(find.text('Rest complete'), findsOneWidget);
+    },
+  );
+
+  testWidgets('presets save in one tap and custom rests are validated', (
+    t,
+  ) async {
+    var state = _state(90000);
+    messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+      state = {
+        ...state,
+        if (call.method == 'duration') 'seconds': call.arguments['seconds'],
+        if (call.method == 'schedule') 'deadline': call.arguments['deadline'],
+      };
+      return state;
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Scaffold(
+          body: RestTimer(
+            owner: 'owner',
+            session: 'session',
+            now: () => 10000,
+            onStart: () => fail('unexpected set'),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> open() async {
+      await t.tap(find.byTooltip('Rest duration'));
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isFalse);
+    }
+
+    await open();
+    for (final label in ['0:40', '1:00', '1:30', '2:00', '3:00', '5:00']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.widgetWithText(FilledButton, '1:30'), findsOneWidget);
+    await t.tap(find.text('0:40'));
+    await t.pumpAndSettle();
+    expect(find.text('Rest duration'), findsNothing);
+    expect((state['seconds'], state['deadline']), (40, 40000));
+
+    await open();
+    await t.enterText(find.byType(TextFormField), '0');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.text('Enter 1 to 3600 seconds.'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField), '75');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(state['seconds'], 75);
+  });
+
+  group('a finished rest', () {
+    late int now, deadline;
+    late List<String> calls;
+
+    Future<void> open(WidgetTester t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(400, 880);
+      addTearDown(t.view.reset);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      calls = [];
+      messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+        calls.add(call.method);
+        return _state(deadline);
+      });
+      final note = TextEditingController(text: 'Bench');
+      addTearDown(note.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.light),
+          home: Scaffold(
+            body: RestTimer(
+              owner: 'owner',
+              session: 'session',
+              now: () => now,
+              onStart: () => calls.add('start'),
+              builder: (rest) => TodayEditor(
+                note: note,
+                onChanged: (_) {},
+                onFinish: () {},
+                onRoutine: () {},
+                onContext: () {},
+                exercise: 'Bench press',
+                target: '60 kg × 8',
+                rest: rest,
+                details: const SizedBox(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    final notice = find.text('Rest complete');
+    Future<void> expire(WidgetTester t) async {
+      now = deadline;
+      await t.pump(const Duration(milliseconds: 250));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('shows briefly in the header line and moves nothing', (
+      t,
+    ) async {
+      now = 0;
+      deadline = 48000;
+      await open(t);
+      expect(find.text('0:48'), findsOneWidget);
+      await expire(t);
+      expect(find.text('0:48'), findsNothing);
+      expect(notice, findsOneWidget);
+      expect(find.byTooltip('Dismiss rest'), findsNothing);
+      // It shares Finish's line, so it can't push the note down.
+      expect(
+        t.getCenter(notice).dy,
+        closeTo(t.getCenter(find.text('Finish')).dy, 4),
+      );
+      expect(t.getSize(notice).height, lessThan(32));
+      expect(find.text('Rest').hitTestable(), findsOneWidget);
+      final field = t.getTopLeft(find.byType(TextField));
+      await t.pump(restNotice);
+      await t.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(find.byTooltip('Routine').hitTestable(), findsOneWidget);
+      expect(t.getTopLeft(find.byType(TextField)), field);
+      // Clearing the native timer would also cancel a late alert.
+      expect(calls, ['read']);
+
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(calls, ['read', 'read']);
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('takes the countdown\'s place while typing', (t) async {
+      now = 0;
+      deadline = 48000;
+      await open(t);
+      await t.showKeyboard(find.byType(TextField));
+      t.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await t.pumpAndSettle();
+      final field = t.getTopLeft(find.byType(TextField));
+      await expire(t);
+      expect(notice, findsOneWidget);
+      expect(find.text('Bench press').hitTestable(), findsOneWidget);
+      expect(t.getTopLeft(find.byType(TextField)), field);
+      await t.pump(restNotice);
+      await t.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(t.getTopLeft(find.byType(TextField)), field);
+    });
+
+    testWidgets('waits for the app to return', (t) async {
+      now = 0;
+      deadline = 48000;
+      await open(t);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await expire(t);
+      await t.pump(restNotice);
+      expect(notice, findsNothing);
+      now += 60000;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(notice, findsOneWidget);
+      await t.pump(restNotice);
+      await t.pumpAndSettle();
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('gives way to a new rest', (t) async {
+      now = 0;
+      deadline = 48000;
+      await open(t);
+      await expire(t);
+      deadline = 96000;
+      await t.tap(find.text('Rest'));
+      await t.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(find.text('0:48'), findsOneWidget);
+      expect(calls, ['read', 'start', 'schedule']);
+    });
+
+    testWidgets('from an earlier day is not announced', (t) async {
+      now = const Duration(days: 1).inMilliseconds;
+      deadline = 48000;
+      await open(t);
+      expect(notice, findsNothing);
+    });
+  });
 }
+
+class _Store extends Fake implements JournalStore {}

@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/main.dart';
+import 'package:pawisdom/decisions.dart';
+import 'package:pawisdom/model.dart';
 import 'package:pawisdom/journal_theme.dart';
 import 'package:pawisdom/rest_timer.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,17 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'wait_for_text.dart';
+
+class _SwapDecider implements Decider {
+  @override
+  Future<Decision> decide(DecisionRequest request) async {
+    expectSync(request.state['planned_exercise'], 'Bench press');
+    return const Decision({
+      'fits': YesNoAnswer(.95),
+      'replacement': ChoiceAnswer('press/0', .95),
+    }, 'test-coach');
+  }
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +35,15 @@ void main() {
       final store = JournalStore(user.uid);
       await store.owner.collection('settings').doc('gym').set({
         'stations': [
+          {
+            'id': 'press',
+            'name': 'Chest machine',
+            'aliases': [],
+            'attachments': [],
+            'moves': [
+              {'exercise': 'Chest press', 'movement': 'push'},
+            ],
+          },
           {
             'id': 'b',
             'name': 'Tower B',
@@ -84,18 +106,14 @@ void main() {
       );
       await text('Review exercises');
       await text('Save and use routine');
+      await text('1 of 2');
       await text('Cable row');
       await text('Accept target');
       await text('Rest');
-      expect(find.textContaining('Set 2 ·'), findsOneWidget);
-      await text('Hard');
+      expect(find.textContaining('Planned · set'), findsOneWidget);
+      await text('Last set was hard');
       await text('Accept revision');
-      final note = find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.labelText == 'Workout note',
-      );
-      await t.ensureVisible(note);
-      await t.enterText(note, 'Cable row 10kg 9x8rps');
-      await t.pumpAndSettle();
+      final note = find.byKey(const ValueKey('workout-note'));
       // Compare absolute deadlines so elapsed wall time cannot mask a restart.
       Future<int> deadline() async {
         final timer = t.widget<RestTimer>(find.byType(RestTimer));
@@ -107,6 +125,10 @@ void main() {
       }
 
       final before = await deadline();
+      await t.ensureVisible(note);
+      await t.enterText(note, 'Cable row 10kg 9x8rps');
+      await t.pumpAndSettle();
+      expect(await deadline(), before);
       expect(before, greaterThan(DateTime.now().millisecondsSinceEpoch));
       expect(JournalRoles.of(t.element(note)).paper, JournalRoles.light.paper);
       t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
@@ -116,6 +138,9 @@ void main() {
         t.widget<TextField>(note).controller!.text,
         'Cable row 10kg 9x8rps',
       );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await t.pumpAndSettle();
+      expect(await deadline(), before);
       for (final destination in ['History', 'Progress', 'Profile']) {
         await tab(destination);
         if (destination == 'Profile') {
@@ -197,15 +222,14 @@ void main() {
           'Cable row 10kg 9x8rps',
         );
         await t.scrollUntilVisible(
-          find.text('Change routine'),
+          find.byKey(const ValueKey('active-exercise')),
           -240,
           scrollable: find.byType(Scrollable).hitTestable().first,
         );
-        final chips = t.widgetList<ChoiceChip>(find.byType(ChoiceChip));
-        expect(chips, hasLength(2));
+        expect(find.text('2 of 2'), findsOneWidget);
         expect(
-          (chips.singleWhere((c) => c.selected).label as Text).data,
-          contains('Cable row'),
+          t.widget<Text>(find.byKey(const ValueKey('active-exercise'))).data,
+          'Cable row',
         );
         await t.scrollUntilVisible(
           note,
@@ -216,6 +240,25 @@ void main() {
         expect(await deadline(), before);
         expect(before, greaterThan(DateTime.now().millisecondsSinceEpoch));
       }
+      // Switch to the remaining exercise and substitute it during the same rest.
+      await text('Next · Bench press');
+      final previous = decider;
+      addTearDown(() => decider = previous);
+      decider = _SwapDecider();
+      await press(find.byTooltip('Exercise options'));
+      await text('Swap exercise');
+      await text('Tower B');
+      await text('Suggest substitute');
+      await text('Use substitute');
+      expect(
+        t.widget<Text>(find.byKey(const ValueKey('active-exercise'))).data,
+        'Chest press',
+      );
+      expect(await deadline(), before);
+      expect(
+        t.widget<TextField>(note).controller!.text,
+        'Cable row 10kg 9x8rps',
+      );
       await text('Finish');
       final dialog = t.element(find.byType(AlertDialog));
       expect(JournalRoles.of(dialog).paper, JournalRoles.dark.paper);
@@ -244,6 +287,10 @@ void main() {
           .where('source', isEqualTo: 'Workout note')
           .get(const GetOptions(source: Source.server));
       final data = saved.docs.single.data();
+      expect(data['original'], 'Cable row 10kg 9x8rps');
+      expect(data['lines'].single['text'], data['original']);
+      expect(data['items'].first['replaces'], 'Bench press');
+      expect(data['items'].first['exercise'], 'Chest press');
       final a = (data['annotations'] as Map).values.single['annotation'];
       expect(a['sets'].map((s) => s['reps']['value']).toList(), [9, 8]);
       expect(a['station']['value'], 'Tower B');

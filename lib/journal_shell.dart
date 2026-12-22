@@ -112,52 +112,69 @@ class _JournalShellState extends State<JournalShell>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            JournalHeader(page.label),
-            const UpdatePresenter(),
-            const TransferIndicator(),
-            if (ConnectionScope.maybeOf(context) case ConnectionSession(
-              :final String message,
-              :final dismiss,
-            ))
-              JournalBanner(message, dismiss: dismiss),
-            Expanded(
-              child: StreamBuilder(
-                stream: widget.records,
-                builder: (context, snapshot) => IndexedStack(
-                  index: page.index,
-                  children: [
-                    ExcludeFocus(
-                      excluding: page != Destination.today,
-                      child: widget.today,
+    final today = page == Destination.today;
+    final body = SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          if (!today) JournalHeader(page.label),
+          const UpdatePresenter(),
+          const TransferIndicator(),
+          if (ConnectionScope.maybeOf(context) case ConnectionSession(
+            :final String message,
+            :final dismiss,
+          ))
+            JournalBanner(message, dismiss: dismiss),
+          Expanded(
+            child: StreamBuilder(
+              stream: widget.records,
+              builder: (context, snapshot) => IndexedStack(
+                index: page.index,
+                children: [
+                  ExcludeFocus(excluding: !today, child: widget.today),
+                  for (final progress in [false, true])
+                    History(
+                      store: widget.store,
+                      snapshot: snapshot,
+                      progress: progress,
+                      onToday: () => select(Destination.today),
                     ),
-                    for (final progress in [false, true])
-                      History(
-                        store: widget.store,
-                        snapshot: snapshot,
-                        progress: progress,
-                        onToday: () => select(Destination.today),
-                      ),
-                    widget.profile,
-                  ],
-                ),
+                  widget.profile,
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Divider(height: 1),
-            Row(children: Destination.values.map(tab).toList()),
-          ],
+    );
+    final navigation = SafeArea(
+      top: false,
+      maintainBottomViewPadding: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Divider(height: 1),
+          Row(children: Destination.values.map(tab).toList()),
+        ],
+      ),
+    );
+    // The builders below run on every frame of the keyboard's movement. The
+    // body and navigation are built above so that those frames only lay out.
+    return Builder(
+      builder: (context) => Scaffold(
+        // Behind a dialog or sheet, the page ignores that route's keyboard.
+        resizeToAvoidBottomInset: ModalRoute.isCurrentOf(context) ?? true,
+        body: body,
+        // The keyboard slides over the bar, so it is only hidden from
+        // assistive technology and focus.
+        bottomNavigationBar: Builder(
+          builder: (context) {
+            final covered = MediaQuery.viewInsetsOf(context).bottom > 0;
+            return ExcludeSemantics(
+              excluding: covered,
+              child: ExcludeFocus(excluding: covered, child: navigation),
+            );
+          },
         ),
       ),
     );

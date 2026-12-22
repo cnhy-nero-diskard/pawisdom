@@ -34,7 +34,7 @@ The app SHALL let the user edit personal shorthand rules and aliases used for li
 
 ### Requirement: Per-set shorthand
 
-The app SHALL interpret an `x`-separated weight or rep sequence as values for successive sets and apply a single value across the applicable sets. The app SHALL use an explicit set count or an unambiguous sequence length before applying the user's three-set default. Weight units and `rps` SHALL be recognized in either order.
+The app SHALL interpret an `x`-separated weight or rep sequence as values for successive sets and apply a single value across the applicable sets. The app SHALL use an explicit set count or an unambiguous sequence length before applying the user's three-set default. Commas SHALL separate whole-number reps in the same way when the line gives a weight separately, and SHALL NOT join weights. Weight units and `rps` SHALL be recognized in either order.
 
 #### Scenario: Expand matching weight and rep sequences
 
@@ -57,6 +57,16 @@ The app SHALL interpret an `x`-separated weight or rep sequence as values for su
 - **WHEN** the user enters `Leg press plated 20x15x15 95x115x115lbs`
 - **THEN** the preview shows a plated leg press with 20 reps at 95 lb and two sets of 15 reps at 115 lb
 - **AND** the source and inferred meaning of `20x15x15` are available for review
+
+#### Scenario: Interpret a comma-separated rep list
+
+- **WHEN** the user enters `Row 40kg 10,10,8`, `Row 40kg 10, 10, 8` or `Row 40kg,10,10,8`
+- **THEN** the preview shows sets of 10, 10 and 8 reps at 40 kg
+
+#### Scenario: Keep an ambiguous comma for review
+
+- **WHEN** the user enters `Row 12,5kg 10rps`
+- **THEN** the app does not record sets at 12 kg and 5 kg, and asks the user to review the line
 
 ### Requirement: Review uncertain fields
 

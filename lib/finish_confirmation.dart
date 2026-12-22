@@ -71,13 +71,27 @@ class _FinishConfirmationState extends State<FinishConfirmation>
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Finish this workout?'),
+    scrollable: true,
+    title: Text(
+      'Finish this workout?',
+      style: Theme.of(context).textTheme.titleLarge,
+    ),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Continuing workout in $remaining s'),
+        Text(
+          'Continuing workout in $remaining s',
+          style: Theme.of(context).textTheme.bodyLarge!
+              .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
         const SizedBox(height: 12),
-        LinearProgressIndicator(value: remaining / widget.duration.inSeconds),
+        LinearProgressIndicator(
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(8),
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          color: Theme.of(context).colorScheme.onPrimaryContainer,
+          value: remaining / widget.duration.inSeconds,
+        ),
       ],
     ),
     actions: [

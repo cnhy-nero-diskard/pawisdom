@@ -23,6 +23,27 @@ on 2026-12-21. Based on board 03, they cover the four selected tab states, empty
 and Progress, and Profile. Today illustrates the shared transfer controls
 below the header during a download. Its note is sample content for context.
 
+## Today editor
+
+The owner approved the [light and dark Today studies](today.html) on 2026-12-21. Each theme
+shows free writing, a target proposal on exercise 3 of 12, rest with a
+planned next set, and typing during rest. The keyboard illustrates the
+space taken by the system.
+
+After using the build on a phone, the owner asked for changes on 2026-12-22
+that the studies don't show. Where they differ, the
+[Today goldens](../../../test/goldens/journal) are current: a filled Finish
+button, a fixed bar for Training context and the sync status, and
+interpretations labeled with their note line.
+
+Later that day the owner compared three layouts with that build and chose
+"One focus" for guided workouts. The exercise replaces the wordmark, planned
+sets appear as cells, and the rest countdown takes the cells' place. Training
+context and Rest share one bar. The goldens show it with a proposal, with
+planned sets and during rest.
+
+## Surfaces
+
 | Entry path | Build mode | States | Overlays | Source file | Owning change | Reference | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | App root | All | System light and dark | Shared route defaults | main.dart | 1 | 01 D | — |
@@ -43,12 +64,12 @@ below the header during a download. Its note is sample content for context.
 | JournalHome → Profile | All | Training, Data, Settings | — | profile.dart | 2 | [Navigation](navigation.html) | — |
 | Profile → Routines | All | Review and save to library | Save failure SnackBar | profile.dart, routine.dart | 2 | — | — |
 | Profile → Account and project | All | Sign out, project ID and disconnect when configured | Disconnect confirmation | profile.dart | 2 | — | — |
-| Today → workout note | All | Loading, failed, free, planned, typing, restoring, saving, finished | Finish SnackBar, system keyboard | live_note.dart | 3 | 02 | — |
+| Today → workout note | All | Loading, failed, free, planned, typing, restoring, saving, finished | Finish SnackBar, system keyboard | live_note.dart | 3 | [Today](today.html) | — |
 | Today → Choose routine | All | Paste, review, select, save, invalid | Dropdowns, save failure SnackBar | live_note.dart, routine.dart | 3 | — | — |
-| Today → plan | All | Last time, proposal, repeat, active, Hard, revision, complete | Starting targets dialog, invalid input | plan_panel.dart | 3 | — | — |
+| Today → plan | All | Last time, proposal, repeat, active, Hard, revision, complete | Starting targets dialog, invalid input | plan_panel.dart | 3 | [Today](today.html) | — |
 | Today → swap | All | Alternatives, choose, cancel | Swap dialog | swap.dart | 3 | — | — |
 | Today → observation | All | Workout or exercise, category, validation | Form dialog, dropdowns | live_note.dart, training_context.dart | 3 | — | — |
-| Today → rest | All | Idle, running, elapsed, alerts unavailable | Duration dialog, system notification permission | rest_timer.dart | 3 | 02 | — |
+| Today → rest | All | Idle, running, finished, alerts unavailable | Duration sheet, system notification permission | rest_timer.dart | 3 | [Today](today.html) | — |
 | Rest → Android notification channel | Android | Enabled, blocked, rest complete, tap to reopen | System channel settings and notification layout | Android RestTimer.kt | 5 | — | — |
 | Profile → personal shorthand | All | Edit, invalid, save | Rules dialog | review.dart | 3 | — | — |
 | Note or record → review interpretation | All | Pending, correct, alias, invalid, confirm | Review dialog | review.dart | 3 | — | — |

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'interpretation.dart';
 import 'journal_store.dart';
+import 'journal_components.dart';
 
 List<String> commaList(String text) => text
     .split(',')
@@ -12,7 +13,11 @@ List<String> commaList(String text) => text
     .toSet()
     .toList();
 
-Future<Json?> editStation(BuildContext context, Json station) {
+Future<Json?> editStation(
+  BuildContext context,
+  Json station, {
+  List<Json> stations = const [],
+}) {
   var name = station['name'] as String? ?? '';
   var aliases = (station['aliases'] as List? ?? []).join(', ');
   var handles = (station['attachments'] as List? ?? []).join(', ');
@@ -30,30 +35,33 @@ Future<Json?> editStation(BuildContext context, Json station) {
         scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          spacing: 14,
           children: [
             TextFormField(
               initialValue: name,
-              decoration: const InputDecoration(labelText: 'Station name'),
+              decoration: const JournalInput(labelText: 'Station name'),
               onChanged: (v) => name = v.trim(),
             ),
             TextFormField(
               initialValue: aliases,
-              decoration: const InputDecoration(
-                labelText: 'Aliases, comma separated',
+              decoration: const JournalInput(
+                labelText: 'Aliases',
+                helperText: 'Separate entries with commas',
               ),
               onChanged: (v) => aliases = v,
             ),
             TextFormField(
               initialValue: handles,
-              decoration: const InputDecoration(
-                labelText: 'Attachments, comma separated',
+              decoration: const JournalInput(
+                labelText: 'Attachments',
+                helperText: 'Separate entries with commas',
               ),
               onChanged: (v) => handles = v,
             ),
             TextFormField(
               initialValue: moves,
               maxLines: null,
-              decoration: const InputDecoration(
+              decoration: const JournalInput(
                 labelText: 'Exercises at this station',
                 hintText:
                     'Leg curl | knee flexion\nLeg extension | knee extension',
@@ -65,12 +73,14 @@ Future<Json?> editStation(BuildContext context, Json station) {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Known weight increment (optional)',
+              decoration: const JournalInput(
+                labelText: 'Increment',
+                helperText: 'Optional weight step',
               ),
               onChanged: (v) => increment = v.trim(),
             ),
             DropdownButtonFormField(
+              decoration: const JournalInput(labelText: 'Unit'),
               initialValue: unit,
               items: [
                 for (final u in ['kg', 'lb'])
@@ -78,7 +88,7 @@ Future<Json?> editStation(BuildContext context, Json station) {
               ],
               onChanged: (v) => unit = v!,
             ),
-            if (error != null) Text(error!),
+            if (error != null) JournalNotice(JournalStatus.error, error!),
           ],
         ),
         actions: [
@@ -95,6 +105,14 @@ Future<Json?> editStation(BuildContext context, Json station) {
                 update(
                   () => error = 'Enter a station name and a positive increment, or leave the increment blank.',
                 );
+                return;
+              }
+              if (stations.any(
+                (other) =>
+                    other['id'] != station['id'] &&
+                    other['name'].toLowerCase() == name.toLowerCase(),
+              )) {
+                update(() => error = 'That station name already exists.');
                 return;
               }
               final exercises = <Json>[];
@@ -141,18 +159,9 @@ class _GymProfileState extends State<GymProfile> {
     final s = await editStation(
       context,
       old ?? {'id': widget.store.sessions.doc().id},
+      stations: stations,
     );
     if (s == null || !mounted) return;
-    if (stations.any(
-      (other) =>
-          other['id'] != s['id'] &&
-          other['name'].toLowerCase() == s['name'].toLowerCase(),
-    )) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('That station name already exists.')),
-      );
-      return;
-    }
     final next = [
       for (final existing in stations)
         if (existing['id'] != s['id']) existing else s,
@@ -189,9 +198,15 @@ class _GymProfileState extends State<GymProfile> {
           children: [
             for (final s in stations)
               ListTile(
+                contentPadding: EdgeInsets.zero,
+                shape: Border(
+                  bottom: BorderSide(color: Theme.of(context).dividerColor),
+                ),
+                leading: const Icon(Icons.fitness_center),
                 title: Text(s['name']),
                 subtitle: Text(
                   [
+                    ...?s['aliases'] as List?,
                     ...s['attachments'],
                     for (final m in s['moves']) m['exercise'],
                     if (s['increment'] != null)
@@ -201,7 +216,8 @@ class _GymProfileState extends State<GymProfile> {
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: () => edit(stations, s),
               ),
-            OutlinedButton.icon(
+            const SizedBox(height: 16),
+            FilledButton.icon(
               onPressed: () => edit(stations, null),
               icon: const Icon(Icons.add),
               label: const Text('Add station'),

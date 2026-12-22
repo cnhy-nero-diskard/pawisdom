@@ -91,16 +91,16 @@ void main() {
 
   /// The note field, once the draft has loaded and it accepts input.
   Future<void> type(WidgetTester t, String text) async {
-    final field = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.labelText == 'Workout note',
-    );
+    final field = find.byKey(const ValueKey('workout-note'));
     await settle(
       t,
       () =>
           field.evaluate().isNotEmpty &&
-          t.widget<TextField>(field).enabled == true,
+          t.widget<TextField>(field).enabled != false,
     );
     await t.enterText(field, text);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
   }
 
   Future<void> accountSettings(WidgetTester t) async {
@@ -158,7 +158,10 @@ void main() {
       await open(t);
       await t.pumpAndSettle();
       expect(find.text('Private draft'), findsWidgets);
-      expect(t.widget<ChoiceChip>(find.byType(ChoiceChip)).selected, isTrue);
+      expect(
+        t.widget<Text>(find.byKey(const ValueKey('active-exercise'))).data,
+        'Private exercise',
+      );
       await t.ensureVisible(find.text('Rest'));
       await t.tap(find.text('Rest'));
       await t.pumpAndSettle();
@@ -173,13 +176,20 @@ void main() {
       expect(find.text('Account and project'), findsNothing);
       final next = (await services.auth.signInAnonymously()).user!;
       expect(next.uid, isNot(store.owner.id));
-      await settle(t, () => find.text('90 s').evaluate().isNotEmpty);
+      final rest = find.widgetWithText(FilledButton, 'Rest');
+      await settle(
+        t,
+        () =>
+            rest.evaluate().isNotEmpty &&
+            t.widget<FilledButton>(rest).onPressed != null,
+      );
+      expect(find.text('1:30'), findsOneWidget);
       expect(
         t.widget<RestTimer>(find.byType(RestTimer)).owner,
         JournalStore(next.uid).localKey,
       );
       expect(find.text('Private draft'), findsNothing);
-      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.text('Private exercise'), findsNothing);
       expect(find.text('Choose routine'), findsOneWidget);
       await tab(t, 'History');
       expect(find.text('Go to Today'), findsOneWidget);

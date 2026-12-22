@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'guidance.dart';
 import 'interpretation.dart';
 import 'model.dart';
+import 'journal_components.dart';
 
 Future<Json?> chooseSwap(
   BuildContext context,
@@ -25,7 +26,7 @@ Future<Json?> chooseSwap(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Busy stations'),
+            Text('Busy stations', style: Theme.of(c).textTheme.titleMedium),
             for (final station in gym)
               CheckboxListTile(
                 title: Text(station['name']),
@@ -48,7 +49,13 @@ Future<Json?> chooseSwap(
             if (loading) const LinearProgressIndicator(),
             if (suggestion != null)
               Text("${suggestion!['exercise']} · ${suggestion!['station']}"),
-            if (reason != null) Text(reason!),
+            if (reason != null)
+              JournalNotice(
+                suggestion == null
+                    ? JournalStatus.warning
+                    : JournalStatus.success,
+                reason!,
+              ),
           ],
         ),
         actions: [
@@ -108,7 +115,7 @@ Future<Json?> chooseSwap(
                         if (c.mounted) update(() => loading = false);
                       }
                     },
-              child: const Text('Suggest substitute'),
+              child: Text(reason == null ? 'Suggest substitute' : 'Retry'),
             ),
         ],
       ),

@@ -4,9 +4,52 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'journal_components.dart';
+import 'journal_theme.dart';
+
 enum RestStatus { unknown, running, idle, unavailable }
 
 bool restBlocksUpdates(RestStatus status) => status != RestStatus.idle;
+
+/// Common rests, from short accessory work to heavy sets.
+const restPresets = [40, 60, 90, 120, 180, 300];
+
+/// How long a finished rest stays on screen.
+const restNotice = Duration(seconds: 4);
+
+/// A rest that finished longer ago than this isn't news.
+const restStale = Duration(minutes: 10);
+
+String restClock(int seconds) =>
+    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+/// What the timer shows now, for a layout to place.
+class RestView {
+  const RestView({
+    required this.start,
+    required this.length,
+    this.alerts,
+    this.countdown,
+    this.left = 0,
+    this.complete = false,
+  });
+
+  /// Starts a rest, or changes how long it lasts.
+  final Widget start;
+
+  /// Changes the length of a running rest.
+  final Widget length;
+
+  /// What the user has to fix, if anything.
+  final Widget? alerts;
+  final String? countdown;
+
+  /// The share of the rest that remains, from 1 to 0.
+  final double left;
+
+  /// True for a moment after a rest finishes.
+  final bool complete;
+}
 
 class RestTimer extends StatefulWidget {
   const RestTimer({
@@ -15,6 +58,7 @@ class RestTimer extends StatefulWidget {
     required this.session,
     required this.onStart,
     this.onStatus,
+    this.builder,
     this.now = _now,
   });
   final String owner;
@@ -22,6 +66,8 @@ class RestTimer extends StatefulWidget {
   final VoidCallback onStart;
   final ValueChanged<RestStatus>? onStatus;
   final int Function() now;
+  // Keep the native subscription above both the dock and the training header.
+  final Widget Function(RestView rest)? builder;
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
 
@@ -35,9 +81,10 @@ class RestTimer extends StatefulWidget {
 }
 
 class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
-  Timer? ticker;
+  Timer? ticker, notice;
   int seconds = 90;
   int deadline = 0;
+  int announced = 0;
   bool alerts = true;
   bool exact = true;
   bool ready = false;
@@ -59,12 +106,25 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   @override
   void dispose() {
     ticker?.cancel();
+    notice?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   int get now => widget.now();
   int get remaining => math.max(0, ((deadline - now) / 1000).ceil());
+
+  /// Shows a finished rest once, while the app is in front to show it.
+  void announce() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    // Every read returns the last deadline, even one from an earlier day.
+    if (deadline == announced) return;
+    if (now - deadline > restStale.inMilliseconds) return;
+    announced = deadline;
+    notice?.cancel();
+    notice = Timer(restNotice, () => setState(() => notice = null));
+  }
 
   Future<void> call(
     String command, [
@@ -87,18 +147,29 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
         exact = data['exact'];
         ready = true;
         problem = null;
+        if (remaining > 0) {
+          notice?.cancel();
+          notice = null;
+        } else {
+          announce();
+        }
       });
       final status = remaining > 0 ? RestStatus.running : RestStatus.idle;
       widget.onStatus?.call(status);
       if (status == RestStatus.running) {
+        var displayed = remaining;
         ticker = Timer.periodic(const Duration(milliseconds: 250), (timer) {
           if (current != request) {
             timer.cancel();
             return;
           }
-          if (remaining == 0) {
+          final left = remaining;
+          if (left == displayed && left > 0) return;
+          displayed = left;
+          if (left == 0) {
             timer.cancel();
             widget.onStatus?.call(RestStatus.idle);
+            announce();
           }
           if (mounted) setState(() {});
         });
@@ -115,35 +186,10 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   }
 
   Future<void> configure() async {
-    var input = '$seconds';
-    final value = await showDialog<int>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Rest duration'),
-          content: TextFormField(
-            initialValue: input,
-            onChanged: (v) => input = v,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Seconds (1–3600)'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final number = int.tryParse(input);
-                if (number != null && number >= 1 && number <= 3600) {
-                  Navigator.pop(context, number);
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
+    final value = await showJournalSheet<int>(
+      context,
+      title: 'Rest duration',
+      builder: (_) => _RestDuration(seconds),
     );
     if (!mounted || value == null) return;
     final adjusted = remaining > 0
@@ -157,56 +203,276 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final display = deadline == 0
-        ? '$seconds s'
-        : remaining == 0
-        ? 'Rest complete'
-        : '${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            OutlinedButton.icon(
-              onPressed: ready
+    final left = remaining;
+    final countdown = left > 0 ? restClock(left) : null;
+    final settings = ready ? configure : null;
+    ButtonStyle half(BorderRadiusDirectional shape) => FilledButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      shape: RoundedRectangleBorder(borderRadius: shape),
+      textStyle: Theme.of(context).textTheme.titleMedium!.copyWith(
+        fontWeight: FontWeight.bold,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    const round = Radius.circular(24);
+    final view = RestView(
+      countdown: countdown,
+      left: (left / seconds).clamp(0, 1).toDouble(),
+      complete: notice != null,
+      start: Row(
+        spacing: 1,
+        children: [
+          Expanded(
+            child: FilledButton(
+              style: half(
+                const BorderRadiusDirectional.horizontal(start: round),
+              ),
+              onPressed: ready && problem == null
                   ? () {
                       widget.onStart();
                       call('schedule', {'deadline': now + seconds * 1000});
                     }
                   : null,
-              icon: const Icon(Icons.timer_outlined),
-              label: const Text('Rest'),
-            ),
-            Text(
-              display,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontFamily: 'Inter',
-                fontFeatures: const [FontFeature.tabularFigures()],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  spacing: 8,
+                  children: [const Text('Rest'), Text(restClock(seconds))],
+                ),
               ),
             ),
-            IconButton(
-              onPressed: ready ? configure : null,
-              tooltip: 'Rest duration',
-              icon: const Icon(Icons.tune),
+          ),
+          Tooltip(
+            message: 'Rest duration',
+            child: FilledButton(
+              style: half(const BorderRadiusDirectional.horizontal(end: round)),
+              onPressed: settings,
+              child: const Icon(Icons.expand_more),
             ),
+          ),
+        ],
+      ),
+      length: Tooltip(
+        message: 'Rest duration',
+        child: TextButton.icon(
+          onPressed: settings,
+          iconAlignment: IconAlignment.end,
+          icon: const Icon(Icons.expand_more),
+          label: Text('Rest length ${restClock(seconds)}'),
+        ),
+      ),
+      alerts: alerts && exact && problem == null
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!alerts || !exact)
+                  TextButton.icon(
+                    icon: const Icon(Icons.notifications_off_outlined),
+                    onPressed: () => call('access'),
+                    label: Text(
+                      alerts
+                          ? 'Allow precise rest alerts'
+                          : 'Enable rest alerts',
+                    ),
+                  ),
+                if (problem != null) ...[
+                  Text(
+                    problem!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () => call('read'),
+                    label: const Text('Retry rest timer'),
+                  ),
+                ],
+              ],
+            ),
+    );
+    return widget.builder?.call(view) ??
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (countdown != null) Text(countdown),
+            if (view.complete) const Text('Rest complete'),
+            countdown == null ? view.start : view.length,
+            ?view.alerts,
+          ],
+        );
+  }
+}
+
+/// The height shared by the planned sets and the countdown, so that the note
+/// stays still when one replaces the other.
+double restSlot(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(82);
+
+/// A running rest beside the target it leads to. The fill drains with time.
+class RestCard extends StatelessWidget {
+  const RestCard(this.rest, {super.key, this.target, this.plannedSet});
+  final RestView rest;
+  final String? target, plannedSet;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = JournalRoles.of(context);
+    final text = Theme.of(context).textTheme;
+    final spent = Color.lerp(roles.accent, roles.header, .28)!;
+    Widget fit(Widget child, AlignmentGeometry alignment) =>
+        FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child);
+    return Container(
+      height: restSlot(context),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.centerStart,
+          end: AlignmentDirectional.centerEnd,
+          colors: [roles.accent, roles.accent, spent, spent],
+          stops: [0, rest.left, rest.left, 1],
+        ),
+      ),
+      child: DefaultTextStyle(
+        style: text.labelLarge!.copyWith(color: roles.onAccent),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              flex: 5,
+              child: fit(
+                Text(
+                  rest.countdown!,
+                  style: text.displayMedium!.copyWith(color: roles.onAccent),
+                ),
+                AlignmentDirectional.centerStart,
+              ),
+            ),
+            if (target != null)
+              Expanded(
+                flex: 5,
+                child: fit(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        plannedSet == null
+                            ? 'Planned'
+                            : 'Planned · $plannedSet',
+                      ),
+                      Text(
+                        target!,
+                        style: text.titleLarge!.copyWith(
+                          fontFamily: 'Inter',
+                          fontWeight: FontWeight.bold,
+                          color: roles.onAccent,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  AlignmentDirectional.centerEnd,
+                ),
+              ),
           ],
         ),
-        if (!alerts || !exact)
-          TextButton(
-            onPressed: () => call('access'),
-            child: Text(
-              alerts ? 'Allow precise rest alerts' : 'Enable rest alerts',
-            ),
-          ),
-        if (problem != null) Text(problem!),
-        if (problem != null)
-          TextButton(
-            onPressed: () => call('read'),
-            child: const Text('Retry rest timer'),
-          ),
-      ],
+      ),
     );
   }
+}
+
+class _RestDuration extends StatefulWidget {
+  const _RestDuration(this.seconds);
+  final int seconds;
+
+  @override
+  State<_RestDuration> createState() => _RestDurationState();
+}
+
+class _RestDurationState extends State<_RestDuration> {
+  late var input = restPresets.contains(widget.seconds)
+      ? ''
+      : '${widget.seconds}';
+  String? error;
+
+  void save() {
+    final number = int.tryParse(input.trim());
+    if (number != null && number >= 1 && number <= 3600) {
+      Navigator.pop(context, number);
+    } else {
+      setState(() => error = 'Enter 1 to 3600 seconds.');
+    }
+  }
+
+  Widget preset(int seconds) {
+    final selected = seconds == widget.seconds;
+    void choose() => Navigator.pop(context, seconds);
+    final style = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(48, 56)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 8),
+      ),
+      textStyle: WidgetStatePropertyAll(
+        Theme.of(context).textTheme.titleMedium!.copyWith(
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+    final label = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(restClock(seconds), semanticsLabel: '$seconds seconds'),
+    );
+    return Expanded(
+      child: MergeSemantics(
+        child: Semantics(
+          selected: selected,
+          child: selected
+              ? FilledButton(style: style, onPressed: choose, child: label)
+              : OutlinedButton(style: style, onPressed: choose, child: label),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      for (final row in [restPresets.take(3), restPresets.skip(3)])
+        Row(spacing: 8, children: row.map(preset).toList()),
+      const SizedBox(height: 4),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Expanded(
+            child: TextFormField(
+              initialValue: input,
+              onChanged: (value) => input = value,
+              onFieldSubmitted: (_) => save(),
+              keyboardType: TextInputType.number,
+              decoration: JournalInput(
+                labelText: 'Custom seconds',
+                helperText: '1 to 3600',
+                errorText: error,
+              ),
+            ),
+          ),
+          FilledButton(
+            style: const ButtonStyle(
+              minimumSize: WidgetStatePropertyAll(Size(72, 56)),
+            ),
+            onPressed: save,
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ],
+  );
 }
