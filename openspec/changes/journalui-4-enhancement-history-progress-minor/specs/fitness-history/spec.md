@@ -25,15 +25,23 @@ Progress SHALL show the latest body weight and a trend with labeled axes before 
 - **THEN** the latest weight, the trend's range and direction, dated values with units, and each lifting group's expanded or collapsed state are read in order
 
 ### Requirement: Workout-level lifting comparisons
-Lifting results for the same exercise and setup SHALL be combined by workout session before comparison. A latest-change badge SHALL be absent without an earlier workout, and set additions or removals SHALL be named.
+Lifting results for the same exercise and setup SHALL be combined by workout session before comparison, in source note line order. A latest-change badge SHALL be absent without an earlier workout or when either compared workout has a matching line left out for review. Set additions or removals SHALL be named.
 
 #### Scenario: Compare a setup logged on multiple lines
 - **WHEN** one workout has multiple note lines for the same setup and an earlier workout logged that setup
 - **THEN** Progress combines the lines into one workout result and compares it with the earlier workout
 
+#### Scenario: Preserve note line order
+- **WHEN** annotations are stored in a different order from the note lines
+- **THEN** combined sets and Today plan targets follow the note line order
+
 #### Scenario: A set is added or dropped
 - **WHEN** a workout has one more or one fewer set than the earlier comparable workout
 - **THEN** the latest-change summary names the added or dropped set instead of saying "Same reps"
+
+#### Scenario: A matching line needs review
+- **WHEN** either workout being compared has a matching setup line left out because it needs review
+- **THEN** Progress omits the latest-change summary rather than reporting the omitted sets as dropped or added
 
 ### Requirement: Non-repeating trend dates
 The chart SHALL omit a middle date label when its formatted value matches either endpoint.

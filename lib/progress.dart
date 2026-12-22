@@ -68,8 +68,14 @@ List<Json> comparableResults(List<Json> records, Json item) {
   final sessions = <String, Json>{};
   for (final doc in records) {
     if (doc['date'] is! Timestamp || doc['removed'] == true) continue;
-    for (final entry in readAnnotations(doc['annotations']).entries) {
-      final a = entry.value['annotation'] as Json;
+    final annotations = readAnnotations(doc['annotations']);
+    final session = doc['id'] as String;
+    var needsReview = false;
+    for (final line in doc['lines'] as List? ?? []) {
+      final lineId = line['id'] as String;
+      final entry = annotations[lineId];
+      if (entry == null) continue;
+      final a = entry['annotation'] as Json;
       if (!same(a['exercise']['value'], item['exercise']) ||
           stationKey(a['station']['value']) != stationKey(item['station']) ||
           !same(a['attachment']['value'], item['attachment'])) {
@@ -84,6 +90,7 @@ List<Json> comparableResults(List<Json> records, Json item) {
           ].contains(a['station']['origin']) ||
           a['attachment']['origin'] == 'inferred' ||
           (a['review'] as List).isNotEmpty) {
+        needsReview = true;
         continue;
       }
       final sets = <Json>[];
@@ -104,17 +111,17 @@ List<Json> comparableResults(List<Json> records, Json item) {
           'reps': s['reps']['value'],
         });
       }
-      if (sets.isEmpty || sets.length != a['sets'].length) continue;
+      if (sets.isEmpty || sets.length != a['sets'].length) {
+        needsReview = true;
+        continue;
+      }
       final obs = (doc['observations'] as List? ?? []).where(
         (o) =>
-            o['lineId'] == null ||
-            o['lineId'] == '' ||
-            o['lineId'] == entry.key,
+            o['lineId'] == null || o['lineId'] == '' || o['lineId'] == lineId,
       );
       final recovery = records
           .where((d) => d['kind'] == 'recovery' && d['parent'] == doc['id'])
           .map((d) => d['original']);
-      final session = doc['id'] as String;
       final result = sessions.putIfAbsent(
         session,
         () => {
@@ -136,6 +143,10 @@ List<Json> comparableResults(List<Json> records, Json item) {
           ...recovery,
         ].whereType<String>().where((v) => v.isNotEmpty),
       );
+    }
+    if (needsReview) {
+      final result = sessions[session];
+      if (result != null) result['needsReview'] = true;
     }
   }
   final rows = <Json>[
@@ -235,7 +246,10 @@ List<String> repChanges(List current, List earlier) => [
 /// How the newest of [results] differs from the one before it, or null when
 /// there is nothing to compare.
 String? changeSummary(List<Json> results) {
-  if (results.length < 2) return null;
+  if (results.length < 2 ||
+      results.take(2).any((result) => result['needsReview'] == true)) {
+    return null;
+  }
   final current = results[0]['sets'] as List,
       earlier = results[1]['sets'] as List;
   final matches = _repDeltas(current, earlier);

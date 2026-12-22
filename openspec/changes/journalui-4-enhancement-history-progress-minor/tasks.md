@@ -13,7 +13,7 @@
 
 - [x] 3.1 Build the body-weight section: the latest value, a trend with labeled axes and screen-reader text, and readings in an expandable section with their original units. Verify with progress and weights tests for zero, one, mixed-unit and many readings, and that lifting progress appears before individual readings.
 - [x] 3.2 Group lifting results by exercise and setup, with a change summary and expandable dated results that open their records. Verify with progress tests for unlike stations, missing data and rep changes. Add a semantics test that reads Progress in order with groups collapsed and expanded, and golden cases at 320 dp and 200% text in both themes.
-- [x] 3.3 Combine matching setup lines at workout level for Progress comparisons and name added or dropped sets. Verify the single-workout, identical multi-line, changed-rep, and both set-count cases, including expanded-row rep changes.
+- [x] 3.3 Combine matching setup lines at workout level in note order for Progress comparisons and name added or dropped sets. Verify single-workout, identical multi-line, changed-rep and both set-count cases, including expanded-row rep changes; cover differing map/note order across badges, expanded rows and Today targets, and suppress the badge for unresolved matching lines.
 - [x] 3.4 Skip a midpoint date label when it duplicates either endpoint. Verify with consecutive-day weigh-ins.
 
 ## 4. Integration check

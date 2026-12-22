@@ -18,20 +18,18 @@ import 'journal_harness.dart';
 class _Store extends Fake implements JournalStore {}
 
 final store = _Store();
+final lines = [
+  {
+    'id': 'line',
+    'revision': 1,
+    'text': 'Cable raise tower B wrist handles 10kg 12rps (easy)',
+  },
+];
 final session = <String, dynamic>{
   'id': 'last',
   'date': Timestamp(1, 0),
-  'annotations': annotateLines(
-    [
-      {
-        'id': 'line',
-        'revision': 1,
-        'text': 'Cable raise tower B wrist handles 10kg 12rps (easy)',
-      },
-    ],
-    defaultRules,
-    {},
-  ),
+  'lines': lines,
+  'annotations': annotateLines(lines, defaultRules, {}),
 };
 
 const idle = RestView(start: SizedBox(), length: SizedBox());

@@ -16,17 +16,18 @@ void main() {
       'station': 'Tower B',
       'attachment': 'wrist handles',
     };
-    Json session(String id, String note, int t) => {
-      'id': id,
-      'date': Timestamp(t, 0),
-      'annotations': annotateLines(
-        [
-          {'id': 'line', 'revision': 1, 'text': note},
-        ],
-        defaultRules,
-        {},
-      ),
-    };
+    Json session(String id, String note, int t) {
+      final lines = [
+        {'id': 'line', 'revision': 1, 'text': note},
+      ];
+      return {
+        'id': id,
+        'date': Timestamp(t, 0),
+        'lines': lines,
+        'annotations': annotateLines(lines, defaultRules, {}),
+      };
+    }
+
     final records = [
       session('old', 'Cable raise tower B wrist handles 10kg 12rps (easy)', 1),
       session(
@@ -252,6 +253,69 @@ void main() {
       expect(find.textContaining('Set 4 · +2 reps at 15 kg'), findsOne);
     },
   );
+
+  testWidgets(
+    'line order survives unordered annotations in progress and plans',
+    (t) async {
+      final note =
+          'Cable raise tower B 10kg 12,12rps\n'
+          'Cable raise tower B 10kg 8,8rps\n'
+          'Cable raise tower B 15kg 8,8rps';
+      Json reverseAnnotations(Json doc) => {
+        ...doc,
+        'annotations': Map.fromEntries(
+          (doc['annotations'] as Map).entries.toList().reversed,
+        ),
+      };
+      final latest = reverseAnnotations(workout('latest', note, day(20)));
+      final previous = workout('previous', note, day(13));
+      final history = liftingProgress([latest, previous]).single.results;
+
+      expect(changeSummary(history), 'Same reps');
+      expect(progression(history, null)['targets'], [
+        {'weight': 10, 'unit': 'kg', 'reps': 12},
+        {'weight': 10, 'unit': 'kg', 'reps': 12},
+        {'weight': 10, 'unit': 'kg', 'reps': 8},
+        {'weight': 10, 'unit': 'kg', 'reps': 8},
+        {'weight': 15, 'unit': 'kg', 'reps': 8},
+        {'weight': 15, 'unit': 'kg', 'reps': 8},
+      ]);
+
+      await openShell(
+        t,
+        reads([latest, previous]),
+        tab: 'Progress',
+        height: 1200,
+      );
+      await t.tap(find.widgetWithText(JournalEntry, 'Same reps'));
+      await t.pumpAndSettle();
+      expect(
+        find.text('10 kg × 12, 12, 8, 8  ·  15 kg × 8, 8'),
+        findsNWidgets(2),
+      );
+    },
+  );
+
+  test('matching unresolved lines suppress the set-count change badge', () {
+    final history = liftingProgress([
+      workout(
+        'latest',
+        'Cable raise tower B 10kg 12,12rps\n'
+            'Cable raise tower B 8,8rps',
+        day(20),
+      ),
+      workout(
+        'previous',
+        'Cable raise tower B 10kg 12,12rps\n'
+            'Cable raise tower B 15kg 8,8rps',
+        day(13),
+      ),
+    ]).single.results;
+
+    expect(history.first['sets'], hasLength(2));
+    expect(history.last['sets'], hasLength(4));
+    expect(changeSummary(history), isNull);
+  });
 
   testWidgets('an open group stays open when new records arrive', (t) async {
     final records = [...liftNotes(), ...manyWeighIns(2)];
