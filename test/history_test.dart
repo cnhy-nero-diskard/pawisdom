@@ -136,4 +136,171 @@ void main() {
     );
     expect(t.takeException(), isNull);
   });
+
+  Future<void> press(WidgetTester t, String label) async {
+    final target = find.text(label);
+    // Rows below the page are not built yet.
+    if (target.evaluate().isEmpty) {
+      await t.scrollUntilVisible(
+        target,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+    await t.ensureVisible(target);
+    await t.pumpAndSettle();
+    await t.tap(target);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('a workout keeps its source beside what was read from it', (
+    t,
+  ) async {
+    final store = MemoryStore([fullWorkout, soreness]);
+    await openRecord(t, store, 'full');
+    expect(find.text('Sunday, December 20, 2026 · Workout note'), findsOne);
+    expect(
+      t.widget<SelectableText>(find.byType(SelectableText)).data,
+      fullWorkout['original'],
+    );
+    expect(find.textContaining('60 kg × 8, 8, 7'), findsOne);
+    expect(find.text('Reviewed'), findsNothing);
+
+    await press(t, 'Bench press barbell');
+    expect(find.text('Set 1 · 60 kg × 8 (from your note)'), findsOne);
+    await press(t, 'Original paste');
+    expect(find.text(fullWorkout['sourceNote']), findsOne);
+    await press(t, 'Original paste');
+    expect(find.text(fullWorkout['sourceNote']), findsNothing);
+
+    await t.scrollUntilVisible(
+      find.text('Shoulders feel good'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Elliptical · 20 min'), findsOne);
+    expect(find.text('After workout · Easy · Shoulders tight'), findsOne);
+    await press(t, 'Shoulders feel good');
+    await press(t, 'Open linked workout');
+    expect(find.text('Sunday, December 20, 2026 · Workout note'), findsOne);
+    expect(store.writes, isEmpty);
+  });
+
+  testWidgets('cancelling any action leaves the record unchanged', (t) async {
+    final store = MemoryStore([fullWorkout, pickleball]);
+    await openRecord(t, store, 'full');
+    await press(t, 'Bench press barbell');
+    await press(t, 'Review with current rules');
+    await t.enterText(find.byType(TextFormField).first, 'Other lift');
+    await press(t, 'Cancel');
+    await press(t, 'Add recovery note');
+    await t.enterText(find.byType(TextField), 'Sore');
+    await press(t, 'Cancel');
+
+    await openRecord(t, store, 'pickleball');
+    await press(t, 'Edit activity label');
+    await t.enterText(find.byType(TextFormField), 'Tennis');
+    await press(t, 'Cancel');
+    expect(find.text('Pickleball'), findsOne);
+    await press(t, 'Remove connected workout');
+    expect(find.text('Future refreshes will skip this record.'), findsOne);
+    await press(t, 'Cancel');
+    expect(find.text('Pickleball'), findsOne);
+
+    expect(store.writes, isEmpty);
+    expect(store.docs['sessions/full'], same(fullWorkout));
+    expect(store.docs['sessions/pickleball'], same(pickleball));
+  });
+
+  testWidgets('relabeling and recovery notes add to a record', (t) async {
+    final store = MemoryStore([fullWorkout, pickleball]);
+    await openRecord(t, store, 'pickleball');
+    await press(t, 'Edit activity label');
+    await t.enterText(find.byType(TextFormField), 'Tennis');
+    await press(t, 'Save');
+    expect(find.text('Tennis'), findsOne);
+    expect(store.docs['sessions/pickleball'], {
+      ...pickleball,
+      'label': 'Tennis',
+      'editedLabel': 'Tennis',
+    });
+
+    await openRecord(t, store, 'full');
+    await press(t, 'Add recovery note');
+    await t.enterText(find.byType(TextField), 'Sore');
+    await press(t, 'Save');
+    expect(find.text('Sore'), findsOne);
+    expect(store.docs['sessions/full'], same(fullWorkout));
+  });
+
+  testWidgets('heart-rate samples open on demand in time order', (t) async {
+    final store = MemoryStore([pickleball]);
+    int at(int second) =>
+        DateTime(2026, 12, 19, 18, 0, second).millisecondsSinceEpoch;
+    for (final (chunk, second, bpm) in [('1', 9, 164), ('0', 5, 98)]) {
+      store.docs['sessions/pickleball/pulse/$chunk'] = {
+        'samples': [
+          {'at': at(second), 'bpm': bpm},
+        ],
+      };
+    }
+    await openRecord(t, store, 'pickleball');
+    expect(find.textContaining('98 BPM'), findsNothing);
+    await press(t, '98–164 BPM');
+    expect(
+      t.getTopLeft(find.text('18:00:05 · 98 BPM')).dy,
+      lessThan(t.getTopLeft(find.text('18:00:09 · 164 BPM')).dy),
+    );
+  });
+
+  testWidgets('a weigh-in keeps its reported value and unit', (t) async {
+    await openRecord(
+      t,
+      MemoryStore([weighIn(154.3, day(20), unit: 'lb')]),
+      'weight-154.3-${day(20).seconds}',
+    );
+    expect(find.text('154.3 lb', findRichText: true), findsOne);
+    expect(find.text('154.3 · lb'), findsOne);
+  });
+
+  testWidgets('a missing record says so', (t) async {
+    await openRecord(t, MemoryStore(), 'gone');
+    expect(find.textContaining('no longer available'), findsOne);
+  });
+
+  testWidgets('going back from a record keeps the reading position', (t) async {
+    final records = longRecords(60);
+    await openShell(
+      t,
+      () => Stream.value(records),
+      tab: 'History',
+      store: MemoryStore([for (final r in records) r.data]),
+    );
+    final list = find.byKey(const PageStorageKey('history'));
+    await t.drag(list, const Offset(0, -3000));
+    await t.pumpAndSettle();
+    double offset() => t
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        )
+        .position
+        .pixels;
+    final before = offset();
+    expect(before, greaterThan(1000));
+    await t.tap(find.byType(TimelineEntry).hitTestable().first);
+    await t.pumpAndSettle();
+    expect(find.text('Record detail'), findsOne);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Record detail'), findsNothing);
+    expect(offset(), before);
+  });
+
+  testWidgets('record detail fits a narrow screen with large text', (t) async {
+    final store = MemoryStore([fullWorkout, soreness, pickleball]);
+    await openRecord(t, store, 'full', narrow: true);
+    await press(t, 'Bench press barbell');
+    await openRecord(t, store, 'pickleball', narrow: true);
+    expect(t.takeException(), isNull);
+  });
 }

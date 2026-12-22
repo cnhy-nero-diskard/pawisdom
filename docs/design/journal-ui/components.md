@@ -12,6 +12,7 @@ page gutters and use multiples of 4 dp for gaps.
 | JournalRow | Offer a choice. Set selected for the current item or pass a null callback when unavailable. | gallery, Tower B and C |
 | JournalHeading | Name a section of a scrolling page. Screen readers can jump between them. | history goldens, day headings |
 | JournalEntry | List a record or result that opens another page. Set expanded for a group that opens in place, and badge for a short result beside the title. | history goldens, timeline |
+| JournalDisclosure | Keep supporting detail behind its summary, on a page short enough to build at once. | record goldens, Original paste |
 | JournalMetric | Show a changing target with its unit. Supply formatted strings in display order. | gallery, 32.5 kg |
 | JournalSourceRow | Link a result to the record behind it. Include the date or another identifying detail. | gallery, Last time |
 | JournalNotice | Explain loading, empty, success, warning or error states inline. The component supplies the status word. | gallery, all five statuses |

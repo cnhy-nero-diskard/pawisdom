@@ -19,6 +19,13 @@ void main() {
   );
 
   for (final mode in Brightness.values) {
+    for (final id in ['full', 'pickleball']) {
+      testWidgets('record ${mode.name} $id', (t) async {
+        final store = MemoryStore([fullWorkout, soreness, pickleball]);
+        await openRecord(t, store, id, brightness: mode);
+        await capture('record-${mode.name}-$id');
+      });
+    }
     for (final (state, records)
         in <(String, Stream<List<SessionRecord>> Function())>[
           ('mixed', () => Stream.value(mixedRecords())),

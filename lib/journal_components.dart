@@ -320,6 +320,46 @@ class JournalEntry extends StatelessWidget {
   }
 }
 
+/// An entry that shows [child] below it while open.
+class JournalDisclosure extends StatefulWidget {
+  const JournalDisclosure(
+    this.title, {
+    super.key,
+    required this.child,
+    this.detail = '',
+    this.badge,
+  });
+  final String title, detail;
+  final String? badge;
+  final Widget child;
+
+  @override
+  State<JournalDisclosure> createState() => _JournalDisclosureState();
+}
+
+class _JournalDisclosureState extends State<JournalDisclosure> {
+  bool open = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      JournalEntry(
+        widget.title,
+        detail: widget.detail,
+        badge: widget.badge,
+        expanded: open,
+        onPressed: () => setState(() => open = !open),
+      ),
+      if (open)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 16, bottom: 16),
+          child: widget.child,
+        ),
+    ],
+  );
+}
+
 class JournalMetric extends StatelessWidget {
   const JournalMetric(this.value, this.unit, {super.key});
   final String value, unit;

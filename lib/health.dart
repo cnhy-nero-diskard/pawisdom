@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'interpretation.dart';
+import 'journal_components.dart';
 import 'journal_store.dart';
 
 String connectedId(String origin, String sourceId) =>
@@ -189,6 +190,73 @@ Future<void> removeConnected(JournalStore store, String id) async {
       'sourceId': data['sourceId'],
     });
   });
+}
+
+/// A connected workout's heart-rate range, with its samples on demand.
+class HeartDetail extends StatefulWidget {
+  const HeartDetail({
+    super.key,
+    required this.store,
+    required this.id,
+    required this.data,
+  });
+  final JournalStore store;
+  final String id;
+  final Json data;
+
+  @override
+  State<HeartDetail> createState() => _HeartDetailState();
+}
+
+class _HeartDetailState extends State<HeartDetail> {
+  late final pulses = widget.store.sessions
+      .doc(widget.id)
+      .collection('pulse')
+      .snapshots();
+
+  @override
+  Widget build(BuildContext context) => JournalDisclosure(
+    widget.data['heartSummary'],
+    detail: "${widget.data['sampleCount']} heart-rate samples",
+    child: StreamBuilder(
+      stream: pulses,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const JournalNotice(
+            JournalStatus.error,
+            'Heart-rate samples could not be loaded.',
+          );
+        }
+        if (!snapshot.hasData) {
+          return const JournalNotice(
+            JournalStatus.loading,
+            'Heart-rate samples',
+          );
+        }
+        final samples = [
+          for (final chunk in snapshot.requireData.docs)
+            ...chunk.data()['samples'] as List,
+        ]..sort((a, b) => (a['at'] as int).compareTo(b['at']));
+        // A long workout has thousands of samples, so they scroll on their own.
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 240),
+          child: ListView.builder(
+            shrinkWrap: samples.length < 10,
+            primary: false,
+            itemCount: samples.length,
+            itemBuilder: (context, index) {
+              final at = DateTime.fromMillisecondsSinceEpoch(
+                samples[index]['at'],
+              );
+              return Text(
+                '${at.toIso8601String().substring(11, 19)} · ${samples[index]['bpm']} BPM',
+              );
+            },
+          ),
+        );
+      },
+    ),
+  );
 }
 
 class HealthSettings extends StatelessWidget {
