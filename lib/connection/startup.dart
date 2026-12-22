@@ -1,10 +1,10 @@
 import 'package:firebase_core/firebase_core.dart';
 
-import '../updates/settings.dart';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../entry_page.dart';
+import '../journal_components.dart';
 import 'cleanup.dart';
 import 'config.dart';
 import 'debug.dart';
@@ -280,13 +280,7 @@ class _StartupState extends State<Startup> {
   @override
   Widget build(BuildContext context) {
     return switch (stage) {
-      _Stage.loading || _Stage.connecting => Scaffold(
-        appBar: AppBar(
-          title: const Text('Pawisdom'),
-          actions: const [UpdateSettings()],
-        ),
-        body: const Center(child: CircularProgressIndicator()),
-      ),
+      _Stage.loading || _Stage.connecting => const EntryPage.loading(),
       _Stage.setup => Setup(
         pickFile: widget.pickFile,
         startDiscovery: widget.startDiscovery ?? startPlatformDiscovery,
@@ -307,17 +301,11 @@ class _StartupState extends State<Startup> {
             if (session.closed) return Disconnecting(session: session);
             return _Message(
               title: 'Could not connect to ${session.projectId}',
-              body: session.message ?? failure!,
-              action: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FilledButton(onPressed: _connect, child: const Text('Retry')),
-                  TextButton(
-                    onPressed: () => confirmDisconnect(context, session),
-                    child: const Text('Use a different project'),
-                  ),
-                ],
-              ),
+              problem: session.message ?? failure!,
+              action: 'Retry',
+              onAction: _connect,
+              secondary: 'Use a different project',
+              onSecondary: () => confirmDisconnect(context, session),
             );
           },
         ),
@@ -330,17 +318,15 @@ class _StartupState extends State<Startup> {
             : 'Signing out and removing this project’s local settings. '
                   'Pawisdom preserves this project’s Firestore cache for '
                   'recovery; it remains isolated from other Firebase projects.',
-        action: LinearProgressIndicator(),
+        busy: true,
       ),
       _Stage.cleanupFailed => _Message(
         title: 'Could not finish disconnecting',
         body:
             'Pawisdom kept the project it was disconnecting and opened '
             'nothing else. Restart to try again.',
-        action: FilledButton(
-          onPressed: widget.restart,
-          child: Text('Restart and try again'),
-        ),
+        action: 'Restart and try again',
+        onAction: widget.restart,
       ),
       _Stage.unreadable => const _Message(
         title: 'Connection settings are unreadable',
@@ -368,15 +354,11 @@ class _StartupState extends State<Startup> {
             'for on this device, so public Pawisdom releases keep using it. '
             'It scopes your rest timer and Health Connect settings to the '
             'project, then waits until changes made on this device have '
-            'synced. Stay online and keep Pawisdom open until it is done.'
-            '\n\n'
-            'Project ID: ${widget.compiled!.projectId}\n'
-            'Project number: ${widget.compiled!.projectNumber}\n'
-            'Android app: ${widget.compiled!.appId}',
-        action: FilledButton(
-          onPressed: _startMigration,
-          child: const Text('Start the move'),
-        ),
+            'synced.',
+        warning: 'Stay online and keep Pawisdom open until it is done.',
+        project: widget.compiled,
+        action: 'Start the move',
+        onAction: _startMigration,
       ),
       _Stage.migrating => _Message(
         title: 'Moving ${record!.config!.projectId}',
@@ -384,23 +366,19 @@ class _StartupState extends State<Startup> {
             'Waiting for the signed-in account’s changes to sync. Queued '
             'changes from accounts already signed out cannot be verified; '
             'Pawisdom preserves this project’s Firestore cache for recovery. '
-            'Stay online and keep Pawisdom open. If it closes, the move '
-            'continues the next time Pawisdom opens.',
-        action: const LinearProgressIndicator(),
+            'If Pawisdom closes, the move continues the next time it opens.',
+        warning: 'Stay online and keep Pawisdom open.',
+        busy: true,
       ),
       _Stage.migrationFailed => _Message(
         title: 'The move has not finished',
-        body: failure!,
-        action: FilledButton(
-          onPressed: restartMigrationBeforeRetry
-              ? widget.restart
-              : record?.phase == ConnectionPhase.migrating
-              ? _migrate
-              : _startMigration,
-          child: Text(
-            restartMigrationBeforeRetry ? 'Restart and retry' : 'Retry',
-          ),
-        ),
+        problem: failure!,
+        action: restartMigrationBeforeRetry ? 'Restart and retry' : 'Retry',
+        onAction: restartMigrationBeforeRetry
+            ? widget.restart
+            : record?.phase == ConnectionPhase.migrating
+            ? _migrate
+            : _startMigration,
       ),
       _Stage.migrated => _Message(
         title: 'The move is complete',
@@ -412,35 +390,65 @@ class _StartupState extends State<Startup> {
             'those accounts while online to recover their changes. Install '
             'the next public Pawisdom release over this app: it keeps this '
             'project and your journal.',
-        action: FilledButton(
-          onPressed: _connect,
-          child: const Text('Open journal'),
-        ),
+        action: 'Open journal',
+        onAction: _connect,
       ),
     };
   }
 }
 
+/// One step of startup, migration or recovery.
 class _Message extends StatelessWidget {
-  const _Message({required this.title, required this.body, this.action});
+  const _Message({
+    required this.title,
+    this.body,
+    this.problem,
+    this.warning,
+    this.project,
+    this.busy = false,
+    this.action,
+    this.onAction,
+    this.secondary,
+    this.onSecondary,
+  });
   final String title;
-  final String body;
-  final Widget? action;
+  final String? body;
+
+  /// What went wrong, and what the user must know before going on.
+  final String? problem, warning;
+  final ClientConfig? project;
+
+  /// Whether this step is running and needs nothing from the user.
+  final bool busy;
+  final String? action, secondary;
+  final VoidCallback? onAction, onSecondary;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      actions: const [UpdateSettings()],
-      title: const Text('Pawisdom'),
-    ),
-    body: ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Text(body),
-        if (action != null) ...[const SizedBox(height: 24), action!],
+  Widget build(BuildContext context) => EntryPage(
+    footer: action == null
+        ? null
+        : JournalFooter(
+            action!,
+            onPressed: onAction,
+            secondary: secondary,
+            onSecondary: onSecondary,
+          ),
+    children: [
+      JournalHeading(title),
+      if (busy) ...[
+        const LinearProgressIndicator(),
+        const SizedBox(height: 16),
       ],
-    ),
+      if (problem != null) JournalNotice(JournalStatus.error, problem!),
+      if (body != null) Text(body!),
+      if (warning != null) ...[
+        const SizedBox(height: 12),
+        JournalNotice(JournalStatus.warning, warning!),
+      ],
+      if (project != null) ...[
+        const SizedBox(height: 16),
+        ...projectIdentity(project!),
+      ],
+    ],
   );
 }

@@ -5,11 +5,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/connection/config.dart';
 import 'package:pawisdom/connection/discovery.dart';
 import 'package:pawisdom/connection/setup.dart';
+import 'package:pawisdom/journal_theme.dart';
 
 import 'discovery_fakes.dart';
 import 'fixtures.dart';
 
 void main() {
+  for (final mode in Brightness.values) {
+    group(mode.name, () => tests(mode));
+  }
+}
+
+void tests(Brightness mode) {
   late FakeAuthorizer google;
   late FakeApi api;
   late List<ClientConfig> confirmed;
@@ -20,6 +27,7 @@ void main() {
   });
 
   Widget setup({StartDiscovery? start}) => MaterialApp(
+    theme: journalTheme(mode),
     home: Setup(
       onConfirmed: (config) async => confirmed.add(config),
       pickFile: () async => googleServices(),
@@ -29,6 +37,7 @@ void main() {
   );
 
   Future<void> tap(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
     await tester.tap(find.text(text));
     await tester.pumpAndSettle();
   }
@@ -68,7 +77,10 @@ void main() {
     await tester.pumpWidget(setup());
     await tester.pumpAndSettle();
     await tap(tester, 'Find my projects with Google');
-    expect(find.text(const DiscoveryProblem.denied().message), findsOneWidget);
+    expect(
+      find.text('Error · ${const DiscoveryProblem.denied().message}'),
+      findsOneWidget,
+    );
     expect(find.text('Try Google again'), findsOneWidget);
     expect(find.text('Choose google-services.json'), findsOneWidget);
 
@@ -86,7 +98,10 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, 'Find my projects with Google');
     await tap(tester, 'My journal');
-    expect(find.text(const DiscoveryProblem.noApp().message), findsOneWidget);
+    expect(
+      find.text('Error · ${const DiscoveryProblem.noApp().message}'),
+      findsOneWidget,
+    );
     expect(find.text('Try Google again'), findsOneWidget);
     expect(google.outstanding, isEmpty);
 
@@ -107,7 +122,10 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, 'Find my projects with Google');
     await tap(tester, 'My journal');
-    expect(find.text(const ConfigProblem.mismatch().message), findsOneWidget);
+    expect(
+      find.text('Error · ${const ConfigProblem.mismatch().message}'),
+      findsOneWidget,
+    );
     expect(find.text('Connect to this project?'), findsNothing);
     expect(google.outstanding, isEmpty);
   });
@@ -173,7 +191,36 @@ void main() {
     await tap(tester, 'Find my projects with Google');
     api.failure = offline;
     await tap(tester, 'My journal');
-    expect(find.text(const DiscoveryProblem.network().message), findsOneWidget);
+    expect(
+      find.text('Error · ${const DiscoveryProblem.network().message}'),
+      findsOneWidget,
+    );
     expect(google.outstanding, isEmpty);
+  });
+
+  testWidgets('no key or token appears in any feedback', (tester) async {
+    void check() {
+      for (final secret in [fixtureKey, 'fake-token']) {
+        expect(find.textContaining(secret, findRichText: true), findsNothing);
+      }
+    }
+
+    api.failure = offline;
+    await tester.pumpWidget(setup());
+    await tap(tester, 'Find my projects with Google');
+    expect(find.text('Try Google again'), findsOneWidget);
+    check();
+    api
+      ..failure = null
+      ..config(fixtureProject, fixtureAppId, googleServices(projectId: 'no'));
+    await tap(tester, 'Try Google again');
+    check();
+    await tap(tester, 'My journal');
+    check();
+    api.standard();
+    await tap(tester, 'Try Google again');
+    await tap(tester, 'My journal');
+    expect(find.text('Connect to this project?'), findsOneWidget);
+    check();
   });
 }

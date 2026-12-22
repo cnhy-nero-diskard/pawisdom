@@ -155,7 +155,17 @@ ThemeData journalTheme(Brightness brightness) {
         color: r.onHeader,
       ),
     ),
-    dialogTheme: DialogThemeData(backgroundColor: r.paper),
+    dialogTheme: DialogThemeData(
+      backgroundColor: r.paper,
+      // Leaves room for whole words in large text on a narrow screen.
+      insetPadding: const EdgeInsets.all(24),
+      titleTextStyle: TextStyle(
+        fontFamily: 'Lora',
+        fontSize: 22,
+        fontWeight: FontWeight.w600,
+        color: r.ink,
+      ),
+    ),
     popupMenuTheme: PopupMenuThemeData(color: r.paper),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: r.paper,

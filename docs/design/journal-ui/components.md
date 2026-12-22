@@ -8,16 +8,20 @@ page gutters and use multiples of 4 dp for gaps.
 | Component | When to use it | Harness case |
 | --- | --- | --- |
 | JournalHeader | Identify the journal or current task with the nib and a short heading. | gallery, Pawisdom |
-| JournalField | Collect a value with a persistent label. Pass the controller owned by the screen and a useful validation message. | gallery, Note |
+| EntryPage | Show a screen that comes before the journal, such as setup or sign-in. It has the nib header and keeps the update menu reachable. Find it in [entry_page.dart](../../../lib/entry_page.dart). | setup and sign-in goldens |
+| JournalField | Collect a value with a persistent label. Pass the controller owned by the screen and a useful validation message. Set lines for a paste and secret for a password or key. | gallery, Note |
 | JournalRow | Offer a choice. Set selected for the current item or pass a null callback when unavailable. | gallery, Tower B and C |
 | JournalHeading | Name a section of a scrolling page. Screen readers can jump between them. | history goldens, day headings |
 | JournalEntry | List a record or result that opens another page. Set expanded for a group that opens in place, and badge for a short result beside the title. | history goldens, timeline |
-| JournalDisclosure | Keep supporting detail behind its summary, on a page short enough to build at once. | record goldens, Original paste |
+| JournalFact | Show a labeled value or a state that opens nothing. Add an icon and color when the detail names a state. | setup goldens, Project ID |
+| JournalMark | Head an empty, failed or finished state with a round symbol. | setup goldens |
+| JournalDisclosure | Keep supporting detail behind its summary, on a page short enough to build at once. Set open when the detail needs attention first. | record goldens, Original paste |
 | JournalMetric | Show a changing target with its unit. Supply formatted strings in display order. | gallery, 32.5 kg |
 | JournalSourceRow | Link a result to the record behind it. Include the date or another identifying detail. | gallery, Last time |
 | JournalNotice | Explain loading, empty, success, warning or error states inline. The component supplies the status word. | gallery, all five statuses |
-| JournalFooter | Put a primary action in Scaffold.bottomNavigationBar. It handles the keyboard inset. Set busy while saving to prevent duplicate submissions. | gallery, Save and Save changes |
+| JournalFooter | Put a primary action in Scaffold.bottomNavigationBar. It handles the keyboard inset. Set busy while saving to prevent duplicate submissions. Put the result in notice and a quieter way out in secondary. | gallery, Save and Save changes |
 | showJournalConfirmation | Ask for a decision with a concrete verb. Only true confirms. Keep timed workout confirmation separate. | dialog, Save routine |
+| showJournalChoice | Ask for one of several choices, such as Skip this version, Later or Download. The last choice is the filled action. | disconnect goldens |
 | showJournalSheet | Present a short, scrollable chooser. Return the choice through Navigator.pop. | sheet, Choose a station |
 | JournalBanner | Keep a dismissible condition such as offline mode visible above the content. | gallery, Offline |
 | showJournalFeedback | Acknowledge a completed action briefly. Keep errors requiring action on screen with a notice. | feedback, Workout finished |
@@ -35,6 +39,7 @@ On Linux with Flutter 3.50.1, regenerate only after reviewing a design change.
 ```sh
 flutter test --update-goldens test/journal_golden_test.dart
 flutter test --update-goldens test/records_golden_test.dart
+flutter test --update-goldens test/supporting_golden_test.dart
 flutter test
 ```
 

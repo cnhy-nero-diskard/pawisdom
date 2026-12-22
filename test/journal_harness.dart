@@ -13,6 +13,44 @@ Future<void> loadJournalFonts() async {
   }
 }
 
+/// Shows [home] at phone size, or at 320 dp with 200% text when [narrow].
+Future<void> showScreen(
+  WidgetTester t,
+  Widget home, {
+  Brightness brightness = Brightness.light,
+  bool narrow = false,
+  double height = 880,
+  bool settle = true,
+}) async {
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = Size(narrow ? 320 : 400, height);
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: journalTheme(brightness),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: true,
+          textScaler: TextScaler.linear(narrow ? 2 : 1),
+        ),
+        child: child!,
+      ),
+      home: home,
+    ),
+  );
+  await loadNib(t);
+  settle ? await t.pumpAndSettle() : await t.pump();
+}
+
+/// Waits for the header image, which decodes outside the test clock.
+Future<void> loadNib(WidgetTester t) => t.runAsync(
+  () => precacheImage(
+    const AssetImage('assets/icon/pawisdom_foreground_1024.png'),
+    t.element(find.byType(Scaffold).first),
+  ),
+);
+
 Future<BuildContext> gallery(
   WidgetTester t,
   Brightness brightness, {

@@ -5,7 +5,8 @@ import 'journal_theme.dart';
 AnimationStyle? _motion(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ? AnimationStyle.noAnimation : null;
 
-ButtonStyle _style(BuildContext context, {bool onAccent = false}) {
+/// The shared touch size and focus ring for any button.
+ButtonStyle journalButton(BuildContext context, {bool onAccent = false}) {
   final roles = JournalRoles.of(context);
   return ButtonStyle(
     minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
@@ -22,43 +23,78 @@ ButtonStyle _style(BuildContext context, {bool onAccent = false}) {
   );
 }
 
+/// [journalButton] for an outlined button, which keeps its border at rest.
+ButtonStyle journalOutline(BuildContext context) {
+  final style = journalButton(context);
+  return style.copyWith(
+    side: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.focused)
+          ? style.side!.resolve(states)
+          : BorderSide(color: JournalRoles.of(context).divider),
+    ),
+  );
+}
+
 class JournalHeader extends StatelessWidget {
   const JournalHeader(this.title, {super.key});
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    final r = JournalRoles.of(context);
-    return ColoredBox(
-      color: r.header,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Image.asset(
-              'assets/icon/pawisdom_foreground_1024.png',
-              width: 48,
-              height: 48,
-              excludeFromSemantics: true,
+  Widget build(BuildContext context) => ColoredBox(
+    color: JournalRoles.of(context).header,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: JournalBrand(title),
+    ),
+  );
+}
+
+/// The nib beside a title, for use on the header color.
+class JournalBrand extends StatelessWidget {
+  const JournalBrand(this.title, {super.key});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Image.asset(
+        'assets/icon/pawisdom_foreground_1024.png',
+        width: 48,
+        height: 48,
+        excludeFromSemantics: true,
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Semantics(
+          header: true,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.headlineLarge!
+                  .copyWith(color: JournalRoles.of(context).onHeader),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.headlineLarge!
-                        .copyWith(color: r.onHeader),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
+    ],
+  );
+}
+
+/// The round symbol above an empty, failed or finished state.
+class JournalMark extends StatelessWidget {
+  const JournalMark(this.icon, {super.key});
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return CircleAvatar(
+      radius: 36,
+      backgroundColor: scheme.primaryContainer,
+      foregroundColor: scheme.onPrimaryContainer,
+      child: Icon(icon, size: 36),
     );
   }
 }
@@ -85,19 +121,40 @@ class JournalField extends StatelessWidget {
     super.key,
     this.controller,
     this.error,
+    this.hint,
     this.enabled = true,
+    this.lines = 1,
+    this.secret = false,
+    this.keyboardType,
+    this.onSubmitted,
   });
   final String label;
   final TextEditingController? controller;
-  final String? error;
+  final String? error, hint;
   final bool enabled;
+
+  /// The height in lines. A field of several lines grows with its text.
+  final int lines;
+
+  /// Masks a password or key and keeps it out of keyboard suggestions.
+  final bool secret;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
     enabled: enabled,
+    minLines: lines,
+    maxLines: lines == 1 ? 1 : null,
+    obscureText: secret,
+    autocorrect: !secret,
+    enableSuggestions: !secret,
+    keyboardType: keyboardType,
+    onSubmitted: onSubmitted,
     decoration: JournalInput(
       labelText: label,
+      hintText: hint,
       errorText: error,
       focusedBorder: OutlineInputBorder(
         borderSide: BorderSide(color: JournalRoles.of(context).focus, width: 3),
@@ -127,7 +184,7 @@ class JournalRow extends StatelessWidget {
         selected: selected,
         child: TextButton(
           onPressed: onPressed,
-          style: _style(context).copyWith(
+          style: journalButton(context).copyWith(
             alignment: AlignmentDirectional.centerStart,
             shape: const WidgetStatePropertyAll(
               RoundedRectangleBorder(
@@ -189,6 +246,96 @@ class JournalHeading extends StatelessWidget {
   );
 }
 
+BoxDecoration _topRule(BuildContext context) => BoxDecoration(
+  border: Border(
+    top: BorderSide(
+      color: JournalRoles.of(context).divider.withValues(alpha: .4),
+    ),
+  ),
+);
+
+/// A labeled value. Unlike [JournalEntry] it opens nothing.
+class JournalFact extends StatelessWidget {
+  const JournalFact(
+    this.title,
+    this.detail, {
+    super.key,
+    this.icon,
+    this.color,
+    this.trailing,
+  });
+  final String title, detail;
+
+  /// Marks a state named by [detail], in [color].
+  final IconData? icon;
+  final Color? color;
+
+  /// A value or action that moves below the title when it doesn't fit.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final quiet = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    return Container(
+      decoration: _topRule(context),
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      alignment: AlignmentDirectional.centerStart,
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                MergeSemantics(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: text.bodyLarge!.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            if (icon != null)
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 6,
+                                  ),
+                                  child: Icon(icon, size: 18, color: quiet),
+                                ),
+                              ),
+                            TextSpan(text: detail),
+                          ],
+                        ),
+                        style: text.bodyMedium!.copyWith(
+                          fontSize: 14,
+                          color: quiet,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A record, result or group. Set [expanded] when it shows more in place
 /// instead of opening another page.
 class JournalEntry extends StatelessWidget {
@@ -214,7 +361,9 @@ class JournalEntry extends StatelessWidget {
   final String? badge, badgeLabel;
   final bool? expanded;
   final bool inset;
-  final VoidCallback onPressed;
+
+  /// Null while the entry can't be opened.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -223,15 +372,13 @@ class JournalEntry extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Container(
       margin: EdgeInsetsDirectional.only(start: inset ? 16 : 0),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: r.divider.withValues(alpha: .4))),
-      ),
+      decoration: _topRule(context),
       child: MergeSemantics(
         child: Semantics(
           expanded: expanded,
           child: TextButton(
             onPressed: onPressed,
-            style: _style(context).copyWith(
+            style: journalButton(context).copyWith(
               minimumSize: const WidgetStatePropertyAll(Size(48, 64)),
               padding: const WidgetStatePropertyAll(
                 EdgeInsets.symmetric(vertical: 8),
@@ -334,10 +481,14 @@ class JournalDisclosure extends StatefulWidget {
     required this.child,
     this.detail = '',
     this.badge,
+    this.open = false,
   });
   final String title, detail;
   final String? badge;
   final Widget child;
+
+  /// Whether it starts open.
+  final bool open;
 
   @override
   State<JournalDisclosure> createState() => _JournalDisclosureState();
@@ -345,7 +496,7 @@ class JournalDisclosure extends StatefulWidget {
 
 class _JournalDisclosureState extends State<JournalDisclosure>
     with AutomaticKeepAliveClientMixin {
-  bool open = false;
+  late bool open = widget.open;
 
   // Stay open after scrolling out of view.
   @override
@@ -445,27 +596,61 @@ class JournalFooter extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.busy = false,
+    this.notice,
+    this.secondary,
+    this.onSecondary,
   });
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
 
+  /// The result of the action, shown right above it.
+  final Widget? notice;
+
+  /// A quieter way out below the action. It waits while [busy].
+  final String? secondary;
+  final VoidCallback? onSecondary;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SafeArea(
-      top: false,
-      minimum: const EdgeInsets.all(16),
-      child: Semantics(
-        liveRegion: busy,
-        child: FilledButton(
-          style: _style(context).copyWith(
-            foregroundColor: busy || onPressed == null
-                ? WidgetStatePropertyAll(JournalRoles.of(context).ink)
-                : null,
-          ),
-          onPressed: busy ? null : onPressed,
-          child: Text(busy ? 'Busy · $label' : label),
+    child: SingleChildScrollView(
+      primary: false,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (notice case final notice?) ...[
+              notice,
+              const SizedBox(height: 12),
+            ],
+            Semantics(
+              liveRegion: busy,
+              child: FilledButton(
+                style: journalButton(context).copyWith(
+                  foregroundColor: busy || onPressed == null
+                      ? WidgetStatePropertyAll(JournalRoles.of(context).ink)
+                      : null,
+                ),
+                onPressed: busy ? null : onPressed,
+                child: Text(
+                  busy ? 'Busy · $label' : label,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+            if (secondary case final secondary?) ...[
+              const SizedBox(height: 4),
+              TextButton(
+                style: journalButton(context),
+                onPressed: busy ? null : onSecondary,
+                child: Text(secondary, textAlign: TextAlign.center),
+              ),
+            ],
+          ],
         ),
       ),
     ),
@@ -477,25 +662,45 @@ Future<bool?> showJournalConfirmation(
   required String title,
   required String message,
   required String action,
-}) => showDialog<bool>(
+}) => showJournalChoice<bool>(
+  context,
+  title: title,
+  message: message,
+  focusFirst: true,
+  choices: [('Cancel', false), (action, true)],
+);
+
+/// Asks for one of [choices]. With more than one, the last is the filled
+/// action. Dismissing the dialog returns null.
+Future<T?> showJournalChoice<T>(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required List<(String, T?)> choices,
+  bool focusFirst = false,
+}) => showDialog<T>(
   context: context,
   animationStyle: _motion(context),
   builder: (context) => AlertDialog(
     scrollable: true,
+    actionsOverflowButtonSpacing: 8,
     title: Text(title),
     content: Text(message),
     actions: [
-      TextButton(
-        autofocus: true,
-        style: _style(context),
-        onPressed: () => Navigator.pop(context, false),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        style: _style(context),
-        onPressed: () => Navigator.pop(context, true),
-        child: Text(action),
-      ),
+      for (final (index, (label, value)) in choices.indexed)
+        if (index > 0 && index == choices.length - 1)
+          FilledButton(
+            style: journalButton(context),
+            onPressed: () => Navigator.pop(context, value),
+            child: Text(label),
+          )
+        else
+          TextButton(
+            autofocus: focusFirst && index == 0,
+            style: journalButton(context),
+            onPressed: () => Navigator.pop(context, value),
+            child: Text(label),
+          ),
     ],
   ),
 );
@@ -555,7 +760,7 @@ class JournalBanner extends StatelessWidget {
               child: Text(message, style: TextStyle(color: r.onAccent)),
             ),
             TextButton(
-              style: _style(
+              style: journalButton(
                 context,
                 onAccent: true,
               ).copyWith(foregroundColor: WidgetStatePropertyAll(r.onAccent)),

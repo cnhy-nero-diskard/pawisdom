@@ -137,11 +137,16 @@ class AccountProject extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Account and project')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
-          if (session != null) SelectableText(session.projectId),
+          if (session != null) ...[
+            const JournalHeading('Firebase project'),
+            SelectableText(session.projectId),
+          ],
+          const JournalHeading('Account'),
           JournalRow(
             'Sign out',
+            icon: Icons.logout,
             onPressed: () async {
               if (session == null) {
                 await services.auth.signOut();
@@ -154,6 +159,7 @@ class AccountProject extends StatelessWidget {
           if (session != null)
             JournalRow(
               'Disconnect project',
+              icon: Icons.link_off,
               onPressed: () => confirmDisconnect(context, session),
             ),
         ],

@@ -6,8 +6,8 @@
 
 ## 2. Setup and account
 
-- [ ] 2.1 Restyle the launch handoff, startup, connecting, Google discovery, file import and project confirmation. Verify with connection tests in both themes that the read-only disclosures, cancellation, project mismatch and retry are covered and that no key or token appears in feedback.
-- [ ] 2.2 Restyle sign-in, account creation, validation, project switching and sign-out. Verify with account tests that keyboard submission, busy states, password masking and authentication failures behave as before.
+- [x] 2.1 Restyle the launch handoff, startup, connecting, Google discovery, file import and project confirmation. Verify with connection tests in both themes that the read-only disclosures, cancellation, project mismatch and retry are covered and that no key or token appears in feedback.
+- [x] 2.2 Restyle sign-in, account creation, validation, project switching and sign-out. Verify with account tests that keyboard submission, busy states, password masking and authentication failures behave as before.
 - [ ] 2.3 Restyle migration, unreadable settings, disconnect and recovery screens. Verify with connection tests and `integration_test/disconnect_test.dart` that pending writes, preserved cache, restart, failure and blocked migration are covered, and with golden cases that long warnings fit at 200% text.
 
 ## 3. Data
