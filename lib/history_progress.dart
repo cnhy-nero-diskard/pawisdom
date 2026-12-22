@@ -268,8 +268,9 @@ class _WeightChart extends CustomPainter {
     String day(int time) =>
         dateLabel(DateTime.fromMillisecondsSinceEpoch(time));
     // Long dates wrap, so the two ends never meet.
-    final first = label(day(start), width / 2 - 8);
-    final last = label(day(times.first), width / 2 - 8);
+    final firstDay = day(start), lastDay = day(times.first);
+    final first = label(firstDay, width / 2 - 8);
+    final last = label(lastDay, width / 2 - 8);
     final plot = Rect.fromLTRB(
       left,
       values.first.height / 2,
@@ -289,14 +290,17 @@ class _WeightChart extends CustomPainter {
     }
 
     final below = plot.bottom + 8;
-    if (day(start) == day(times.first)) {
+    if (firstDay == lastDay) {
       first.paint(canvas, Offset(plot.center.dx - first.width / 2, below));
     } else {
       first.paint(canvas, Offset(plot.left, below));
       last.paint(canvas, Offset(plot.right - last.width, below));
-      final middle = label(day(start + duration ~/ 2));
+      final middleDay = day(start + duration ~/ 2);
+      final middle = label(middleDay);
       final x = plot.center.dx - middle.width / 2;
-      if (x > plot.left + first.width + 16 &&
+      if (middleDay != firstDay &&
+          middleDay != lastDay &&
+          x > plot.left + first.width + 16 &&
           x + middle.width < plot.right - last.width - 16) {
         middle.paint(canvas, Offset(x, below));
       }

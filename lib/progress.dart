@@ -33,8 +33,8 @@ String targetsText(List sets) => loadRuns(sets, loadText)
 String stationKey(dynamic station) =>
     normalized(station).replaceFirst(RegExp(r'^cable (?=tower )'), '');
 
-/// Comparable results for each exercise and setup in [records], which run from
-/// newest to oldest.
+/// Comparable results, one per workout, for each exercise and setup in
+/// [records], which run from newest to oldest.
 List<({String key, List<Json> results})> liftingProgress(List<Json> records) {
   final setups = <String, Json>{};
   for (final doc in records) {
@@ -65,7 +65,7 @@ List<({String key, List<Json> results})> liftingProgress(List<Json> records) {
 
 List<Json> comparableResults(List<Json> records, Json item) {
   if (normalized(item['station']).isEmpty) return [];
-  final rows = <Json>[];
+  final sessions = <String, Json>{};
   for (final doc in records) {
     if (doc['date'] is! Timestamp || doc['removed'] == true) continue;
     for (final entry in readAnnotations(doc['annotations']).entries) {
@@ -114,23 +114,34 @@ List<Json> comparableResults(List<Json> records, Json item) {
       final recovery = records
           .where((d) => d['kind'] == 'recovery' && d['parent'] == doc['id'])
           .map((d) => d['original']);
-      final context = [
-        a['comment'],
-        a['context']?['effort'],
-        for (final o in obs) ...[o['effort'], o['note']],
-        ...recovery,
-      ].whereType<String>().where((v) => v.isNotEmpty).join(' · ');
-      rows.add({
-        'session': doc['id'],
-        'date': doc['date'],
-        'sets': sets,
-        'context': context,
-        'exercise': a['exercise']['value'],
-        'station': a['station']['value'],
-        'attachment': a['attachment']['value'],
-      });
+      final session = doc['id'] as String;
+      final result = sessions.putIfAbsent(
+        session,
+        () => {
+          'session': session,
+          'date': doc['date'],
+          'sets': <Json>[],
+          'context': <String>{},
+          'exercise': a['exercise']['value'],
+          'station': a['station']['value'],
+          'attachment': a['attachment']['value'],
+        },
+      );
+      (result['sets'] as List<Json>).addAll(sets);
+      (result['context'] as Set<String>).addAll(
+        [
+          a['comment'],
+          a['context']?['effort'],
+          for (final o in obs) ...[o['effort'], o['note']],
+          ...recovery,
+        ].whereType<String>().where((v) => v.isNotEmpty),
+      );
     }
   }
+  final rows = <Json>[
+    for (final result in sessions.values)
+      {...result, 'context': (result['context'] as Set<String>).join(' · ')},
+  ];
   rows.sort((a, b) => (b['date'] as Timestamp).compareTo(a['date']));
   return rows;
 }
@@ -227,17 +238,29 @@ String? changeSummary(List<Json> results) {
   if (results.length < 2) return null;
   final current = results[0]['sets'] as List,
       earlier = results[1]['sets'] as List;
+  final matches = _repDeltas(current, earlier);
   final deltas = [
-    for (final (_, delta) in _repDeltas(current, earlier))
+    for (final (_, delta) in matches)
       if (delta != 0) delta,
   ];
-  if (deltas.isNotEmpty) {
-    return deltas.every((d) => d.sign == deltas.first.sign)
-        ? _repText(deltas.reduce((a, b) => a + b))
-        : 'Mixed reps';
+  final repChange = deltas.isEmpty
+      ? null
+      : deltas.every((d) => d.sign == deltas.first.sign)
+      ? _repText(deltas.reduce((a, b) => a + b))
+      : 'Mixed reps';
+  final added = current.length - matches.length;
+  final dropped = earlier.length - matches.length;
+  if (added > 0 && dropped == 0) {
+    return ['+$added ${added == 1 ? 'set' : 'sets'}', ?repChange].join(', ');
   }
-  final loads = earlier.map(_loadKey).toSet();
-  return current.map(_loadKey).every(loads.contains) ? 'Same reps' : 'New load';
+  if (dropped > 0 && added == 0) {
+    return [
+      '-$dropped ${dropped == 1 ? 'set' : 'sets'}',
+      ?repChange,
+    ].join(', ');
+  }
+  if (repChange != null) return repChange;
+  return added == 0 && dropped == 0 ? 'Same reps' : 'New load';
 }
 
 /// Round values that enclose [low] to [high] in at most [steps] even steps.

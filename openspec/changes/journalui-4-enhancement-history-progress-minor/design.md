@@ -39,11 +39,13 @@ Extend `_WeightTrend` with:
 
 Wrap the chart in `Semantics` that reads the latest value, range and direction. Put the dated readings, each with its original unit, in an expandable section below.
 
+Only draw the midpoint date when its formatted label differs from both endpoints, so short ranges do not repeat a date.
+
 **Alternative considered.** A chart package adds a dependency for one simple line chart.
 
 ### 3. Lifting groups
 
-Each group header shows the exercise, the setup and the latest change, for example "+1 rep". Expanding a group lists its dated results, which open the source record. Comparisons keep the existing rules: compatible station and setup, known units, and explicit or resolved values.
+Each group header shows the exercise, the setup and the latest change, for example "+1 rep". Combine matching setup lines from one workout before comparing with the previous workout; omit the badge when there is no previous workout. Expanding a group lists those workout-level results, which open the source record. Comparisons keep the existing rules: compatible station and setup, known units, and explicit or resolved values. Name added or dropped sets rather than reporting "Same reps".
 
 ### 4. Record detail
 

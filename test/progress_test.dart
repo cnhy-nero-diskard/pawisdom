@@ -81,6 +81,8 @@ void main() {
     expect(change(sets(10, [11]), sets(10, [12])), '-1 rep');
     expect(change(sets(10, [13, 11]), sets(10, [12, 12])), 'Mixed reps');
     expect(change(sets(10, [12]), sets(10, [12])), 'Same reps');
+    expect(change(sets(10, [12, 12, 12]), sets(10, [12, 12])), '+1 set');
+    expect(change(sets(10, [12, 12]), sets(10, [12, 12, 12])), '-1 set');
     expect(change(sets(12.5, [10]), sets(10, [12])), 'New load');
     // A matching set still counts when another set has a new load.
     expect(
@@ -93,6 +95,62 @@ void main() {
     expect(repChanges(sets(10, [13]), sets(10, [12])), [
       'Set 1 · +1 rep at 10 kg',
     ]);
+  });
+
+  test('compares matching setup lines once per workout', () {
+    Json session(String id, int date, String secondLine) => workout(
+      id,
+      'Cable raise tower B 10kg 12,12rps\n'
+      'Cable raise tower B $secondLine',
+      day(date),
+    );
+
+    final single = liftingProgress([session('only', 20, '15kg 8,8rps')])
+        .single
+        .results;
+    expect(single.map((r) => r['session']), ['only']);
+    expect(changeSummary(single), isNull);
+
+    final same = liftingProgress([
+      session('latest', 20, '15kg 8,8rps'),
+      session('previous', 13, '15kg 8,8rps'),
+    ]).single.results;
+    expect(same.map((r) => r['session']), ['latest', 'previous']);
+    expect(changeSummary(same), 'Same reps');
+
+    final improved = liftingProgress([
+      session('latest', 20, '15kg 10,10rps'),
+      session('previous', 13, '15kg 8,8rps'),
+    ]).single.results;
+    expect(changeSummary(improved), '+4 reps');
+    expect(repChanges(improved.first['sets'], improved.last['sets']), [
+      'Set 3 · +2 reps at 15 kg',
+      'Set 4 · +2 reps at 15 kg',
+    ]);
+  });
+
+  testWidgets('consecutive-day weigh-ins do not repeat the middle date', (
+    t,
+  ) async {
+    await openShell(
+      t,
+      reads([weighIn(71, day(20, hour: 7)), weighIn(70, day(19, hour: 7))]),
+      tab: 'Progress',
+      height: 1200,
+    );
+    final chart = find.descendant(
+      of: find.byType(WeightTrend),
+      matching: find.byType(CustomPaint),
+    );
+    final painter = t.widget<CustomPaint>(chart).painter!;
+    final canvas = TestRecordingCanvas();
+    painter.paint(canvas, t.getSize(chart));
+    expect(
+      canvas.invocations
+          .where((call) => call.invocation.memberName == #drawParagraph)
+          .length,
+      axisTicks(70, 71, 4).length + 2,
+    );
   });
 
   test('axis steps are round and enclose the readings', () {
@@ -161,6 +219,39 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('10 kg × 13, 12, 12'), findsNothing);
   });
+
+  testWidgets(
+    'same-setup lines compare across workouts in the badge and rows',
+    (t) async {
+      await openShell(
+        t,
+        reads([
+          workout(
+            'latest',
+            'Cable raise tower B 10kg 12,12rps\n'
+                'Cable raise tower B 15kg 10,10rps',
+            day(20),
+          ),
+          workout(
+            'previous',
+            'Cable raise tower B 10kg 12,12rps\n'
+                'Cable raise tower B 15kg 8,8rps',
+            day(13),
+          ),
+        ]),
+        tab: 'Progress',
+        height: 1200,
+      );
+      final group = find.widgetWithText(JournalEntry, '+4 reps');
+      expect(group, findsOne);
+      await t.tap(group);
+      await t.pumpAndSettle();
+      expect(find.text('10 kg × 12, 12  ·  15 kg × 10, 10'), findsOne);
+      expect(find.text('10 kg × 12, 12  ·  15 kg × 8, 8'), findsOne);
+      expect(find.textContaining('Set 3 · +2 reps at 15 kg'), findsOne);
+      expect(find.textContaining('Set 4 · +2 reps at 15 kg'), findsOne);
+    },
+  );
 
   testWidgets('an open group stays open when new records arrive', (t) async {
     final records = [...liftNotes(), ...manyWeighIns(2)];
