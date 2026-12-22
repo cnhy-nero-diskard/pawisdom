@@ -16,7 +16,7 @@
 
 ## 4. Final verification
 
-- [ ] 4.1 Audit the inventory: every reachable surface and state has final evidence in both themes. Verify there are no empty evidence cells, and that any omission is either fixed or recorded as system-owned.
+- [x] 4.1 Audit the inventory: every reachable surface and state has final evidence in both themes. Verify there are no empty evidence cells, and that any omission is either fixed or recorded as system-owned.
 - [ ] 4.2 Walk one workout end to end on the emulator: rest, destination switches, lost and restored connectivity, an app restart, sync, finish, and the result in Progress. Verify that the original note, timer, source records and account boundaries survive each step.
 - [ ] 4.3 Run `flutter analyze`, `flutter test` and the Android integration suites on the integration branch. Verify all pass.
 

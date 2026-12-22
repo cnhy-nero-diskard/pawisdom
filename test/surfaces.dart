@@ -13,14 +13,17 @@ import 'package:pawisdom/connection/record.dart';
 import 'package:pawisdom/connection/session.dart';
 import 'package:pawisdom/connection/setup.dart';
 import 'package:pawisdom/connection/startup.dart';
+import 'package:pawisdom/decisions.dart';
 import 'package:pawisdom/gym.dart';
 import 'package:pawisdom/health.dart';
+import 'package:pawisdom/history.dart';
 import 'package:pawisdom/import_notes.dart';
 import 'package:pawisdom/interpretation.dart';
 import 'package:pawisdom/jev.dart' show KeyCheck;
 import 'package:pawisdom/journal_components.dart' show JournalStatus;
 import 'package:pawisdom/journal_shell.dart';
 import 'package:pawisdom/main.dart';
+import 'package:pawisdom/model.dart';
 import 'package:pawisdom/plan_panel.dart';
 import 'package:pawisdom/profile.dart';
 import 'package:pawisdom/rest_timer.dart';
@@ -217,12 +220,25 @@ MemoryStore _training({Json plan = const {}, String note = ''}) {
     };
 }
 
-ConnectionSession _session({Future<void> Function()? pending}) {
+/// A guided exercise with three earlier sessions to compare with.
+MemoryStore _lift([Json plan = const {}]) =>
+    _training(plan: {'exercise': 'Cable raise', 'attachment': '', ...plan})
+      ..docs['settings/gym'] = {
+        'stations': [
+          {..._stations.first, 'attachments': <String>[]},
+          _stations.last,
+        ],
+      };
+
+ConnectionSession _session({
+  Future<void> Function()? pending,
+  Future<void> Function()? restart,
+}) {
   final session = ConnectionSession(
     record: ConnectionRecord.connect(null, fixtureConfig).markJournalOpened(),
     save: (_) async {},
     waitForPendingWrites: pending ?? () => Completer<void>().future,
-    restart: () async {},
+    restart: restart ?? () async {},
   );
   addTearDown(session.dispose);
   return session;
@@ -298,6 +314,16 @@ Future<void> _rest(
 
 const _refusal = 'permission-denied';
 
+/// Suggests the other station.
+class _Suggest implements Decider {
+  const _Suggest();
+  @override
+  Future<Decision> decide(DecisionRequest request) async => Decision({
+    'fits': YesNoAnswer(.9),
+    'replacement': ChoiceAnswer('long/0', .8),
+  }, 'jev-1.14.0');
+}
+
 class _Transfer extends Download {
   _Transfer(super.release);
   final finish = Completer<File>();
@@ -310,7 +336,12 @@ class _Transfer extends Download {
 }
 
 /// The App updates page of a public build. It offers a [newer] release.
-Future<_Transfer Function()> _updates(Stage s, {bool newer = true}) async {
+Future<_Transfer Function()> _updates(
+  Stage s, {
+  bool newer = true,
+  bool training = false,
+  Future<Release?>? answer,
+}) async {
   final messenger = s.t.binding.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(
     updatesChannel,
@@ -327,21 +358,31 @@ Future<_Transfer Function()> _updates(Stage s, {bool newer = true}) async {
   final checks = Checks(
     enabled: true,
     now: () => DateTime.utc(2026),
-    reader: (_) async => newer
-        ? const Release(
-            '1.2.3',
-            9,
-            'Imports, connected workouts and settings now match the rest of '
-                'the journal.',
-          )
-        : null,
+    reader: (_) =>
+        answer ??
+        Future.value(
+          newer
+              ? const Release(
+                  '1.2.3',
+                  9,
+                  'Imports, connected workouts and settings now match the rest '
+                      'of the journal.',
+                )
+              : null,
+        ),
   );
   await s.show(
     UpdateHost(
       checks: checks,
       createDownload: (release) => job = _Transfer(release),
-      child: const AppUpdates(),
+      child: Builder(
+        builder: (context) {
+          UpdateHost.of(context)!.workout = () => training;
+          return const AppUpdates();
+        },
+      ),
     ),
+    settle: answer == null,
   );
   return () => job;
 }
@@ -376,6 +417,21 @@ final surfaces = <String, Future<void> Function(Stage)>{
   ),
   'startup-unreadable': (s) =>
       s.show(Harness(saved: const Unreadable()).startup, height: 900),
+  'startup-cleaning': (s) => s.show(
+    Startup(
+      journal: (_) => const SizedBox(),
+      load: () async => Saved(
+        ConnectionRecord.connect(
+          null,
+          fixtureConfig,
+        ).markJournalOpened().beginDisconnect(),
+      ),
+      save: (_) async {},
+      cleanup: (_) => Completer<void>().future,
+      legacy: () async => false,
+    ),
+    settle: false,
+  ),
   'startup-cleanup-failed': (s) => s.show(
     (Harness(
       saved: Saved(
@@ -398,6 +454,21 @@ final surfaces = <String, Future<void> Function(Stage)>{
     await s.tap('Start the move');
   },
   'setup-start': (s) => _setup(s),
+  'setup-disconnected': (s) => _setup(
+    s,
+    notice: 'Pawisdom is disconnected. Connect a Firebase project to continue.',
+  ),
+  'setup-finding': (s) async {
+    await _setup(
+      s,
+      discovery: Completer<(DiscoverySession, List<FirebaseProject>)>().future,
+    );
+    await s.tap('Find my projects with Google', settle: false);
+  },
+  'setup-no-projects': (s) async {
+    await _setup(s, api: FakeApi()..projects([[]]));
+    await s.tap('Find my projects with Google');
+  },
   'setup-refused': (s) async {
     await _setup(s, deny: true);
     await s.tap('Find my projects with Google');
@@ -414,6 +485,19 @@ final surfaces = <String, Future<void> Function(Stage)>{
     await _setup(s);
     await s.tap('Find my projects with Google');
     await s.tap('My journal');
+  },
+  'setup-not-saved': (s) async {
+    await _setup(s, save: () async => throw StateError('disk'));
+    await s.tap('Find my projects with Google');
+    await s.tap('My journal');
+    await s.tap('Connect');
+  },
+  'sign-in-busy': (s) async {
+    await s.show(SignIn(auth: FakeAuth()..answer = Completer()));
+    await s.type(_fields(TextField).first, 'paw@example.com');
+    await s.type(_fields(TextField).last, 'password');
+    s.unfocus();
+    await s.tap('Sign in', settle: false);
   },
   'sign-in-problem': (s) async {
     await s.show(
@@ -440,6 +524,21 @@ final surfaces = <String, Future<void> Function(Stage)>{
     final session = _session();
     unawaited(session.disconnect());
     await s.show(Disconnecting(session: session), settle: false);
+  },
+  'disconnect-restart-failed': (s) async {
+    final session = _session(
+      pending: () async {},
+      restart: () async => throw StateError('restart'),
+    );
+    unawaited(session.disconnect());
+    await s.show(
+      ListenableBuilder(
+        listenable: session,
+        builder: (_, _) => Disconnecting(session: session),
+      ),
+      settle: false,
+    );
+    await s.wait();
   },
   'disconnect-refused': (s) async {
     final session = _session(
@@ -484,6 +583,29 @@ final surfaces = <String, Future<void> Function(Stage)>{
     await s.journal(store);
     await s.tap('Choose routine');
   },
+  'routine-invalid': (s) async {
+    await s.show(
+      RoutineEditor(store: MemoryStore(), gym: const [], browse: true),
+    );
+    await s.tap('Review exercises');
+  },
+  'plan-proposal': (s) => s.journal(_lift(), height: 1000),
+  'plan-revision': (s) => s.journal(
+    _lift({'targets': _targets, 'cursor': 1, 'hardProposal': true}),
+    height: 1000,
+  ),
+  'plan-complete': (s) =>
+      s.journal(_lift({'targets': _targets, 'cursor': 3}), height: 1000),
+  'last-time': (s) async {
+    await s.journal(_lift());
+    await s.press(find.byTooltip('Exercise options'));
+    await s.tap('Last time');
+  },
+  'plan-unavailable': (s) => s.journal(
+    _lift()
+      ..reads = (path) => path == 'sessions' ? Stream.error(_refusal) : null,
+    height: 900,
+  ),
   'exercise-options': (s) async {
     await s.journal(_training(), height: 900);
     await s.press(find.byTooltip('Exercise options'));
@@ -499,6 +621,15 @@ final surfaces = <String, Future<void> Function(Stage)>{
     await s.journal(_training());
     await s.press(find.byTooltip('Exercise options'));
     await s.tap('Swap exercise');
+  },
+  'swap-suggestion': (s) async {
+    final before = decider;
+    decider = const _Suggest();
+    addTearDown(() => decider = before);
+    await s.journal(_lift(), height: 900);
+    await s.press(find.byTooltip('Exercise options'));
+    await s.tap('Swap exercise');
+    await s.tap('Suggest substitute');
   },
   'observation': (s) async {
     await s.journal(_training(note: 'Cable raise tower B 10kg 12rps'));
@@ -519,6 +650,18 @@ final surfaces = <String, Future<void> Function(Stage)>{
   'shorthand': (s) async {
     await s.journal(MemoryStore(), tab: 'Profile');
     await s.tap('Personal shorthand');
+  },
+  'shorthand-invalid': (s) async {
+    await s.journal(MemoryStore(), tab: 'Profile');
+    await s.tap('Personal shorthand');
+    await s.type(_fields().first, 'none');
+    await s.tap('Save rules');
+  },
+  'correct-invalid': (s) async {
+    await s.journal(_training(note: 'Cable raise tower B 10kg 12rps'));
+    await s.press(find.byTooltip('Correct interpretation'));
+    await s.type(_fields().at(3), '10 for 12');
+    await s.tap('Confirm');
   },
   'correct-interpretation': (s) async {
     await s.journal(
@@ -565,7 +708,32 @@ final surfaces = <String, Future<void> Function(Stage)>{
   'progress-empty': (s) => s.journal(MemoryStore(), tab: 'Progress'),
   'record-full': (s) => s.record('full', height: 2600),
   'record-pickleball': (s) => s.record('pickleball', height: 1400),
+  'record-loading': (s) async {
+    await s.show(
+      SessionDetail(store: MemoryStore()..reads = (_) => silence(), id: 'full'),
+      settle: false,
+    );
+  },
   'record-missing': (s) => s.record('gone'),
+  'record-heart-rate': (s) async {
+    int at(int second) =>
+        DateTime(2026, 12, 19, 18, 0, second).millisecondsSinceEpoch;
+    final store = MemoryStore([pickleball])
+      ..docs['sessions/pickleball/pulse/0'] = {
+        'samples': [
+          for (final (second, bpm) in [(5, 98), (9, 131), (14, 164)])
+            {'at': at(second), 'bpm': bpm},
+        ],
+      };
+    await openRecord(
+      s.t,
+      store,
+      'pickleball',
+      brightness: s.mode,
+      narrow: true,
+    );
+    await s.tap('98–164 BPM');
+  },
   'record-label': (s) async {
     await s.record('pickleball');
     await s.tap('Edit activity label');
@@ -644,6 +812,26 @@ final surfaces = <String, Future<void> Function(Stage)>{
     s.unfocus();
     await s.tap('Preview CSV');
   },
+  'import-weights-saved': (s) async {
+    await s.show(WeightImport(store: MemoryStore()), height: 1100);
+    await s.type(
+      _fields(TextField),
+      'Date,Weight,Unit\n2026-01-01,70,kg\n2026-01-02,71,kg',
+    );
+    s.unfocus();
+    await s.tap('Preview CSV');
+    await s.tap('Save 2 valid readings');
+  },
+  'health-off': (s) => _health(s, (c) => c.available = true),
+  'health-refreshing': (s) => _health(
+    s,
+    (c) => c
+      ..available = true
+      ..enabled = true
+      ..exercise = true
+      ..working = true,
+    settle: false,
+  ),
   'health-unavailable': (s) => _health(s, (c) => c.available = false),
   'health-denied': (s) => _health(
     s,
@@ -666,7 +854,46 @@ final surfaces = <String, Future<void> Function(Stage)>{
     s.unfocus();
     await s.tap('Save key');
   },
+  'ai-settings-saved': (s) async {
+    await s.show(
+      AiSettings(
+        store: MemoryStore(),
+        checkKey: (_) async => KeyCheck.accepted,
+      ),
+      height: 1900,
+    );
+    await s.type(_fields(TextField), 'dummy-key-abcd');
+    s.unfocus();
+    await s.tap('Save key');
+  },
+  'ai-settings-remove': (s) async {
+    await s.show(
+      AiSettings(
+        store: MemoryStore()
+          ..docs['settings/ai'] = {jevKeyField: 'dummy-key-abcd'},
+        checkKey: (_) async => KeyCheck.accepted,
+      ),
+      height: 1900,
+    );
+    await s.press(find.textContaining('Remove'));
+  },
   'app-updates': (s) => _updates(s, newer: false),
+  'update-checking': (s) => _updates(s, answer: Completer<Release?>().future),
+  'update-current': (s) async {
+    await _updates(s, newer: false);
+    await s.tap('Check for updates');
+  },
+  'update-failed': (s) async {
+    await _updates(
+      s,
+      answer: Future<Release?>.error(StateError('offline'))..ignore(),
+    );
+    await s.tap('Check for updates');
+  },
+  'update-waiting': (s) async {
+    await _updates(s, training: true);
+    await s.tap('View update details');
+  },
   'update-offer': _updates,
   'update-download': (s) async {
     final job = await _updates(s);
@@ -682,23 +909,51 @@ final surfaces = <String, Future<void> Function(Stage)>{
     await s.wait();
     await s.tap('Install', settle: false);
   },
+  'update-stopped': (s) async {
+    final job = await _updates(s);
+    await s.tap('Download', settle: false);
+    job().finish.complete(File('fixture'));
+    await s.wait();
+    await s.wait();
+    await s.tap('Install', settle: false);
+    await s.tap('Cancel');
+  },
 };
 
-Future<void> _setup(Stage s, {bool deny = false, String? file}) => s.show(
+Future<void> _setup(
+  Stage s, {
+  bool deny = false,
+  String? file,
+  String? notice,
+  FakeApi? api,
+  Future<(DiscoverySession, List<FirebaseProject>)>? discovery,
+  Future<void> Function()? save,
+}) => s.show(
   Setup(
-    onConfirmed: (_) async {},
+    notice: notice,
+    onConfirmed: (_) async => save?.call(),
     pickFile: () async => file,
-    startDiscovery: () => DiscoverySession.start(
-      FakeAuthorizer(deny: deny),
-      fetch: (FakeApi()..standard()).fetch,
-    ),
+    startDiscovery: () =>
+        discovery ??
+        DiscoverySession.start(
+          FakeAuthorizer(deny: deny),
+          fetch: (api ?? (FakeApi()..standard())).fetch,
+        ),
   ),
   height: 1500,
 );
 
-Future<void> _health(Stage s, void Function(ConnectedWorkouts) state) async {
+Future<void> _health(
+  Stage s,
+  void Function(ConnectedWorkouts) state, {
+  bool settle = true,
+}) async {
   final connection = ConnectedWorkouts(MemoryStore());
   addTearDown(connection.dispose);
   state(connection);
-  await s.show(HealthSettings(connection: connection), height: 1100);
+  await s.show(
+    HealthSettings(connection: connection),
+    height: 1100,
+    settle: settle,
+  );
 }
