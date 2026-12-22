@@ -115,7 +115,9 @@ void main() {
         await t.enterText(note, text);
         final editable = t.widget<EditableText>(find.byType(EditableText));
         final selection = editable.controller.selection;
-        final offline = find.text('Waiting to sync');
+        final offline = find.bySemanticsLabel(
+          'Saved on this device · waiting to sync',
+        );
         await wait(offline);
         final retry = find.text('Retry interpretation');
         await wait(retry);
@@ -139,7 +141,10 @@ void main() {
       }
       await db.waitForPendingWrites();
       await t.pumpAndSettle();
-      expect(find.text('Waiting to sync'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Saved on this device · waiting to sync'),
+        findsNothing,
+      );
       await t.pumpWidget(const SizedBox.shrink());
     },
   );

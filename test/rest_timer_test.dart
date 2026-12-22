@@ -225,7 +225,7 @@ void main() {
               now: () => 0,
               onStart: () => fail('unexpected set'),
               onStatus: statuses.add,
-              builder: (controls, countdown, complete) => TodayEditor(
+              builder: (rest) => TodayEditor(
                 note: note,
                 onChanged: (_) {},
                 onFinish: () {},
@@ -233,9 +233,7 @@ void main() {
                 onContext: () {},
                 exercise: 'Bench press',
                 target: '60 kg × 8',
-                controls: controls,
-                countdown: countdown,
-                restComplete: complete,
+                rest: rest,
                 details: ValueListenableBuilder(
                   valueListenable: details,
                   builder: (_, value, _) => Text(value),
@@ -406,7 +404,7 @@ void main() {
               session: 'session',
               now: () => now,
               onStart: () => calls.add('start'),
-              builder: (controls, countdown, complete) => TodayEditor(
+              builder: (rest) => TodayEditor(
                 note: note,
                 onChanged: (_) {},
                 onFinish: () {},
@@ -414,9 +412,7 @@ void main() {
                 onContext: () {},
                 exercise: 'Bench press',
                 target: '60 kg × 8',
-                controls: controls,
-                countdown: countdown,
-                restComplete: complete,
+                rest: rest,
                 details: const SizedBox(),
               ),
             ),
@@ -455,7 +451,7 @@ void main() {
       await t.pump(restNotice);
       await t.pumpAndSettle();
       expect(notice, findsNothing);
-      expect(find.text('Pawisdom'), findsOneWidget);
+      expect(find.byTooltip('Routine').hitTestable(), findsOneWidget);
       expect(t.getTopLeft(find.byType(TextField)), field);
       // Clearing the native timer would also cancel a late alert.
       expect(calls, ['read']);

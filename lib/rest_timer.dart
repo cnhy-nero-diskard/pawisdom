@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'journal_components.dart';
+import 'journal_theme.dart';
 
 enum RestStatus { unknown, running, idle, unavailable }
 
@@ -22,6 +23,34 @@ const restStale = Duration(minutes: 10);
 String restClock(int seconds) =>
     '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
+/// What the timer shows now, for a layout to place.
+class RestView {
+  const RestView({
+    required this.start,
+    required this.length,
+    this.alerts,
+    this.countdown,
+    this.left = 0,
+    this.complete = false,
+  });
+
+  /// Starts a rest, or changes how long it lasts.
+  final Widget start;
+
+  /// Changes the length of a running rest.
+  final Widget length;
+
+  /// What the user has to fix, if anything.
+  final Widget? alerts;
+  final String? countdown;
+
+  /// The share of the rest that remains, from 1 to 0.
+  final double left;
+
+  /// True for a moment after a rest finishes.
+  final bool complete;
+}
+
 class RestTimer extends StatefulWidget {
   const RestTimer({
     super.key,
@@ -38,9 +67,7 @@ class RestTimer extends StatefulWidget {
   final ValueChanged<RestStatus>? onStatus;
   final int Function() now;
   // Keep the native subscription above both the dock and the training header.
-  // [complete] is true for a moment after a rest finishes.
-  final Widget Function(Widget controls, String? countdown, bool complete)?
-  builder;
+  final Widget Function(RestView rest)? builder;
 
   static int _now() => DateTime.now().millisecondsSinceEpoch;
 
@@ -178,74 +205,182 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final left = remaining;
     final countdown = left > 0 ? restClock(left) : null;
-    final complete = notice != null;
-    final controls = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: countdown == null
-                    ? FilledButton.icon(
-                        onPressed: ready && problem == null
-                            ? () {
-                                widget.onStart();
-                                call('schedule', {
-                                  'deadline': now + seconds * 1000,
-                                });
-                              }
-                            : null,
-                        icon: const Icon(Icons.timer_outlined),
-                        label: Wrap(
-                          spacing: 10,
-                          children: [
-                            const Text('Rest'),
-                            Text(restClock(seconds)),
-                          ],
-                        ),
-                      )
-                    : Text('Duration · ${restClock(seconds)}'),
-              ),
-              IconButton(
-                onPressed: ready ? configure : null,
-                tooltip: 'Rest duration',
-                icon: const Icon(Icons.tune),
-              ),
-            ],
-          ),
-          if (!alerts || !exact)
-            TextButton.icon(
-              icon: const Icon(Icons.notifications_off_outlined),
-              onPressed: () => call('access'),
-              label: Text(
-                alerts ? 'Allow precise rest alerts' : 'Enable rest alerts',
-              ),
-            ),
-          if (problem != null) ...[
-            Text(
-              problem!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            TextButton.icon(
-              icon: const Icon(Icons.refresh),
-              onPressed: () => call('read'),
-              label: const Text('Retry rest timer'),
-            ),
-          ],
-        ],
+    final settings = ready ? configure : null;
+    ButtonStyle half(BorderRadiusDirectional shape) => FilledButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      shape: RoundedRectangleBorder(borderRadius: shape),
+      textStyle: Theme.of(context).textTheme.titleMedium!.copyWith(
+        fontWeight: FontWeight.bold,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
-    return widget.builder?.call(controls, countdown, complete) ??
+    const round = Radius.circular(24);
+    final view = RestView(
+      countdown: countdown,
+      left: (left / seconds).clamp(0, 1).toDouble(),
+      complete: notice != null,
+      start: Row(
+        spacing: 1,
+        children: [
+          Expanded(
+            child: FilledButton(
+              style: half(
+                const BorderRadiusDirectional.horizontal(start: round),
+              ),
+              onPressed: ready && problem == null
+                  ? () {
+                      widget.onStart();
+                      call('schedule', {'deadline': now + seconds * 1000});
+                    }
+                  : null,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  spacing: 8,
+                  children: [const Text('Rest'), Text(restClock(seconds))],
+                ),
+              ),
+            ),
+          ),
+          Tooltip(
+            message: 'Rest duration',
+            child: FilledButton(
+              style: half(const BorderRadiusDirectional.horizontal(end: round)),
+              onPressed: settings,
+              child: const Icon(Icons.expand_more),
+            ),
+          ),
+        ],
+      ),
+      length: Tooltip(
+        message: 'Rest duration',
+        child: TextButton.icon(
+          onPressed: settings,
+          iconAlignment: IconAlignment.end,
+          icon: const Icon(Icons.expand_more),
+          label: Text('Rest length ${restClock(seconds)}'),
+        ),
+      ),
+      alerts: alerts && exact && problem == null
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!alerts || !exact)
+                  TextButton.icon(
+                    icon: const Icon(Icons.notifications_off_outlined),
+                    onPressed: () => call('access'),
+                    label: Text(
+                      alerts
+                          ? 'Allow precise rest alerts'
+                          : 'Enable rest alerts',
+                    ),
+                  ),
+                if (problem != null) ...[
+                  Text(
+                    problem!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () => call('read'),
+                    label: const Text('Retry rest timer'),
+                  ),
+                ],
+              ],
+            ),
+    );
+    return widget.builder?.call(view) ??
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (countdown != null) Text(countdown),
-            if (complete) const Text('Rest complete'),
-            controls,
+            if (view.complete) const Text('Rest complete'),
+            countdown == null ? view.start : view.length,
+            ?view.alerts,
           ],
         );
+  }
+}
+
+/// The height shared by the planned sets and the countdown, so that the note
+/// stays still when one replaces the other.
+double restSlot(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(82);
+
+/// A running rest beside the target it leads to. The fill drains with time.
+class RestCard extends StatelessWidget {
+  const RestCard(this.rest, {super.key, this.target, this.plannedSet});
+  final RestView rest;
+  final String? target, plannedSet;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = JournalRoles.of(context);
+    final text = Theme.of(context).textTheme;
+    final spent = Color.lerp(roles.accent, roles.header, .28)!;
+    Widget fit(Widget child, AlignmentGeometry alignment) =>
+        FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child);
+    return Container(
+      height: restSlot(context),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.centerStart,
+          end: AlignmentDirectional.centerEnd,
+          colors: [roles.accent, roles.accent, spent, spent],
+          stops: [0, rest.left, rest.left, 1],
+        ),
+      ),
+      child: DefaultTextStyle(
+        style: text.labelLarge!.copyWith(color: roles.onAccent),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              flex: 5,
+              child: fit(
+                Text(
+                  rest.countdown!,
+                  style: text.displayMedium!.copyWith(color: roles.onAccent),
+                ),
+                AlignmentDirectional.centerStart,
+              ),
+            ),
+            if (target != null)
+              Expanded(
+                flex: 5,
+                child: fit(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        plannedSet == null
+                            ? 'Planned'
+                            : 'Planned · $plannedSet',
+                      ),
+                      Text(
+                        target!,
+                        style: text.titleLarge!.copyWith(
+                          fontFamily: 'Inter',
+                          fontWeight: FontWeight.bold,
+                          color: roles.onAccent,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  AlignmentDirectional.centerEnd,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

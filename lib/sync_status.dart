@@ -12,10 +12,14 @@ class SyncStatus extends StatefulWidget {
     required this.pending,
     this.edit,
     this.delay = const Duration(seconds: 4),
+    this.brief = false,
   });
   final bool pending;
   final Object? edit;
   final Duration delay;
+
+  /// Shows the icon alone.
+  final bool brief;
 
   @override
   State<SyncStatus> createState() => _SyncStatusState();
@@ -73,7 +77,8 @@ class _SyncStatusState extends State<SyncStatus> {
                 children: [
                   Icon(Icons.cloud_off_outlined, size: 18, color: color),
                   // Large text leaves room for the labeled icon alone.
-                  if (MediaQuery.textScalerOf(context).scale(14) <= 18)
+                  if (!widget.brief &&
+                      MediaQuery.textScalerOf(context).scale(14) <= 18)
                     Text(
                       'Waiting to sync',
                       style: theme.textTheme.labelLarge!.copyWith(color: color),

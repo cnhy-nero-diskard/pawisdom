@@ -141,9 +141,12 @@ void main() {
         ),
       );
       expect(find.textContaining('Reps open'), findsOneWidget);
-      expect(find.text('Line 2 · Row 10kg'), findsOneWidget);
-      expect(find.text('Line 3 · rddhr'), findsOneWidget);
-      expect(find.text('No sets found in this line'), findsOneWidget);
+      expect(find.text('Line 2'), findsOneWidget);
+      expect(find.text('Line 3'), findsOneWidget);
+      expect(find.text('rddhr'), findsOneWidget);
+      // A line that is still being read shows no values or questions.
+      expect(find.text('Reading…'), findsOneWidget);
+      expect(find.text('No sets found in this line'), findsNothing);
       await t.tap(find.text('Shorthand'));
       expect(shorthand, 1);
       await t.tap(find.byTooltip('Correct interpretation').first);
@@ -163,4 +166,35 @@ void main() {
       expect(corrected!['annotation']['sets'].first['reps']['value'], isNull);
     },
   );
+
+  testWidgets('several questions show as one that opens the correction', (
+    t,
+  ) async {
+    var corrections = 0;
+    Future<void> show(String state) => t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Scaffold(
+          body: InterpretationRow(
+            number: 1,
+            source: 'Cable raise 4.5 12',
+            entry: {
+              'annotation': interpret('Cable raise 4.5 12').toJson(),
+              'state': state,
+            },
+            correct: () => corrections++,
+            retry: () {},
+          ),
+        ),
+      ),
+    );
+    await show('suggested');
+    final question = find.text('Weight unit open · 2 more');
+    await t.tap(question);
+    expect(corrections, 1);
+    expect(find.textContaining('Confirm reps'), findsNothing);
+    await show('pending');
+    expect(question, findsNothing);
+    expect(find.textContaining('×'), findsNothing);
+  });
 }

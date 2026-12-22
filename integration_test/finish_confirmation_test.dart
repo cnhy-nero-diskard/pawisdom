@@ -57,7 +57,7 @@ void main() {
     await t.pumpAndSettle();
     await press('Review exercises');
     await press('Save and use routine');
-    await press('Routine · 1 of 2');
+    await press('1 of 2');
     await press('Cable row');
     const workout = 'Bench press 20kg 8rps';
     await reveal(note);
@@ -137,7 +137,7 @@ void main() {
         t.widget<Text>(find.byKey(const ValueKey('active-exercise'))).data,
         'Cable row',
       );
-      expect(find.text('Routine · 2 of 2'), findsOneWidget);
+      expect(find.text('2 of 2'), findsOneWidget);
       expect((await store.draft.get(server)).data(), draft);
       expect((await store.sessions.get(server)).docs, isEmpty);
     }

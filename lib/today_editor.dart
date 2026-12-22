@@ -4,6 +4,7 @@ import 'dart:ui' show FlutterView, lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
 import 'journal_theme.dart';
+import 'rest_timer.dart';
 
 class TodayEditor extends StatefulWidget {
   const TodayEditor({
@@ -13,27 +14,34 @@ class TodayEditor extends StatefulWidget {
     required this.onFinish,
     required this.onRoutine,
     required this.onContext,
-    required this.controls,
-    required this.countdown,
+    required this.rest,
     required this.details,
-    this.restComplete = false,
     this.status,
     this.exercise,
+    this.position,
+    this.next,
+    this.onNext,
     this.target,
     this.guidance,
-    this.next,
   });
 
   final TextEditingController note;
   final ValueChanged<String> onChanged;
-  final VoidCallback? onFinish;
+  final VoidCallback? onFinish, onNext;
   final VoidCallback onRoutine, onContext;
-  final String? exercise, target, countdown;
+  final RestView rest;
 
-  /// True for a moment after a rest finishes.
-  final bool restComplete;
-  final Widget controls, details;
-  final Widget? guidance, next, status;
+  /// The active exercise, and its place in the routine, such as `3 of 12`.
+  final String? exercise, position;
+  final String? next;
+  final String? target;
+  final Widget details;
+
+  /// The active exercise's plan. It shows the countdown during rest.
+  final Widget? guidance;
+
+  /// Builds the sync status, in brief when Rest shares its line.
+  final Widget Function(bool brief)? status;
 
   @override
   State<TodayEditor> createState() => _TodayEditorState();
@@ -148,15 +156,31 @@ class _TodayEditorState extends State<TodayEditor>
     final roles = JournalRoles.of(context);
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final countdown = widget.countdown;
-    final complete = widget.restComplete;
+    final countdown = widget.rest.countdown;
+    final complete = widget.rest.complete;
+    final large = scaler.scale(14) > 20;
     final exercise = widget.exercise;
     final target = widget.target;
     final headerButton = TextButton.styleFrom(
       foregroundColor: roles.onHeader,
       disabledForegroundColor: roles.onHeader.withValues(alpha: .65),
       minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
     );
+    final next = widget.next == null
+        ? const SizedBox.shrink()
+        : Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              style: headerButton,
+              onPressed: widget.onNext,
+              child: Text(
+                'Next · ${widget.next}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          );
     final compact = typing && (exercise != null || countdown != null);
     Widget title(String text, TextStyle style) => Expanded(
       child: FittedBox(
@@ -189,7 +213,14 @@ class _TodayEditorState extends State<TodayEditor>
                           exercise ?? 'Pawisdom',
                           theme.textTheme.titleMedium!,
                         )
-                      else if (!complete) ...[
+                      else if (!complete && exercise != null) ...[
+                        _Position(
+                          widget.position ?? 'Routine',
+                          onPressed: widget.onRoutine,
+                          shrink: large,
+                        ),
+                        if (!large) Expanded(child: next),
+                      ] else if (!complete) ...[
                         Image.asset(
                           'assets/icon/pawisdom_foreground_1024.png',
                           width: 48,
@@ -225,70 +256,45 @@ class _TodayEditorState extends State<TodayEditor>
     );
     final trainingHeader = Container(
       color: roles.header,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton(
-                style: headerButton.copyWith(
-                  side: WidgetStatePropertyAll(
-                    BorderSide(color: roles.onHeader),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: TextButtonTheme(
+        data: TextButtonThemeData(style: headerButton),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (exercise == null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton(
+                  style: headerButton.copyWith(
+                    side: WidgetStatePropertyAll(
+                      BorderSide(color: roles.onHeader),
+                    ),
+                    padding: const WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 20),
+                    ),
                   ),
+                  onPressed: widget.onRoutine,
+                  child: const Text('Choose routine'),
                 ),
-                onPressed: widget.onRoutine,
-                child: Text(
-                  exercise == null ? 'Choose routine' : 'Change routine',
+              )
+            else if (large)
+              next,
+            if (widget.guidance case final guidance?)
+              guidance
+            else ...[
+              if (exercise != null) ExerciseTitle(exercise),
+              if (countdown != null) ...[
+                const SizedBox(height: 12),
+                RestCard(widget.rest, target: target),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: widget.rest.length,
                 ),
-              ),
-              if (widget.next != null)
-                TextButtonTheme(
-                  data: TextButtonThemeData(style: headerButton),
-                  child: widget.next!,
-                ),
+              ],
             ],
-          ),
-          if (exercise != null)
-            Text(
-              exercise,
-              key: const ValueKey('active-exercise'),
-              style: theme.textTheme.headlineSmall!.copyWith(
-                fontWeight: FontWeight.bold,
-                color: roles.onHeader,
-              ),
-            ),
-          if (countdown != null)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(top: 8),
-              decoration: BoxDecoration(
-                color: roles.accent,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 16,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    countdown,
-                    style: theme.textTheme.displayMedium!.copyWith(
-                      color: roles.onAccent,
-                    ),
-                  ),
-                  if (target != null)
-                    Text(
-                      'Planned\n$target',
-                      style: theme.textTheme.titleMedium!.copyWith(
-                        color: roles.onAccent,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
     final line = scaler.scale(18) * 2;
@@ -336,22 +342,7 @@ class _TodayEditorState extends State<TodayEditor>
               children: [
                 _Collapse(
                   shown,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _Resize(
-                        still: still,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            trainingHeader,
-                            if (countdown != null) widget.controls,
-                          ],
-                        ),
-                      ),
-                      ?widget.guidance,
-                    ],
-                  ),
+                  child: _Resize(still: still, child: trainingHeader),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(16),
@@ -399,10 +390,74 @@ class _TodayEditorState extends State<TodayEditor>
             ),
           ),
         ),
-        _NoteBar(onContext: widget.onContext, status: widget.status),
-        if (countdown == null)
-          _Collapse(shown, child: _RestDock(child: widget.controls)),
+        _NoteBar(
+          onContext: widget.onContext,
+          status: widget.status?.call(!typing && countdown == null && !large),
+          rest: countdown == null ? widget.rest.start : null,
+          shown: shown,
+          large: large,
+        ),
+        if (widget.rest.alerts case final alerts?)
+          _Collapse(shown, child: _Alerts(child: alerts)),
       ],
+    );
+  }
+}
+
+/// The active exercise's name in the training header.
+class ExerciseTitle extends StatelessWidget {
+  const ExerciseTitle(this.name, {super.key});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      name,
+      key: const ValueKey('active-exercise'),
+      style: Theme.of(context).textTheme.headlineMedium!.copyWith(
+        fontWeight: FontWeight.bold,
+        height: 1.15,
+        color: JournalRoles.of(context).onHeader,
+      ),
+    ),
+  );
+}
+
+/// The exercise's place in the routine, which opens the routine's list.
+class _Position extends StatelessWidget {
+  const _Position(this.label, {required this.onPressed, required this.shrink});
+  final String label;
+  final VoidCallback onPressed;
+
+  /// Large text may need the label to fit what Finish leaves.
+  final bool shrink;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = JournalRoles.of(context).onHeader;
+    return Flexible(
+      flex: shrink ? 1 : 0,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 4),
+        child: Tooltip(
+          message: 'Routine',
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: color,
+              side: BorderSide(color: color.withValues(alpha: .5)),
+              minimumSize: const Size(48, 38),
+              padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+            ),
+            onPressed: onPressed,
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.expand_more, size: 20),
+            label: shrink
+                ? FittedBox(fit: BoxFit.scaleDown, child: Text(label))
+                : Text(label),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -458,69 +513,120 @@ class _Finish extends StatelessWidget {
   const _Finish({required this.onPressed, required this.large});
   final VoidCallback? onPressed;
 
-  /// Large text leaves no room for the icon on a narrow screen.
+  /// Large text leaves less room on a narrow screen.
   final bool large;
 
   @override
   Widget build(BuildContext context) {
     final roles = JournalRoles.of(context);
     final disabled = roles.onHeader.withValues(alpha: .65);
-    return FilledButton.icon(
+    return FilledButton(
       style: FilledButton.styleFrom(
         backgroundColor: roles.onHeader,
         foregroundColor: roles.header,
         disabledBackgroundColor: Colors.transparent,
         disabledForegroundColor: disabled,
         side: onPressed == null ? BorderSide(color: disabled) : null,
-        minimumSize: Size(large ? 48 : 112, 48),
-        padding: EdgeInsets.symmetric(horizontal: large ? 10 : 20),
+        minimumSize: const Size(48, 38),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: EdgeInsets.symmetric(horizontal: large ? 10 : 18),
         textStyle: Theme.of(context).textTheme.titleMedium!
             .copyWith(fontWeight: FontWeight.bold),
       ),
       onPressed: onPressed,
-      icon: large ? null : const Icon(Icons.flag),
-      label: const Text('Finish'),
+      child: const Text('Finish'),
     );
   }
 }
 
 /// Holds what must stay put while the note grows.
 class _NoteBar extends StatelessWidget {
-  const _NoteBar({required this.onContext, required this.status});
+  const _NoteBar({
+    required this.onContext,
+    required this.status,
+    required this.rest,
+    required this.shown,
+    required this.large,
+  });
   final VoidCallback onContext;
-  final Widget? status;
+  final Widget? status, rest;
+  final Animation<double> shown;
+
+  /// Large text gives Rest its own line.
+  final bool large;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      border: Border(
-        top: BorderSide(
-          color: JournalRoles.of(context).divider.withValues(alpha: .6),
+  Widget build(BuildContext context) {
+    final rest = this.rest;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: JournalRoles.of(context).divider.withValues(alpha: .6),
+          ),
         ),
       ),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.only(left: 4, right: 16),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: onContext,
-                icon: const Icon(Icons.add),
-                label: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('Training context'),
+          Row(
+            children: [
+              Tooltip(
+                message: 'Training context',
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: onContext,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Context'),
                 ),
               ),
-            ),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: Stack(
+                    children: [
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: status,
+                      ),
+                      if (rest != null && !large)
+                        // Leaves room for the status icon.
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 28),
+                          child: _Fade(shown, child: rest),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          ?status,
+          if (rest != null && large)
+            _Collapse(
+              shown,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 12),
+                child: rest,
+              ),
+            ),
         ],
       ),
-    ),
+    );
+  }
+}
+
+/// Fades its child out as [shown] falls to 0, then takes it out of reach.
+class _Fade extends StatelessWidget {
+  const _Fade(this.shown, {required this.child});
+  final Animation<double> shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: shown,
+    child: FadeTransition(opacity: shown, child: child),
+    builder: (context, child) =>
+        Offstage(offstage: shown.value == 0, child: child),
   );
 }
 
@@ -547,8 +653,8 @@ class _Collapse extends StatelessWidget {
   );
 }
 
-class _RestDock extends StatelessWidget {
-  const _RestDock({required this.child});
+class _Alerts extends StatelessWidget {
+  const _Alerts({required this.child});
   final Widget child;
   @override
   Widget build(BuildContext context) => ConstrainedBox(

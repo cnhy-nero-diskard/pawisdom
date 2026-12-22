@@ -36,7 +36,15 @@
 - [x] 5.5 Run the required checks and the Android integration suites again, and view each context on the emulator.
 - [x] 5.6 Replace the completed-rest panel with a small header notice that leaves after 4 seconds. Verify in `test/rest_timer_test.dart` that it shows once per rest, moves nothing when it leaves, also shows while typing, waits for the app to return from the background, gives way to a new rest, and makes no native call. View it on the emulator.
 
+## 6. Layout B
+
+- [x] 6.1 Read comma-separated rep lists. Verify in `test/interpretation_test.dart` that `Row 40kg 10,10,8` gives 10, 10 and 8, that spaces after commas work, and that `12,5kg`, `60, 8` and a comma before a weight or `rps` value aren't joined.
+- [x] 6.2 Rebuild the guided header with the routine position, Next, exercise menu, set cells and shared countdown slot. Verify with widget tests that the note doesn't move when rest starts or ends, that long plans keep the current set in view, that the proposal highlights the change, and that every moved action is reachable.
+- [x] 6.3 Put Training context, the sync status and Rest in one bar. Verify that the bar stays put, that Rest hides while typing, and that nothing overflows at 320 dp and 200% text.
+- [x] 6.4 Shorten interpretation rows. Verify that a pending line shows no values, that several questions show as one with a count, and that tapping it opens the correction.
+- [x] 6.5 Update the goldens, the inventory and the integration tests, then run the required checks and the Android suites.
+
 ## Workflow follow-up
 
 - Open the PR into `feat/enhancement-training-journal-ui-minor`, not `main`.
-- After review, archive this change on the integration branch and sync `workout-notes`.
+- After review, archive this change on the integration branch and sync `workout-notes` and `workout-interpretation`.

@@ -106,12 +106,12 @@ void main() {
       );
       await text('Review exercises');
       await text('Save and use routine');
-      await text('Routine · 1 of 2');
+      await text('1 of 2');
       await text('Cable row');
       await text('Accept target');
       await text('Rest');
-      expect(find.textContaining('Planned\n'), findsOneWidget);
-      await text('Hard');
+      expect(find.textContaining('Planned · set'), findsOneWidget);
+      await text('Last set was hard');
       await text('Accept revision');
       final note = find.byKey(const ValueKey('workout-note'));
       // Compare absolute deadlines so elapsed wall time cannot mask a restart.
@@ -222,11 +222,11 @@ void main() {
           'Cable row 10kg 9x8rps',
         );
         await t.scrollUntilVisible(
-          find.text('Change routine'),
+          find.byKey(const ValueKey('active-exercise')),
           -240,
           scrollable: find.byType(Scrollable).hitTestable().first,
         );
-        expect(find.text('Routine · 2 of 2'), findsOneWidget);
+        expect(find.text('2 of 2'), findsOneWidget);
         expect(
           t.widget<Text>(find.byKey(const ValueKey('active-exercise'))).data,
           'Cable row',
@@ -245,6 +245,7 @@ void main() {
       final previous = decider;
       addTearDown(() => decider = previous);
       decider = _SwapDecider();
+      await press(find.byTooltip('Exercise options'));
       await text('Swap exercise');
       await text('Tower B');
       await text('Suggest substitute');

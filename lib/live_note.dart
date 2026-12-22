@@ -98,6 +98,43 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
     savePlan();
   }
 
+  /// Lists the routine's exercises, and offers another routine.
+  Future<void> openRoutine() async {
+    final remaining = remainingItems(items, annotations);
+    final chosen = await showJournalSheet<VoidCallback>(
+      context,
+      title: 'Routine',
+      builder: (sheet) => Column(
+        children: [
+          for (final row in items)
+            JournalRow(
+              "${remaining.contains(row) ? '' : '✓ '}${row['exercise']}",
+              selected: row['id'] == activeId,
+              onPressed: () => Navigator.pop(sheet, () {
+                activeId = row['id'];
+                savePlan();
+              }),
+            ),
+          const Divider(),
+          JournalRow(
+            'Change routine',
+            icon: Icons.list_alt,
+            onPressed: () => Navigator.pop(sheet, chooseRoutine),
+          ),
+        ],
+      ),
+    );
+    if (mounted) chosen?.call();
+  }
+
+  Future<void> swap(Json item) async {
+    final result = await chooseSwap(context, item, equipment, busy, (value) {
+      busy = value;
+      savePlan();
+    });
+    if (result != null && mounted) updateItem(result);
+  }
+
   Timer? debounce;
   late final StreamSubscription<QuerySnapshot<Fields>> pendingSubscription;
 
@@ -521,9 +558,11 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
       );
     }
     final current = active;
-    final remaining = remainingItems(items, annotations);
     final next = suggestNext(
-      remaining.where((row) => row['id'] != activeId).toList(),
+      remainingItems(
+        items,
+        annotations,
+      ).where((row) => row['id'] != activeId).toList(),
       current?['station'] ?? '',
       busy,
     );
@@ -544,46 +583,6 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
         ),
       ],
     );
-    final actions = [
-      TextButton(
-        onPressed: () async {
-          final chosen = await showJournalSheet<String>(
-            context,
-            title: 'Routine',
-            builder: (sheet) => Column(
-              children: [
-                for (final row in items)
-                  JournalRow(
-                    "${remaining.contains(row) ? '' : '✓ '}${row['exercise']}",
-                    selected: row['id'] == activeId,
-                    onPressed: () => Navigator.pop(sheet, row['id']),
-                  ),
-              ],
-            ),
-          );
-          if (mounted && chosen != null) {
-            activeId = chosen;
-            savePlan();
-          }
-        },
-        child: Text(
-          'Routine · ${items.indexOf(current ?? {}) + 1} of ${items.length}',
-        ),
-      ),
-      if (current != null)
-        TextButton(
-          onPressed: () async {
-            final result = await chooseSwap(context, current, equipment, busy, (
-              value,
-            ) {
-              busy = value;
-              savePlan();
-            });
-            if (result != null && mounted) updateItem(result);
-          },
-          child: const Text('Swap exercise'),
-        ),
-    ];
     return RestTimer(
       key: ValueKey(sessionId),
       owner: widget.store.localKey,
@@ -593,28 +592,26 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
         restStatus = value;
         updates?.refresh();
       },
-      builder: (controls, countdown, complete) => TodayEditor(
+      builder: (rest) => TodayEditor(
         note: note,
         onChanged: change,
-        onRoutine: chooseRoutine,
+        onRoutine: current == null ? chooseRoutine : openRoutine,
         onContext: addContext,
-        status: SyncStatus(pending: pending, edit: note.text),
+        status: (brief) =>
+            SyncStatus(pending: pending, edit: note.text, brief: brief),
         onFinish: !confirming && note.text.trim().isNotEmpty
             ? confirmFinish
             : null,
         exercise: current?['exercise'],
-        next: next == null
+        position: current == null
             ? null
-            : TextButton(
-                onPressed: () {
-                  activeId = next['id'];
-                  savePlan();
-                },
-                child: Text("Next · ${next['exercise']}"),
-              ),
-        controls: controls,
-        countdown: countdown,
-        restComplete: complete,
+            : '${items.indexOf(current) + 1} of ${items.length}',
+        next: next?['exercise'],
+        onNext: () {
+          activeId = next!['id'];
+          savePlan();
+        },
+        rest: rest,
         target: cursor < targets.length ? targetsText([targets[cursor]]) : null,
         guidance: current == null
             ? null
@@ -630,8 +627,8 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
                       {...d.data(), 'id': d.id},
                   ],
                   onChange: updateItem,
-                  actions: actions,
-                  resting: countdown != null,
+                  onSwap: () => swap(current),
+                  rest: rest,
                   retry: snapshot.hasError
                       ? () => setState(
                           () =>

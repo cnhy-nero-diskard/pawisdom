@@ -8,8 +8,25 @@ double kilograms(num load, String unit) =>
 String nice(num value) => value == value.roundToDouble()
     ? value.toInt().toString()
     : value.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), '');
-String targetsText(List sets) => sets
-    .map((s) => "${nice(s['weight'])} ${s['unit']} × ${s['reps']}")
+
+/// Runs of successive sets that share a load.
+List<(String load, List<T> sets)> loadRuns<T>(
+  Iterable<T> sets,
+  String Function(T) load,
+) {
+  final runs = <(String, List<T>)>[];
+  for (final set in sets) {
+    if (runs.isEmpty || runs.last.$1 != load(set)) runs.add((load(set), []));
+    runs.last.$2.add(set);
+  }
+  return runs;
+}
+
+String loadText(dynamic s) => "${nice(s['weight'])} ${s['unit']}";
+
+/// Writes a shared load once, as in `10 kg × 12, 12, 10`.
+String targetsText(List sets) => loadRuns(sets, loadText)
+    .map((r) => "${r.$1} × ${r.$2.map((s) => s['reps']).join(', ')}")
     .join('  ·  ');
 
 List<Json> comparableResults(List<Json> records, Json item) {

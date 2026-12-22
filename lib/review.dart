@@ -2,14 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import 'journal_components.dart';
 import 'interpretation.dart';
+import 'journal_theme.dart';
 import 'model.dart';
+import 'progress.dart';
 
-String setSummary(Json a) => (a['sets'] as List? ?? [])
-    .map(
-      (s) =>
-          "${s['weight']['value'] ?? '?'} ${s['unit']['value'] ?? '?'} × ${s['reps']['value'] ?? '?'}",
-    )
-    .join('  ·  ');
+String setSummary(Json a) =>
+    loadRuns(
+          a['sets'] as List? ?? [],
+          (s) => "${s['weight']['value'] ?? '?'} ${s['unit']['value'] ?? '?'}",
+        )
+        .map(
+          (r) =>
+              "${r.$1} × ${r.$2.map((s) => s['reps']['value'] ?? '?').join(', ')}",
+        )
+        .join('  ·  ');
 
 Future<Json?> editRules(BuildContext context, Json current) {
   var sets = '${current['sets'] ?? 3}',
@@ -282,7 +288,9 @@ class NoteReading extends StatelessWidget {
                 header: true,
                 child: Text(
                   'Read from your note',
-                  style: theme.textTheme.titleLarge,
+                  style: theme.textTheme.titleLarge!.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
               ),
             ),
@@ -293,15 +301,12 @@ class NoteReading extends StatelessWidget {
             ),
           ],
         ),
-        Text(
-          'How each line counts in your history. Your note stays as written.',
-          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-        ),
         for (final (index, line) in lines.indexed)
           if (entries[line['id']] case final entry?)
             InterpretationRow(
               key: ValueKey(line['id']),
-              source: 'Line ${index + 1} · ${line['text']}',
+              number: index + 1,
+              source: line['text'],
               entry: entry,
               correct: () => correct(line['id']),
               retry: () => retry(line),
@@ -314,72 +319,91 @@ class NoteReading extends StatelessWidget {
 class InterpretationRow extends StatelessWidget {
   const InterpretationRow({
     super.key,
+    required this.number,
     required this.source,
     required this.entry,
     required this.correct,
     required this.retry,
   });
+  final int number;
   final String source;
   final Json entry;
   final VoidCallback correct, retry;
+
   @override
   Widget build(BuildContext context) {
     final a = entry['annotation'] as Json;
+    final state = entry['state'];
     final summary = [
       setSummary(a),
       a['comment'],
       previewText(a),
     ].whereType<String>().where((v) => v.isNotEmpty).join('\n');
+    final questions = List<String>.from(a['review']);
     final theme = Theme.of(context);
+    final roles = JournalRoles.of(context);
+    final quiet = TextStyle(color: theme.colorScheme.onSurfaceVariant);
     return Container(
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsetsDirectional.only(start: 12),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-        border: BorderDirectional(
-          start: BorderSide(color: theme.colorScheme.primary, width: 3),
+        border: Border(
+          bottom: BorderSide(color: roles.divider.withValues(alpha: .4)),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            spacing: 8,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      source,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge!.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      a['exercise']['value'] ?? 'Unresolved exercise',
-                      style: theme.textTheme.titleMedium!.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  a['exercise']['value'] ?? source,
+                  style: theme.textTheme.titleMedium!.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
+              ),
+              Text(
+                state == 'reviewed'
+                    ? 'Line $number · Reviewed'
+                    : 'Line $number',
+                semanticsLabel: 'Line $number, $source',
+                style: theme.textTheme.bodySmall!.merge(quiet),
               ),
               IconButton(
                 tooltip: 'Correct interpretation',
-                icon: const Icon(Icons.edit_outlined),
+                icon: const Icon(Icons.edit_outlined, size: 20),
                 onPressed: correct,
               ),
             ],
           ),
-          Text(summary.isEmpty ? 'No sets found in this line' : summary),
-          for (final warning in a['review'])
-            JournalNotice(JournalStatus.warning, warning),
-          if (entry['state'] == 'pending')
-            const JournalNotice(JournalStatus.loading, 'Reading this line'),
-          if (entry['state'] == 'reviewed')
-            const JournalNotice(JournalStatus.success, 'Reviewed'),
-          if (entry['state'] == 'retry')
+          // The first local guess can be wrong, so it waits for the reading.
+          if (state == 'pending')
+            Semantics(liveRegion: true, child: Text('Reading…', style: quiet))
+          else ...[
+            Text(summary.isEmpty ? 'No sets found in this line' : summary),
+            if (questions.isNotEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: roles.warning,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: correct,
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.chevron_right, size: 20),
+                  label: Text(
+                    questions.length == 1
+                        ? questions.first
+                        : '${questions.first} · ${questions.length - 1} more',
+                  ),
+                ),
+              ),
+          ],
+          if (state == 'retry')
             JournalRow(
               'Retry interpretation',
               icon: Icons.refresh,

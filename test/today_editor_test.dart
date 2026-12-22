@@ -34,22 +34,28 @@ final session = <String, dynamic>{
   ),
 };
 
-Widget panel(ValueChanged<Json> change, {VoidCallback? retry}) => PlanPanel(
-  item: const {
+const idle = RestView(start: SizedBox(), length: SizedBox());
+
+Widget panel(
+  ValueChanged<Json> change, {
+  VoidCallback? retry,
+  VoidCallback? onSwap,
+  RestView rest = idle,
+  Json plan = const {},
+}) => PlanPanel(
+  item: {
     'exercise': 'Cable raise',
     'station': 'Tower B',
     'attachment': 'wrist handles',
+    ...plan,
   },
   store: store,
   records: [session],
   gym: const [],
   onChange: change,
   retry: retry,
-  actions: [
-    TextButton(onPressed: () {}, child: const Text('Routine · 3 of 12')),
-    TextButton(onPressed: () {}, child: const Text('Swap exercise')),
-  ],
-  resting: false,
+  onSwap: onSwap ?? () {},
+  rest: rest,
 );
 
 Widget reading(String text) {
@@ -65,6 +71,11 @@ Widget reading(String text) {
     shorthand: () {},
   );
 }
+
+List<Json> sets(int count) => [
+  for (var i = 1; i <= count; i++)
+    {'weight': 10, 'unit': 'kg', 'reps': i == count ? 13 : 12},
+];
 
 /// Today inside the shell, with an idle rest timer.
 Widget today(
@@ -86,15 +97,13 @@ Widget today(
       owner: 'owner',
       session: 'session',
       onStart: () {},
-      builder: (controls, countdown, complete) => TodayEditor(
+      builder: (rest) => TodayEditor(
         note: note,
         onChanged: (_) {},
         onFinish: () {},
         onRoutine: () {},
         onContext: () {},
-        controls: controls,
-        countdown: countdown,
-        restComplete: complete,
+        rest: rest,
         details: details,
       ),
     ),
@@ -124,8 +133,17 @@ void main() {
     );
   });
   tearDown(() => messenger.setMockMethodCallHandler(RestTimer.channel, null));
+  void runRest() => messenger.setMockMethodCallHandler(
+    RestTimer.channel,
+    (_) async => {
+      'deadline': 48000,
+      'seconds': 90,
+      'alerts': true,
+      'exact': true,
+    },
+  );
   for (final mode in Brightness.values) {
-    for (final variant in ['blank', 'long', 'guided']) {
+    for (final variant in ['blank', 'long', 'guided', 'sets', 'rest']) {
       testWidgets('Today ${mode.name} $variant', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = const Size(400, 880);
@@ -137,7 +155,12 @@ void main() {
               : '',
         );
         addTearDown(note.dispose);
-        var guided = variant == 'guided';
+        final planned = variant == 'sets' || variant == 'rest';
+        final plan = planned
+            ? <String, dynamic>{'targets': sets(3), 'cursor': 1}
+            : const <String, dynamic>{};
+        if (variant == 'rest') runRest();
+        var guided = variant == 'guided' || planned;
         await t.pumpWidget(
           MaterialApp(
             debugShowCheckedModeBanner: false,
@@ -151,18 +174,23 @@ void main() {
                 builder: (context, update) => RestTimer(
                   owner: 'owner',
                   session: 'session',
+                  now: () => 0,
                   onStart: () {},
-                  builder: (controls, countdown, complete) => TodayEditor(
+                  builder: (rest) => TodayEditor(
                     note: note,
                     onChanged: (_) => update(() {}),
                     onFinish: note.text.isEmpty ? null : () {},
                     onRoutine: () => update(() => guided = true),
                     onContext: () {},
-                    controls: controls,
-                    countdown: countdown,
-                    restComplete: complete,
+                    rest: rest,
                     exercise: guided ? 'Cable raise' : null,
-                    guidance: guided ? panel((_) {}) : null,
+                    target: planned ? '10 kg × 12' : null,
+                    position: guided ? '3 of 12' : null,
+                    next: guided ? 'Triceps pushdown' : null,
+                    onNext: () {},
+                    guidance: guided
+                        ? panel((_) {}, rest: rest, plan: plan)
+                        : null,
                     details: reading(note.text),
                   ),
                 ),
@@ -191,7 +219,9 @@ void main() {
               .hitTestable(at: Alignment.topLeft + const Alignment(.1, .2)),
           findsOneWidget,
         );
-        if (guided) {
+        if (planned) {
+          expect(find.text('Last set was hard').hitTestable(), findsOneWidget);
+        } else if (guided) {
           expect(find.text('Accept target').hitTestable(), findsOneWidget);
           expect(find.text('Repeat last time').hitTestable(), findsOneWidget);
           expect(
@@ -222,6 +252,7 @@ void main() {
       MaterialApp(
         theme: journalTheme(Brightness.light),
         home: Scaffold(
+          backgroundColor: JournalRoles.light.header,
           body: StatefulBuilder(
             builder: (context, update) => panel(
               (value) => selection = value,
@@ -233,9 +264,11 @@ void main() {
     );
     await t.tap(find.text('History unavailable · Retry'));
     await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Exercise options'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Last time'));
     await t.pumpAndSettle();
-    expect(find.textContaining('10 kg × 12'), findsWidgets);
+    expect(find.text('10 kg × 12, 12, 12'), findsOneWidget);
     Navigator.pop(t.element(find.byType(BottomSheet)));
     await t.pumpAndSettle();
     expect(selection, isNull);
@@ -273,7 +306,7 @@ void main() {
     addTearDown(note.dispose);
     await t.pumpWidget(today(note));
     await t.pumpAndSettle();
-    final bar = find.text('Training context');
+    final bar = find.byTooltip('Training context');
     final before = t.getTopLeft(bar);
     for (final count in [1, 13, 40]) {
       await t.enterText(
@@ -418,5 +451,180 @@ void main() {
     await t.tap(field);
     await t.pumpAndSettle();
     expect(t.testTextInput.isVisible, isTrue);
+  });
+
+  testWidgets('the note stays still as rest starts and ends', (t) async {
+    phone(t);
+    final note = TextEditingController(text: 'Row');
+    addTearDown(note.dispose);
+    final resting = ValueNotifier(false);
+    addTearDown(resting.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: resting,
+            builder: (context, value, _) {
+              final rest = value
+                  ? RestView(
+                      countdown: '0:48',
+                      left: .5,
+                      start: const SizedBox(),
+                      length: TextButton(
+                        onPressed: () {},
+                        child: const Text('Rest length 1:30'),
+                      ),
+                    )
+                  : idle;
+              return TodayEditor(
+                note: note,
+                onChanged: (_) {},
+                onFinish: () {},
+                onRoutine: () {},
+                onContext: () {},
+                rest: rest,
+                exercise: 'Cable raise',
+                guidance: panel(
+                  (_) {},
+                  rest: rest,
+                  plan: {'targets': sets(3), 'cursor': 1},
+                ),
+                details: const SizedBox(),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final field = find.byType(TextField);
+    final before = t.getTopLeft(field);
+    expect(find.text('Last time 12, 12, 12'), findsOneWidget);
+    resting.value = true;
+    await t.pumpAndSettle();
+    expect(find.text('0:48'), findsOneWidget);
+    expect(find.text('Planned · set 2 of 3'), findsOneWidget);
+    expect(find.text('Last set was hard').hitTestable(), findsOneWidget);
+    expect(t.getTopLeft(field), before);
+    resting.value = false;
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(field), before);
+  });
+
+  testWidgets('a long plan keeps the current set in view', (t) async {
+    phone(t);
+    final cursor = ValueNotifier(0);
+    addTearDown(cursor.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: cursor,
+            builder: (context, value, _) =>
+                PlannedSets(sets(10), cursor: value),
+          ),
+        ),
+      ),
+    );
+    final last = find.text('Set 10 · 10 kg');
+    expect(last.hitTestable(), findsNothing);
+    cursor.value = 9;
+    await t.pumpAndSettle();
+    expect(last.hitTestable(), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Set 10 of 10, planned 10 kg × 13, current'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the exercise menu swaps and replaces targets', (t) async {
+    phone(t);
+    var swaps = 0;
+    Json? changed;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Scaffold(
+          body: panel(
+            (value) => changed = value,
+            onSwap: () => swaps++,
+            plan: {'targets': sets(3), 'cursor': 3},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('All planned sets reached'), findsOneWidget);
+    Future<void> choose(String label) async {
+      await t.tap(find.byTooltip('Exercise options'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+
+    await choose('Swap exercise');
+    expect(swaps, 1);
+    await choose('Enter starting targets');
+    await t.enterText(find.byType(TextField), '20 kg x 8');
+    await t.tap(find.text('Use starting targets'));
+    await t.pumpAndSettle();
+    expect((changed!['targets'] as List).single['reps'], 8);
+  });
+
+  testWidgets('a guided rest fits a narrow screen with large text', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 680);
+    addTearDown(t.view.reset);
+    final note = TextEditingController();
+    addTearDown(note.dispose);
+    for (final countdown in [null, '1:48']) {
+      final rest = RestView(
+        countdown: countdown,
+        left: .5,
+        start: const FilledButton(onPressed: null, child: Text('Rest')),
+        length: TextButton(
+          onPressed: () {},
+          child: const Text('Rest length 1:30'),
+        ),
+      );
+      for (final plan in [
+        const <String, dynamic>{},
+        {'targets': sets(3), 'cursor': 1, 'hardProposal': true},
+        {'targets': sets(3), 'cursor': 1},
+      ]) {
+        await t.pumpWidget(
+          MaterialApp(
+            theme: journalTheme(Brightness.light),
+            home: MediaQuery(
+              data: MediaQueryData.fromView(t.view)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: Scaffold(
+                body: TodayEditor(
+                  note: note,
+                  onChanged: (_) {},
+                  onFinish: () {},
+                  onRoutine: () {},
+                  onContext: () {},
+                  rest: rest,
+                  exercise: 'Single-arm cable lateral raise',
+                  position: '10 of 12',
+                  next: 'Triceps pushdown with rope',
+                  onNext: () {},
+                  guidance: panel((_) {}, rest: rest, plan: plan),
+                  details: const SizedBox(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.text('Finish').hitTestable(), findsOneWidget);
+        if (countdown == null) {
+          expect(find.text('Rest').hitTestable(), findsOneWidget);
+        }
+      }
+    }
   });
 }
