@@ -15,6 +15,11 @@ Today SHALL show an editable workout note without requiring a routine. In a guid
 - **THEN** the active exercise, its next target or missing evidence, and any pending proposal with its reason appear above the note
 - **AND** the other exercises, swaps, previous sets and starting targets remain reachable
 
+#### Scenario: See the whole plan
+- **WHEN** an exercise has planned targets and no rest is running
+- **THEN** each planned set appears with its weight and reps, and the current set is marked
+- **AND** a plan too long for the screen keeps the current set in view
+
 #### Scenario: Space around the first line
 - **WHEN** the note is blank or holds one line
 - **THEN** the caret and the first line do not overlap the note's title
@@ -23,6 +28,7 @@ Today SHALL show an editable workout note without requiring a routine. In a guid
 - **WHEN** a user starts rest with another planned set
 - **THEN** the remaining time is the most prominent element, with the next target beside it labeled as planned
 - **AND** the note stays editable
+- **AND** at the default text size, starting or ending rest does not move the note
 
 ### Requirement: Uninterrupted typing
 While the keyboard is open, Today SHALL keep the insertion point visible, collapse the training header to a single line and hide bottom navigation. The collapsed header SHALL keep Finish, the active exercise when present and, during rest, the remaining time and next target. Closing the keyboard SHALL restore the full layout without changing the session.
@@ -55,7 +61,7 @@ With the keyboard closed, Today SHALL keep Finish in the header and Rest docked 
 - **AND** Finish opens the timed confirmation with Continue workout as the default
 
 ### Requirement: Steady note tools
-Training context and the sync status SHALL keep a fixed position while the note grows. The sync status SHALL appear only when a save stays unsynced, and SHALL NOT move other content. Each interpretation SHALL identify the note line it was read from.
+Training context and the sync status SHALL keep a fixed position while the note grows. The sync status SHALL appear only when a save stays unsynced, and SHALL NOT move other content. Each interpretation SHALL identify the note line it was read from, SHALL NOT show values while that line is still being read, and SHALL show at most one question at a time.
 
 #### Scenario: Type while online
 - **WHEN** a user types and each edit syncs within a few seconds
@@ -64,7 +70,13 @@ Training context and the sync status SHALL keep a fixed position while the note 
 
 #### Scenario: Match an interpretation to its line
 - **WHEN** a note has several lines with interpretations
-- **THEN** each interpretation shows the number and text of its line
+- **THEN** each interpretation shows the number of its line
+- **AND** a line without a recognized exercise shows its own text
+
+#### Scenario: Several fields need review
+- **WHEN** an interpretation has more than one field to review
+- **THEN** it shows the first question and how many more there are
+- **AND** tapping the question opens the correction
 
 ## MODIFIED Requirements
 

@@ -36,6 +36,12 @@ that the studies don't show. Where they differ, the
 button, a fixed bar for Training context and the sync status, and
 interpretations labeled with their note line.
 
+Later that day the owner compared three layouts with that build and chose
+"One focus" for guided workouts. The exercise replaces the wordmark, planned
+sets appear as cells, and the rest countdown takes the cells' place. Training
+context and Rest share one bar. The goldens show it with a proposal, with
+planned sets and during rest.
+
 ## Surfaces
 
 | Entry path | Build mode | States | Overlays | Source file | Owning change | Reference | Evidence |
