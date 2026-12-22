@@ -31,6 +31,7 @@ void main() {
     'import, choose a station, rest, log actual sets and revisit recovery',
     (t) async {
       await connectEmulators();
+      await FirebaseAuth.instance.signOut();
       final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
       final store = JournalStore(user.uid);
       await store.owner.collection('settings').doc('gym').set({
@@ -69,14 +70,25 @@ void main() {
       );
       await t.pumpAndSettle();
       Future<void> press(Finder f, {double delta = 220}) async {
-        if (f.evaluate().isEmpty) {
-          await t.scrollUntilVisible(
-            f,
-            delta,
-            scrollable: find.byType(Scrollable).hitTestable().first,
-          );
-        }
-        await t.ensureVisible(f.first);
+        // A scroll takes effect on the next frame and ignores taps while it
+        // runs, and a keyboard that opens late can push the target back out of
+        // view. Bring the target into view until it can take the one tap.
+        bool ready() =>
+            f.evaluate().isNotEmpty &&
+            f.first.hitTestable().evaluate().isNotEmpty;
+        final clock = Stopwatch()..start();
+        do {
+          if (f.evaluate().isEmpty) {
+            await t.scrollUntilVisible(
+              f,
+              delta,
+              scrollable: find.byType(Scrollable).hitTestable().first,
+            );
+          }
+          await t.ensureVisible(f.first);
+          await t.pumpAndSettle();
+        } while (!ready() && clock.elapsed < const Duration(seconds: 10));
+        expect(ready(), isTrue, reason: '$f cannot be tapped');
         await t.tap(f.first);
         await t.pumpAndSettle();
       }
@@ -271,6 +283,7 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       await tab('History');
       await text('Cable row 10kg 9x8rps');
+      await waitForText(t, 'Read from your note');
       expect(find.textContaining('10 kg × 9'), findsWidgets);
       await text('Add recovery note');
       await t.enterText(find.byType(TextField).last, 'Soreness the next day');

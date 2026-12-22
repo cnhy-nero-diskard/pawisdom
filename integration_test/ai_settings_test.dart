@@ -16,6 +16,7 @@ void main() {
     t,
   ) async {
     await connectEmulators();
+    await FirebaseAuth.instance.signOut();
     final owner = (await FirebaseAuth.instance.signInAnonymously()).user!;
     var check = KeyCheck.accepted;
     final checked = <String>[];

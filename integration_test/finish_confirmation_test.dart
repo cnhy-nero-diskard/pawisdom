@@ -17,6 +17,7 @@ void main() {
     t,
   ) async {
     await connectEmulators();
+    await FirebaseAuth.instance.signOut();
     final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
     final store = JournalStore(user.uid);
     const server = GetOptions(source: Source.server);

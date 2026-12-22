@@ -15,6 +15,7 @@ void main() {
     'imports permitted device records and preserves manual logging without access',
     (t) async {
       await connectEmulators();
+      await FirebaseAuth.instance.signOut();
       final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
       final store = JournalStore(user.uid);
       final connection = ConnectedWorkouts(store);

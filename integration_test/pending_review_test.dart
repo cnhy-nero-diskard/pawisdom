@@ -37,6 +37,7 @@ void main() {
     'resumes an offline finished interpretation when the journal reopens',
     (t) async {
       await connectEmulators();
+      await FirebaseAuth.instance.signOut();
       final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
       final store = JournalStore(user.uid);
       final session = store.sessions.doc();

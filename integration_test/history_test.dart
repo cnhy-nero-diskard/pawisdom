@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'wait_for_text.dart';
+
 Widget history(JournalStore store) => StreamBuilder(
   key: UniqueKey(),
   stream: sessionRecords(store),
@@ -48,7 +50,7 @@ void main() {
         expect(find.text('$name private note'), findsOneWidget);
         await t.tap(find.text('$name private note'));
         await t.pumpAndSettle();
-        expect(find.text('Undated · Historical note'), findsOneWidget);
+        await waitForText(t, 'Undated · Historical note');
         expect(find.text('Source session 1'), findsOneWidget);
         await t.pageBack();
         await t.pumpAndSettle();
