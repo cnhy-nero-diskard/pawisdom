@@ -1,0 +1,43 @@
+@Tags(['golden'])
+library;
+
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pawisdom/session_records.dart';
+
+import 'journal_harness.dart';
+import 'records_harness.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadJournalFonts);
+  Future<void> capture(String name) => expectLater(
+    find.byType(MaterialApp),
+    matchesGoldenFile('goldens/journal/$name.png'),
+  );
+
+  for (final mode in Brightness.values) {
+    for (final (state, records)
+        in <(String, Stream<List<SessionRecord>> Function())>[
+          ('mixed', () => Stream.value(mixedRecords())),
+          ('long', () => Stream.value(longRecords(400))),
+          ('empty', () => Stream.value([])),
+          ('failed', () => Stream.error('unavailable')),
+          ('loading', () => StreamController<List<SessionRecord>>().stream),
+        ]) {
+      testWidgets('history ${mode.name} $state', (t) async {
+        await openShell(
+          t,
+          records,
+          tab: 'History',
+          brightness: mode,
+          settle: state != 'loading',
+        );
+        if (state == 'loading') await t.pump(const Duration(milliseconds: 500));
+        await capture('history-${mode.name}-$state');
+      });
+    }
+  }
+}

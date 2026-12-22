@@ -170,6 +170,156 @@ class JournalSourceRow extends StatelessWidget {
       JournalRow('$source · $detail', onPressed: onPressed);
 }
 
+/// Names a section of a scrolling page.
+class JournalHeading extends StatelessWidget {
+  const JournalHeading(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 20, bottom: 8),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleLarge!
+            .copyWith(color: Theme.of(context).colorScheme.primary),
+      ),
+    ),
+  );
+}
+
+/// A record, result or group. Set [expanded] when it shows more in place
+/// instead of opening another page.
+class JournalEntry extends StatelessWidget {
+  const JournalEntry(
+    this.title, {
+    super.key,
+    required this.onPressed,
+    this.detail = '',
+    this.icon,
+    this.badge,
+    this.badgeLabel,
+    this.expanded,
+    this.inset = false,
+  });
+  final String title, detail;
+  final IconData? icon;
+
+  /// A short result beside the title, and how a screen reader names it.
+  final String? badge, badgeLabel;
+  final bool? expanded;
+  final bool inset;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = JournalRoles.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      margin: EdgeInsetsDirectional.only(start: inset ? 16 : 0),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: r.divider.withValues(alpha: .4))),
+      ),
+      child: MergeSemantics(
+        child: Semantics(
+          expanded: expanded,
+          child: TextButton(
+            onPressed: onPressed,
+            style: _style(context).copyWith(
+              minimumSize: const WidgetStatePropertyAll(Size(48, 64)),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(vertical: 8),
+              ),
+              foregroundColor: WidgetStatePropertyAll(r.ink),
+              shape: const WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(8)),
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                if (icon != null) ...[
+                  Container(
+                    decoration: BoxDecoration(
+                      color: r.accent,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.all(8),
+                    child: Icon(icon, size: 24, color: r.onAccent),
+                  ),
+                  const SizedBox(width: 16),
+                ],
+                Expanded(
+                  // A badge that doesn't fit beside the title moves below it.
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyLarge!.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (detail.isNotEmpty)
+                            Text(
+                              detail,
+                              style: text.bodyMedium!.copyWith(
+                                fontSize: 14,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (badge case final badge?)
+                        Container(
+                          decoration: BoxDecoration(
+                            color: r.accent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            badge,
+                            semanticsLabel: badgeLabel,
+                            style: text.bodyMedium!.copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: r.onAccent,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(switch (expanded) {
+                  null => Icons.chevron_right,
+                  true => Icons.expand_less,
+                  false => Icons.expand_more,
+                }, size: 24),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class JournalMetric extends StatelessWidget {
   const JournalMetric(this.value, this.unit, {super.key});
   final String value, unit;

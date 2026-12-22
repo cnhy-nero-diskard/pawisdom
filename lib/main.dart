@@ -166,7 +166,6 @@ class JournalHome extends StatefulWidget {
 
 class _JournalHomeState extends State<JournalHome> {
   late final store = JournalStore(widget.uid, generation: widget.generation);
-  late final records = sessionRecords(store);
   late final connection = ConnectedWorkouts(store);
 
   @override
@@ -184,7 +183,7 @@ class _JournalHomeState extends State<JournalHome> {
       onGenerateRoute: (_) => MaterialPageRoute(
         builder: (_) => JournalShell(
           store: store,
-          records: records,
+          records: () => sessionRecords(store),
           refresh: connection.refresh,
           today: LiveNote(store: store),
           profile: Profile(store: store, connection: connection),

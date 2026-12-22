@@ -91,7 +91,7 @@ Widget today(
   ),
   home: JournalShell(
     store: store,
-    records: Stream.value([]),
+    records: () => Stream.value([]),
     refresh: () {},
     profile: const SizedBox(),
     today: RestTimer(
@@ -168,7 +168,7 @@ void main() {
             theme: journalTheme(mode),
             home: JournalShell(
               store: store,
-              records: Stream.value([]),
+              records: () => Stream.value([]),
               refresh: () {},
               profile: const SizedBox(),
               today: StatefulBuilder(

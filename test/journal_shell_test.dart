@@ -28,7 +28,7 @@ void main() {
                 today: TextField(focusNode: focus),
                 profile: const Text('My settings'),
                 store: _Store(),
-                records: Stream.value([]),
+                records: () => Stream.value([]),
                 refresh: () => refreshes++,
               ),
             ),

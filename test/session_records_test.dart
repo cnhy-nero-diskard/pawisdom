@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/history.dart';
 import 'package:pawisdom/journal_store.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:pawisdom/session_records.dart';
 
 class _Store extends Fake implements JournalStore {}
@@ -42,9 +43,11 @@ void main() {
       ]);
       await t.pumpWidget(
         MaterialApp(
+          theme: journalTheme(Brightness.light),
           home: Scaffold(
             body: History(
               onToday: () {},
+              onRetry: () {},
               store: _Store(),
               snapshot: AsyncSnapshot.withData(ConnectionState.active, records),
             ),

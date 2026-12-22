@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'guidance.dart';
 import 'history.dart';
 import 'interpretation.dart';
+import 'journal_components.dart';
 import 'journal_store.dart';
 import 'progress.dart';
 
@@ -41,7 +42,11 @@ class HistoryProgress extends StatelessWidget {
           (setup, results),
     ];
     if (readings.isEmpty && lifts.isEmpty) {
-      return EmptyRecords(progress: true, onToday: onToday);
+      return RecordsNotice(
+        JournalStatus.empty,
+        progress: true,
+        onPressed: onToday,
+      );
     }
     void open(String id) => Navigator.push(
       context,

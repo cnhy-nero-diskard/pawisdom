@@ -19,104 +19,193 @@ String dateLabel(dynamic timestamp) {
   return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 
+/// The full date, or Undated.
+String dayLabel(BuildContext context, dynamic timestamp) =>
+    timestamp is Timestamp
+    ? MaterialLocalizations.of(context).formatFullDate(timestamp.toDate())
+    : 'Undated';
+
+/// The date with its month shortened, or Undated.
+String shortDay(BuildContext context, dynamic timestamp) =>
+    timestamp is Timestamp
+    ? MaterialLocalizations.of(context).formatShortDate(timestamp.toDate())
+    : 'Undated';
+
+String recordTitle(Json data) => data['kind'] == 'weight'
+    ? '${data['weight']} ${data['unit']}'
+    : data['label'] ?? data['original'] ?? 'Workout';
+
 class History extends StatelessWidget {
   const History({
     super.key,
     required this.store,
     required this.snapshot,
     required this.onToday,
+    required this.onRetry,
     this.progress = false,
   });
-  final VoidCallback onToday;
+  final VoidCallback onToday, onRetry;
   final bool progress;
   final AsyncSnapshot<List<SessionRecord>> snapshot;
   final JournalStore store;
 
   @override
   Widget build(BuildContext context) {
-    if (snapshot.hasError) {
-      return Center(
-        child: Text(
-          progress ? 'Unable to load progress.' : 'Unable to load history.',
-        ),
+    // While a retry waits, the snapshot still holds the last error.
+    final waiting = snapshot.connectionState == ConnectionState.waiting;
+    if (snapshot.hasError && !waiting) {
+      return RecordsNotice(
+        JournalStatus.error,
+        progress: progress,
+        onPressed: onRetry,
       );
     }
     if (!snapshot.hasData) {
-      return const Center(child: CircularProgressIndicator());
+      return RecordsNotice(JournalStatus.loading, progress: progress);
     }
     final docs = snapshot.requireData;
     if (docs.isEmpty) {
-      return EmptyRecords(progress: progress, onToday: onToday);
+      return RecordsNotice(
+        JournalStatus.empty,
+        progress: progress,
+        onPressed: onToday,
+      );
     }
-    return ListView(
-      key: PageStorageKey(progress ? 'progress' : 'history'),
-      primary: false,
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (progress)
+    if (progress) {
+      return ListView(
+        key: const PageStorageKey('progress'),
+        primary: false,
+        padding: const EdgeInsets.all(16),
+        children: [
           HistoryProgress(
             store: store,
             onToday: onToday,
             records: [for (final d in docs) d.data],
-          )
-        else
-          for (final doc in docs)
-            ListTile(
-              title: Text(
-                doc.data['label'] ?? doc.data['original'] ?? 'Workout',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                "${dateLabel(doc.data['date'])} · ${doc.data['source']}${doc.pending ? ' · waiting to sync' : ''}",
-              ),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      SessionDetail(store: store, id: doc.data['id']),
-                ),
-              ),
+          ),
+        ],
+      );
+    }
+    // Day headings and records in one flat list, so only visible rows build.
+    final rows = <Object>[];
+    DateTime? day;
+    for (final doc in docs) {
+      final date = doc.data['date'];
+      final next = date is Timestamp ? DateUtils.dateOnly(date.toDate()) : null;
+      if (rows.isEmpty || next != day) rows.add(dayLabel(context, date));
+      day = next;
+      rows.add(doc);
+    }
+    return ListView.builder(
+      key: const PageStorageKey('history'),
+      primary: false,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      itemCount: rows.length,
+      itemBuilder: (context, index) => switch (rows[index]) {
+        final SessionRecord record => TimelineEntry(
+          record,
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  SessionDetail(store: store, id: record.data['id']),
             ),
-      ],
+          ),
+        ),
+        final heading => JournalHeading('$heading'),
+      },
     );
   }
 }
 
-class EmptyRecords extends StatelessWidget {
-  const EmptyRecords({
-    super.key,
-    required this.progress,
-    required this.onToday,
-  });
-  final bool progress;
-  final VoidCallback onToday;
+class TimelineEntry extends StatelessWidget {
+  const TimelineEntry(this.record, {super.key, required this.onPressed});
+  final SessionRecord record;
+  final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
-    child: Column(
-      children: [
-        CircleAvatar(
-          radius: 36,
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Icon(progress ? Icons.bar_chart : Icons.schedule, size: 36),
-        ),
-        const SizedBox(height: 16),
-        DefaultTextStyle.merge(
-          textAlign: TextAlign.center,
-          child: JournalNotice(
-            JournalStatus.empty,
-            progress
-                ? 'Add weigh-ins or log sets with weights and reps to track changes over time.'
-                : 'Finish a workout on Today to see it here.',
+  Widget build(BuildContext context) {
+    final data = record.data;
+    return JournalEntry(
+      recordTitle(data),
+      icon: switch (data['kind']) {
+        'weight' => Icons.monitor_weight_outlined,
+        'recovery' => Icons.sticky_note_2_outlined,
+        'connected' || 'activity' => Icons.directions_run,
+        _ => Icons.fitness_center,
+      },
+      detail: [
+        data['source'],
+        if (data['durationSeconds'] case final num seconds)
+          '${(seconds / 60).round()} min',
+        if (record.pending) 'waiting to sync',
+      ].whereType<String>().join(' · '),
+      onPressed: onPressed,
+    );
+  }
+}
+
+/// Fills a destination while its records load, are missing or can't be read.
+class RecordsNotice extends StatelessWidget {
+  const RecordsNotice(
+    this.status, {
+    super.key,
+    required this.progress,
+    this.onPressed,
+  });
+  final JournalStatus status;
+  final bool progress;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final name = progress ? 'Progress' : 'History';
+    final failed = status == JournalStatus.error;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
+      child: Column(
+        children: [
+          if (status == JournalStatus.loading)
+            const SizedBox.square(
+              dimension: 72,
+              child: CircularProgressIndicator(),
+            )
+          else
+            CircleAvatar(
+              radius: 36,
+              backgroundColor: scheme.primaryContainer,
+              foregroundColor: scheme.onPrimaryContainer,
+              child: Icon(
+                failed
+                    ? Icons.cloud_off_outlined
+                    : progress
+                    ? Icons.bar_chart
+                    : Icons.schedule,
+                size: 36,
+              ),
+            ),
+          const SizedBox(height: 16),
+          DefaultTextStyle.merge(
+            textAlign: TextAlign.center,
+            child: JournalNotice(status, switch (status) {
+              JournalStatus.loading => name,
+              JournalStatus.error =>
+                '$name could not be loaded. Check your connection, then try again.',
+              _ when progress => 'Add weigh-ins or log sets with weights and reps to track changes over time.',
+              _ => 'Finish a workout on Today to see it here.',
+            }),
           ),
-        ),
-        const SizedBox(height: 24),
-        FilledButton(onPressed: onToday, child: const Text('Go to Today')),
-      ],
-    ),
-  );
+          if (onPressed != null) ...[
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: onPressed,
+              child: Text(failed ? 'Retry' : 'Go to Today'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class SessionDetail extends StatelessWidget {

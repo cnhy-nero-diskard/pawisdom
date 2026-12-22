@@ -6,7 +6,7 @@
 
 ## 2. History
 
-- [ ] 2.1 Build the lazy timeline grouped by day with an Undated section, using source and sync labels and the loading, empty and failed notices with Retry. Verify with history tests and golden cases for mixed activities, undated records, loading, empty, a failed read with retry, and a long timeline in both themes.
+- [x] 2.1 Build the lazy timeline grouped by day with an Undated section, using source and sync labels and the loading, empty and failed notices with Retry. Verify with history tests and golden cases for mixed activities, undated records, loading, empty, a failed read with retry, and a long timeline in both themes.
 - [ ] 2.2 Restyle record detail: original note or paste, interpretation review, recovery notes, heart detail, relabel and removal. Verify with history tests that the source is kept, cancel leaves the record unchanged, and back returns to the original scroll position.
 
 ## 3. Progress

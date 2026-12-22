@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/connection/services.dart';
+import 'package:pawisdom/journal_components.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/journal_theme.dart';
 import 'package:pawisdom/main.dart';
@@ -54,7 +55,12 @@ void main() {
             .pixels;
         final before = offset();
         expect(before, greaterThan(0));
-        await t.tap(find.byType(ListTile).hitTestable().first);
+        await t.tap(
+          find
+              .byType(name == 'History' ? JournalEntry : ListTile)
+              .hitTestable()
+              .first,
+        );
         await t.pumpAndSettle();
         expect(find.text('Record detail'), findsOneWidget);
         await t.pageBack();
