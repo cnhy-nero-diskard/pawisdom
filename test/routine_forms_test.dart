@@ -96,4 +96,53 @@ void main() {
     expect(row['attachment'], 'rope');
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('a saved routine lists its exercises on separate lines', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(320, 680));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    var taps = 0;
+    Future<void> show(int count) => t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: MediaQuery(
+          data: MediaQueryData.fromView(t.view)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: RoutineCard(
+                name: 'Push day',
+                items: [
+                  for (var i = 1; i <= count; i++)
+                    {
+                      'exercise': 'Exercise $i',
+                      'station': i == 1 ? 'Tower B' : '',
+                    },
+                ],
+                icon: Icons.chevron_right,
+                onTap: () => taps++,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await show(12);
+    expect(find.text('12 exercises'), findsOneWidget);
+    expect(find.text('Tower B'), findsOneWidget);
+    expect(
+      t.getTopLeft(find.text('Exercise 2')).dy,
+      greaterThan(t.getBottomLeft(find.text('Exercise 1')).dy),
+    );
+    expect(find.text('Exercise 5'), findsNothing);
+    expect(find.text('+ 8 more'), findsOneWidget);
+    await t.tap(find.text('Push day'));
+    expect(taps, 1);
+    // One hidden exercise is shown instead of counted.
+    await show(5);
+    expect(find.text('Exercise 5'), findsOneWidget);
+    expect(find.textContaining('more'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
 }

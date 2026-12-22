@@ -24,6 +24,7 @@ class RoutineEditor extends StatefulWidget {
 
 class _RoutineEditorState extends State<RoutineEditor> {
   final paste = TextEditingController(), name = TextEditingController();
+  final scroll = ScrollController();
   List<Json> rows = [];
   DocumentReference<Fields>? editing;
   String? error;
@@ -32,6 +33,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
   void dispose() {
     paste.dispose();
     name.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
@@ -42,6 +44,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.browse ? 'Routines' : 'Choose routine')),
     body: ListView(
+      controller: scroll,
       padding: const EdgeInsets.all(16),
       children: [
         if (error != null) JournalNotice(JournalStatus.error, error!),
@@ -125,18 +128,12 @@ class _RoutineEditorState extends State<RoutineEditor> {
           builder: (context, snapshot) => Column(
             children: [
               for (final doc in snapshot.data?.docs ?? [])
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    widget.browse ? Icons.edit_outlined : Icons.list_alt,
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  title: Text(doc.data()['name']),
-                  subtitle: Text(
-                    (doc.data()['items'] as List)
-                        .map((i) => i['exercise'])
-                        .join(' · '),
-                  ),
+                RoutineCard(
+                  name: doc.data()['name'],
+                  items: List<Json>.from(doc.data()['items']),
+                  icon: widget.browse
+                      ? Icons.edit_outlined
+                      : Icons.chevron_right,
                   onTap: () {
                     final data = doc.data();
                     final items = List<Json>.from(data['items']);
@@ -150,6 +147,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
                           {...item, 'id': library.doc().id},
                       ];
                     });
+                    // The editor is above the list of saved routines.
+                    scroll.jumpTo(0);
                   },
                 ),
             ],
@@ -158,6 +157,113 @@ class _RoutineEditorState extends State<RoutineEditor> {
       ],
     ),
   );
+}
+
+/// A saved routine, with its first exercises on a line each.
+class RoutineCard extends StatelessWidget {
+  const RoutineCard({
+    super.key,
+    required this.name,
+    required this.items,
+    required this.icon,
+    required this.onTap,
+  });
+  final String name;
+  final List<Json> items;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  static const preview = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    final quiet = TextStyle(color: theme.colorScheme.onSurfaceVariant);
+    // A last line saying "1 more" would take the room of that exercise.
+    final shown = items.length <= preview + 1 ? items.length : preview;
+    final count = items.length == 1
+        ? '1 exercise'
+        : '${items.length} exercises';
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(top: 12),
+      clipBehavior: Clip.antiAlias,
+      color: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: theme.dividerColor.withValues(alpha: .6)),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: text.titleMedium!.copyWith(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(count, style: text.labelLarge!.merge(quiet)),
+                          ],
+                        ),
+                      ),
+                      Icon(icon, color: theme.colorScheme.primary),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (final item in items.take(shown))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 12,
+                        children: [
+                          Expanded(flex: 3, child: Text(item['exercise'])),
+                          if ((item['station'] ?? '') != '')
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                item['station'],
+                                textAlign: TextAlign.end,
+                                style: quiet,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (shown < items.length)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        '+ ${items.length - shown} more',
+                        style: text.labelLarge!.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class RoutineExercise extends StatelessWidget {

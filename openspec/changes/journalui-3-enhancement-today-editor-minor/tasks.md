@@ -43,6 +43,7 @@
 - [x] 6.3 Put Training context, the sync status and Rest in one bar. Verify that the bar stays put, that Rest hides while typing, and that nothing overflows at 320 dp and 200% text.
 - [x] 6.4 Shorten interpretation rows. Verify that a pending line shows no values, that several questions show as one with a count, and that tapping it opens the correction.
 - [x] 6.5 Update the goldens, the inventory and the integration tests, then run the required checks and the Android suites.
+- [x] 6.6 Show each saved routine as a card with its name, exercise count and first exercises on a line each. Verify in `test/routine_forms_test.dart` that a long routine is shortened with a count, that nothing overflows at 320 dp and 200% text, and that a tap still selects it.
 
 ## Workflow follow-up
 
