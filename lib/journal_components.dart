@@ -197,6 +197,7 @@ class JournalEntry extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.detail = '',
+    this.titleLines,
     this.icon,
     this.badge,
     this.badgeLabel,
@@ -204,6 +205,9 @@ class JournalEntry extends StatelessWidget {
     this.inset = false,
   });
   final String title, detail;
+
+  /// Shortens a long title to this many lines.
+  final int? titleLines;
   final IconData? icon;
 
   /// A short result beside the title, and how a screen reader names it.
@@ -266,8 +270,10 @@ class JournalEntry extends StatelessWidget {
                         children: [
                           Text(
                             title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: titleLines,
+                            overflow: titleLines == null
+                                ? null
+                                : TextOverflow.ellipsis,
                             style: text.bodyLarge!.copyWith(
                               fontWeight: FontWeight.bold,
                             ),

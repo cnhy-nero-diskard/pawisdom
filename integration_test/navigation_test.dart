@@ -42,6 +42,10 @@ void main() {
 
       for (final name in ['Progress', 'History']) {
         await tab(name);
+        if (name == 'Progress') {
+          await t.tap(find.text('30 weigh-ins'));
+          await t.pumpAndSettle();
+        }
         final list = find.byKey(PageStorageKey(name.toLowerCase()));
         await t.drag(list, const Offset(0, -600));
         await t.pumpAndSettle();
@@ -55,12 +59,7 @@ void main() {
             .pixels;
         final before = offset();
         expect(before, greaterThan(0));
-        await t.tap(
-          find
-              .byType(name == 'History' ? JournalEntry : ListTile)
-              .hitTestable()
-              .first,
-        );
+        await t.tap(find.byType(JournalEntry).hitTestable().first);
         await t.pumpAndSettle();
         expect(find.text('Record detail'), findsOneWidget);
         await t.pageBack();

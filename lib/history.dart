@@ -73,18 +73,7 @@ class History extends StatelessWidget {
       );
     }
     if (progress) {
-      return ListView(
-        key: const PageStorageKey('progress'),
-        primary: false,
-        padding: const EdgeInsets.all(16),
-        children: [
-          HistoryProgress(
-            store: store,
-            onToday: onToday,
-            records: [for (final d in docs) d.data],
-          ),
-        ],
-      );
+      return HistoryProgress(store: store, onToday: onToday, records: docs);
     }
     // Day headings and records in one flat list, so only visible rows build.
     final rows = <Object>[];
@@ -128,6 +117,7 @@ class TimelineEntry extends StatelessWidget {
     final data = record.data;
     return JournalEntry(
       recordTitle(data),
+      titleLines: 2,
       icon: switch (data['kind']) {
         'weight' => Icons.monitor_weight_outlined,
         'recovery' => Icons.sticky_note_2_outlined,

@@ -2,6 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:pawisdom/interpretation.dart';
 import 'package:pawisdom/progress.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pawisdom/history_progress.dart';
+import 'package:pawisdom/journal_components.dart';
+
+import 'journal_harness.dart';
+import 'records_harness.dart';
 
 void main() {
   test('requires the same resolved setup and uses only recorded sets for increases', () {
@@ -49,5 +55,198 @@ void main() {
     expect(eased[0], next['targets'][0]);
     expect(eased[1]['reps'], 12);
     expect(eased[2], next['targets'][2]);
+  });
+
+  setUpAll(loadJournalFonts);
+
+  List<Json> sets(num weight, List<int> reps) => [
+    for (final r in reps) {'weight': weight, 'unit': 'kg', 'reps': r},
+  ];
+  String? change(List<Json> current, List<Json> earlier) => changeSummary([
+    {'sets': current},
+    {'sets': earlier},
+  ]);
+
+  test('sums a rep change, and names what reps alone cannot show', () {
+    expect(
+      changeSummary([
+        {
+          'sets': sets(10, [12]),
+        },
+      ]),
+      isNull,
+    );
+    expect(change(sets(10, [13, 12]), sets(10, [12, 12])), '+1 rep');
+    expect(change(sets(10, [13, 13]), sets(10, [12, 12])), '+2 reps');
+    expect(change(sets(10, [11]), sets(10, [12])), '-1 rep');
+    expect(change(sets(10, [13, 11]), sets(10, [12, 12])), 'Mixed reps');
+    expect(change(sets(10, [12]), sets(10, [12])), 'Same reps');
+    expect(change(sets(12.5, [10]), sets(10, [12])), 'New load');
+    // A matching set still counts when another set has a new load.
+    expect(
+      change([
+        ...sets(10, [13]),
+        ...sets(12, [8]),
+      ], sets(10, [12, 12])),
+      '+1 rep',
+    );
+    expect(repChanges(sets(10, [13]), sets(10, [12])), [
+      'Set 1 · +1 rep at 10 kg',
+    ]);
+  });
+
+  test('axis steps are round and enclose the readings', () {
+    List<String> ticks(double low, double high, int steps) => [
+      for (final t in axisTicks(low, high, steps)) t.toStringAsFixed(1),
+    ];
+    expect(ticks(72.4, 73.9, 4), ['72.0', '72.5', '73.0', '73.5', '74.0']);
+    expect(ticks(72.4, 73.9, 2), ['72.0', '73.0', '74.0']);
+    expect(ticks(70, 70, 4), ['69.9', '70.0', '70.1']);
+    expect(ticks(60, 140, 4), ['60.0', '80.0', '100.0', '120.0', '140.0']);
+  });
+
+  test('groups each setup once and leaves out unlike or missing data', () {
+    final lifts = liftingProgress([
+      ...liftNotes(),
+      workout('no weight', 'Cable raise tower C 12rps', day(19)),
+      workout('undated', 'Cable raise tower D 10kg 12rps', null),
+    ]);
+    expect(
+      [
+        for (final lift in lifts)
+          [
+            lift.results.first['station'].toString().toLowerCase(),
+            for (final r in lift.results) r['session'],
+          ],
+      ],
+      [
+        // "Cable tower B" and "Tower B" are the same station.
+        ['tower b', 'lifts-3', 'lifts-2', 'lifts-1'],
+        ['tower a', 'lifts-3', 'lifts-2'],
+      ],
+    );
+    expect(lifts.map((l) => changeSummary(l.results)), ['+1 rep', 'New load']);
+  });
+
+  final store = MemoryStore([...liftNotes(), ...manyWeighIns(8)]);
+  Future<void> openProgress(WidgetTester t) => openShell(
+    t,
+    reads([...liftNotes(), ...manyWeighIns(8)]),
+    tab: 'Progress',
+    store: store,
+    height: 1200,
+  );
+
+  testWidgets('a setup opens its dated results, which open their records', (
+    t,
+  ) async {
+    await openProgress(t);
+    final group = find.widgetWithText(JournalEntry, '+1 rep');
+    expect(find.textContaining('13, 12, 12'), findsNothing);
+    await t.tap(group);
+    await t.pumpAndSettle();
+    expect(find.text('10 kg × 13, 12, 12'), findsOne);
+    expect(find.textContaining('Set 1 · +1 rep at 10 kg'), findsOne);
+    expect(find.textContaining('Set 3 · +2 reps at 10 kg'), findsOne);
+    expect(find.textContaining('40 kg'), findsNothing);
+
+    await t.tap(find.text('10 kg × 12, 12, 10'));
+    await t.pumpAndSettle();
+    expect(find.text('Sunday, December 6, 2026 · Workout note'), findsOne);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('10 kg × 12, 12, 10'), findsOne);
+
+    await t.tap(group);
+    await t.pumpAndSettle();
+    expect(find.text('10 kg × 13, 12, 12'), findsNothing);
+  });
+
+  testWidgets('an open group stays open when new records arrive', (t) async {
+    final records = [...liftNotes(), ...manyWeighIns(2)];
+    Widget page(List<Json> records) => MaterialApp(
+      theme: Theme.of(t.element(find.byType(JournalHeader))).copyWith(),
+      home: Scaffold(
+        body: HistoryProgress(
+          store: store,
+          onToday: () {},
+          records: [for (final r in records) record(r)],
+        ),
+      ),
+    );
+    await openProgress(t);
+    final first = page(records);
+    final next = page([
+      workout('lifts-4', 'Cable raise tower B 10kg 14,12,12rps', day(21)),
+      ...records,
+    ]);
+    await t.pumpWidget(first);
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(JournalEntry, '+1 rep'));
+    await t.pumpAndSettle();
+    await t.pumpWidget(next);
+    await t.pumpAndSettle();
+    expect(find.text('10 kg × 14, 12, 12'), findsOne);
+  });
+
+  testWidgets('a screen reader hears weight, trend and groups in order', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    await openProgress(t);
+    List<String> spoken() => [
+      // An entry merges its title, detail and badge into one node.
+      for (final node in t.semantics.simulatedAccessibilityTraversal().map(
+        (node) => node.getSemanticsData(),
+      ))
+        if (node.label.isNotEmpty)
+          [
+            node.label.replaceAll('\n', ', '),
+            switch (node.flagsCollection.isExpanded.toBoolOrNull()) {
+              true => 'expanded',
+              false => 'collapsed',
+              null => null,
+            },
+          ].nonNulls.join(', '),
+    ];
+    const summary = [
+      'Progress',
+      'Body weight',
+      '72.4 kg',
+      'Latest · Dec 20, 2026',
+      'Body weight trend. Latest 72.4 kg. Range 72.4 kg to 72.84 kg. '
+          'Down 0.44 kg since Dec 6, 2026.',
+    ];
+    const tabs = ['Today', 'History', 'Progress', 'Profile'];
+    expect(spoken(), [
+      ...summary,
+      '8 weigh-ins, Original values and units, collapsed',
+      'Lifting progress',
+      'Cable raise, tower B, Latest change: +1 rep, collapsed',
+      'Cable raise, tower A, Latest change: New load, collapsed',
+      ...tabs,
+    ]);
+
+    await t.tap(find.text('8 weigh-ins'));
+    await t.pumpAndSettle();
+    final weights = spoken();
+    expect(weights.sublist(0, 8), [
+      ...summary,
+      '8 weigh-ins, Original values and units, expanded',
+      '72.4 kg, Dec 20, 2026',
+      '72.72 kg, Dec 18, 2026',
+    ]);
+    await t.tap(find.text('8 weigh-ins'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(JournalEntry, 'New load'));
+    await t.pumpAndSettle();
+    expect(spoken().skip(7), [
+      'Cable raise, tower B, Latest change: +1 rep, collapsed',
+      'Cable raise, tower A, Latest change: New load, expanded',
+      '40 kg × 15, 15, 15, Dec 20, 2026',
+      '35 kg × 15, 15, 15, Dec 13, 2026',
+      ...tabs,
+    ]);
+    semantics.dispose();
   });
 }

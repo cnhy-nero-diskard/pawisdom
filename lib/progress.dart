@@ -29,11 +29,43 @@ String targetsText(List sets) => loadRuns(sets, loadText)
     .map((r) => "${r.$1} × ${r.$2.map((s) => s['reps']).join(', ')}")
     .join('  ·  ');
 
+/// Matches `Cable tower B` to `Tower B`.
+String stationKey(dynamic station) =>
+    normalized(station).replaceFirst(RegExp(r'^cable (?=tower )'), '');
+
+/// Comparable results for each exercise and setup in [records], which run from
+/// newest to oldest.
+List<({String key, List<Json> results})> liftingProgress(List<Json> records) {
+  final setups = <String, Json>{};
+  for (final doc in records) {
+    for (final entry in readAnnotations(doc['annotations']).values) {
+      final a = entry['annotation'];
+      final setup = {
+        for (final key in ['exercise', 'station', 'attachment'])
+          key: a[key]['value'],
+      };
+      if (normalized(setup['exercise']).isEmpty) continue;
+      setups.putIfAbsent(
+        [
+          normalized(setup['exercise']),
+          stationKey(setup['station']),
+          normalized(setup['attachment']),
+        ].join('|'),
+        () => setup,
+      );
+    }
+  }
+  return [
+    for (final MapEntry(:key, value: setup) in setups.entries)
+      if (comparableResults(records, setup) case final results
+          when results.isNotEmpty)
+        (key: key, results: results),
+  ];
+}
+
 List<Json> comparableResults(List<Json> records, Json item) {
   if (normalized(item['station']).isEmpty) return [];
   final rows = <Json>[];
-  String stationKey(dynamic v) =>
-      normalized(v).replaceFirst(RegExp(r'^cable (?=tower )'), '');
   for (final doc in records) {
     if (doc['date'] is! Timestamp || doc['removed'] == true) continue;
     for (final entry in readAnnotations(doc['annotations']).entries) {
@@ -164,22 +196,62 @@ List<Json>? easeRemaining(List<Json> targets, int index) {
   ];
 }
 
-List<String> repChanges(List current, List earlier) {
-  final out = <String>[];
+/// Rep differences between sets that share a load, by position in [current].
+List<(int set, int delta)> _repDeltas(List current, List earlier) {
   final oldByLoad = <int, List<int>>{};
-  int key(dynamic s) => (kilograms(s['weight'], s['unit']) * 1000).round();
   for (final s in earlier) {
-    oldByLoad.putIfAbsent(key(s), () => []).add(s['reps']);
+    oldByLoad.putIfAbsent(_loadKey(s), () => []).add(s['reps']);
   }
-  for (final (i, s) in current.indexed) {
-    final baseline = oldByLoad[key(s)];
-    if (baseline == null || baseline.isEmpty) continue;
-    final delta = (s['reps'] as int) - baseline.removeAt(0);
-    if (delta != 0) {
-      out.add(
-        "Set ${i + 1} · ${delta > 0 ? '+' : ''}$delta reps at ${nice(s['weight'])} ${s['unit']}",
-      );
+  return [
+    for (final (i, s) in current.indexed)
+      if (oldByLoad[_loadKey(s)] case final baseline? when baseline.isNotEmpty)
+        (i, (s['reps'] as int) - baseline.removeAt(0)),
+  ];
+}
+
+int _loadKey(dynamic set) =>
+    (kilograms(set['weight'], set['unit']) * 1000).round();
+
+String _repText(int delta) =>
+    "${delta > 0 ? '+' : ''}$delta ${delta.abs() == 1 ? 'rep' : 'reps'}";
+
+List<String> repChanges(List current, List earlier) => [
+  for (final (i, delta) in _repDeltas(current, earlier))
+    if (delta != 0)
+      "Set ${i + 1} · ${_repText(delta)} at ${loadText(current[i])}",
+];
+
+/// How the newest of [results] differs from the one before it, or null when
+/// there is nothing to compare.
+String? changeSummary(List<Json> results) {
+  if (results.length < 2) return null;
+  final current = results[0]['sets'] as List,
+      earlier = results[1]['sets'] as List;
+  final deltas = [
+    for (final (_, delta) in _repDeltas(current, earlier))
+      if (delta != 0) delta,
+  ];
+  if (deltas.isNotEmpty) {
+    return deltas.every((d) => d.sign == deltas.first.sign)
+        ? _repText(deltas.reduce((a, b) => a + b))
+        : 'Mixed reps';
+  }
+  final loads = earlier.map(_loadKey).toSet();
+  return current.map(_loadKey).every(loads.contains) ? 'Same reps' : 'New load';
+}
+
+/// Round values that enclose [low] to [high] in at most [steps] even steps.
+List<double> axisTicks(double low, double high, int steps) {
+  for (var scale = 0.1; ; scale *= 10) {
+    for (final step in [scale, scale * 2, scale * 5]) {
+      var from = (low / step).floor(), to = (high / step).ceil();
+      if (from == to) {
+        from--;
+        to++;
+      }
+      if (to - from <= steps) {
+        return [for (var i = from; i <= to; i++) i * step];
+      }
     }
   }
-  return out;
 }

@@ -19,6 +19,31 @@ void main() {
   );
 
   for (final mode in Brightness.values) {
+    for (final narrow in [false, true]) {
+      final variant = '${mode.name}${narrow ? '-320-at-200' : ''}';
+      testWidgets('progress $variant', (t) async {
+        await openShell(
+          t,
+          reads([...liftNotes(), ...manyWeighIns(8)]),
+          tab: 'Progress',
+          brightness: mode,
+          narrow: narrow,
+          height: narrow ? 2000 : 1200,
+        );
+        await t.tap(find.text('+1 rep'));
+        await t.pumpAndSettle();
+        await capture('progress-$variant');
+      });
+    }
+    testWidgets('progress ${mode.name} many weigh-ins', (t) async {
+      await openShell(
+        t,
+        reads([...liftNotes(), ...manyWeighIns(300)]),
+        tab: 'Progress',
+        brightness: mode,
+      );
+      await capture('progress-${mode.name}-many');
+    });
     for (final id in ['full', 'pickleball']) {
       testWidgets('record ${mode.name} $id', (t) async {
         final store = MemoryStore([fullWorkout, soreness, pickleball]);

@@ -50,7 +50,9 @@ connected record, and Progress with many weigh-ins.
 
 The owner approved this checkpoint in advance on 2026-12-22 so the change could
 be built without a pause. They had not seen the studies at that point, so the
-visual review happens on the pull request.
+visual review happens on the pull request. The
+[history, record and progress goldens](../../../test/goldens/journal) show the
+built screens.
 
 ## Surfaces
 

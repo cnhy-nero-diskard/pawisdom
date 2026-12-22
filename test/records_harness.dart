@@ -267,6 +267,36 @@ List<SessionRecord> longRecords(int days) => orderedRecords([
       }),
 ]);
 
+/// Weigh-ins every other day, newest first, falling slowly from 74 kg.
+List<Json> manyWeighIns(int count) => [
+  for (var i = 0; i < count; i++)
+    weighIn(
+      72.4 + (i * .02) + (i.isEven ? 0 : .3),
+      Timestamp.fromDate(DateTime(2026, 12, 20 - i * 2, 7)),
+    ),
+];
+
+/// Lifts on two stations, one with a rep change and one with a new load, and
+/// one that names no station.
+List<Json> liftNotes() => [
+  workout(
+    'lifts-3',
+    'Cable raise tower B 10kg 13,12,12rps (easy)\nCable raise tower A 40kg 15rps\nSquats 80kg 5rps',
+    day(20),
+  ),
+  workout(
+    'lifts-2',
+    'Cable raise cable tower B 10kg 12,12,12rps\nCable raise tower A 35kg 15rps',
+    day(13),
+  ),
+  workout('lifts-1', 'Cable raise tower B 10kg 12,12,10rps', day(6)),
+];
+
+Stream<List<SessionRecord>> Function() reads(List<Json> records) {
+  final ordered = orderedRecords([for (final r in records) record(r)]);
+  return () => Stream.value(ordered);
+}
+
 /// The journal shell opened on [tab].
 Future<void> openShell(
   WidgetTester t,
@@ -275,10 +305,11 @@ Future<void> openShell(
   Brightness brightness = Brightness.light,
   bool narrow = false,
   bool settle = true,
+  double height = 880,
   JournalStore? store,
 }) async {
   t.view.devicePixelRatio = 1;
-  t.view.physicalSize = narrow ? const Size(320, 880) : const Size(400, 880);
+  t.view.physicalSize = Size(narrow ? 320 : 400, height);
   addTearDown(t.view.reset);
   await t.pumpWidget(
     MaterialApp(

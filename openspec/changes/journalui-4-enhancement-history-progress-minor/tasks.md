@@ -11,8 +11,8 @@
 
 ## 3. Progress
 
-- [ ] 3.1 Build the body-weight section: the latest value, a trend with labeled axes and screen-reader text, and readings in an expandable section with their original units. Verify with progress and weights tests for zero, one, mixed-unit and many readings, and that lifting progress appears before individual readings.
-- [ ] 3.2 Group lifting results by exercise and setup, with a change summary and expandable dated results that open their records. Verify with progress tests for unlike stations, missing data and rep changes. Add a semantics test that reads Progress in order with groups collapsed and expanded, and golden cases at 320 dp and 200% text in both themes.
+- [x] 3.1 Build the body-weight section: the latest value, a trend with labeled axes and screen-reader text, and readings in an expandable section with their original units. Verify with progress and weights tests for zero, one, mixed-unit and many readings, and that lifting progress appears before individual readings.
+- [x] 3.2 Group lifting results by exercise and setup, with a change summary and expandable dated results that open their records. Verify with progress tests for unlike stations, missing data and rep changes. Add a semantics test that reads Progress in order with groups collapsed and expanded, and golden cases at 320 dp and 200% text in both themes.
 
 ## 4. Integration check
 
