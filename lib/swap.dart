@@ -16,8 +16,8 @@ Future<Json?> chooseSwap(
   Json? suggestion;
   String? reason;
   bool loading = false;
-  return showDialog<Json>(
-    context: context,
+  return showJournalDialog<Json>(
+    context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
         title: Text("Swap ${item['exercise']}"),

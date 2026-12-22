@@ -27,8 +27,8 @@ Future<Json?> editStation(
   var increment = "${station['increment'] ?? ''}",
       unit = station['unit'] as String? ?? 'kg';
   String? error;
-  return showDialog<Json>(
-    context: context,
+  return showJournalDialog<Json>(
+    context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
         title: Text(station['name'] == null ? 'Add station' : 'Edit station'),
@@ -170,9 +170,7 @@ class _GymProfileState extends State<GymProfile> {
     unawaited(
       widget.store.writer.set(ref, {'stations': next}).catchError((Object e) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Could not save station: $e')));
+          showJournalFeedback(context, 'Could not save station: $e');
         }
       }),
     );

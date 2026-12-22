@@ -1,16 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'journal_motion.dart';
 import 'journal_theme.dart';
-
-AnimationStyle? _motion(BuildContext context) =>
-    MediaQuery.disableAnimationsOf(context) ? AnimationStyle.noAnimation : null;
 
 /// The shared touch size and focus ring for any button.
 ButtonStyle journalButton(BuildContext context, {bool onAccent = false}) {
   final roles = JournalRoles.of(context);
   return ButtonStyle(
     minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
-    animationDuration: _motion(context)?.duration,
+    animationDuration: journalAnimation(context)?.duration,
     side: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.focused)
           ? BorderSide(
@@ -679,6 +677,18 @@ Future<bool?> showJournalConfirmation(
   choices: [('Cancel', false), (action, true)],
 );
 
+/// Shows a dialog without its animation when the system's are off.
+Future<T?> showJournalDialog<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool useRootNavigator = true,
+}) => showDialog<T>(
+  context: context,
+  useRootNavigator: useRootNavigator,
+  animationStyle: journalAnimation(context),
+  builder: builder,
+);
+
 /// Asks for one of [choices]. With more than one, the last is the filled
 /// action. Dismissing the dialog returns null.
 Future<T?> showJournalChoice<T>(
@@ -687,9 +697,8 @@ Future<T?> showJournalChoice<T>(
   required String message,
   required List<(String, T?)> choices,
   bool focusFirst = false,
-}) => showDialog<T>(
-  context: context,
-  animationStyle: _motion(context),
+}) => showJournalDialog<T>(
+  context,
   builder: (context) => AlertDialog(
     scrollable: true,
     actionsOverflowButtonSpacing: 8,
@@ -720,7 +729,7 @@ Future<T?> showJournalSheet<T>(
   required WidgetBuilder builder,
 }) => showModalBottomSheet<T>(
   context: context,
-  sheetAnimationStyle: _motion(context),
+  sheetAnimationStyle: journalAnimation(context),
   isScrollControlled: true,
   useSafeArea: true,
   builder: (context) => SafeArea(
@@ -783,9 +792,15 @@ class JournalBanner extends StatelessWidget {
   }
 }
 
-void showJournalFeedback(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(
+void showJournalFeedback(BuildContext context, String message) =>
+    journalFeedback(context)(message);
+
+/// Shows messages later, even after the page at [context] has closed.
+ValueChanged<String> journalFeedback(BuildContext context) {
+  final messenger = ScaffoldMessenger.of(context);
+  final style = journalAnimation(context);
+  return (message) => messenger.showSnackBar(
     SnackBar(content: Text(message)),
-    snackBarAnimationStyle: _motion(context),
+    snackBarAnimationStyle: style,
   );
 }

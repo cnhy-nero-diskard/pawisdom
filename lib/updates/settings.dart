@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../journal_components.dart';
+import '../journal_motion.dart';
 import '../journal_theme.dart';
 import 'checks.dart';
 import 'download.dart';
@@ -364,6 +365,7 @@ class UpdateSettings extends StatelessWidget {
         }
         return PopupMenuButton<String>(
           tooltip: 'Settings',
+          popUpAnimationStyle: journalAnimation(context),
           icon: const Icon(Icons.settings_outlined),
           itemBuilder: (_) => [
             if (host.downloaded != null)

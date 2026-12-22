@@ -26,9 +26,9 @@ Future<Json?> editRules(BuildContext context, Json current) {
       .map((e) => '${e.key} = ${e.value}')
       .join('\n');
   String? error;
-  return showDialog<Json>(
+  return showJournalDialog<Json>(
+    context,
     useRootNavigator: false,
-    context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
         title: const Text('Personal shorthand'),
@@ -146,9 +146,9 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
     'source': 'Reviewed by user',
     'origin': value == null ? 'unknown' : 'confirmed',
   };
-  return showDialog<Json>(
+  return showJournalDialog<Json>(
+    context,
     useRootNavigator: false,
-    context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
         title: const Text('Review interpretation'),

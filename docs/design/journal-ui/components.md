@@ -22,9 +22,18 @@ page gutters and use multiples of 4 dp for gaps.
 | JournalFooter | Put a primary action in Scaffold.bottomNavigationBar. It handles the keyboard inset. Set busy while saving to prevent duplicate submissions. Put the result in notice and a quieter way out in secondary. | gallery, Save and Save changes |
 | showJournalConfirmation | Ask for a decision with a concrete verb. Only true confirms. Keep timed workout confirmation separate. | dialog, Save routine |
 | showJournalChoice | Ask for one of several choices, such as Skip this version, Later or Download. The last choice is the filled action. | disconnect goldens |
+| showJournalDialog | Show a form or any other dialog of your own. It opens at once when the system's animations are off, as every helper here does. | — |
 | showJournalSheet | Present a short, scrollable chooser. Return the choice through Navigator.pop. | sheet, Choose a station |
 | JournalBanner | Keep a dismissible condition such as offline mode visible above the content. | gallery, Offline |
 | showJournalFeedback | Acknowledge a completed action briefly. Keep errors requiring action on screen with a notice. | feedback, Workout finished |
+
+## Motion
+
+Take durations from journalDuration and route styles from journalAnimation, both
+in [journal_motion.dart](../../../lib/journal_motion.dart). They are zero when
+the system's animations are off. JournalMotion wraps the app and does the same
+for MaterialPageRoute and ripples. Progress indicators keep moving, because
+they show a state.
 
 ## Visual checks
 

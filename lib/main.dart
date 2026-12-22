@@ -16,6 +16,7 @@ import 'session_records.dart';
 import 'health.dart';
 import 'profile.dart';
 import 'journal_components.dart';
+import 'journal_motion.dart';
 import 'journal_shell.dart';
 import 'journal_store.dart';
 import 'live_note.dart';
@@ -38,6 +39,7 @@ class WorkoutJournal extends StatelessWidget {
       darkTheme: journalTheme(Brightness.dark),
       themeMode: ThemeMode.system,
       themeAnimationDuration: Duration.zero,
+      builder: (context, child) => JournalMotion(child: child!),
       // Emulator mode is resolved before any saved configuration.
       home: UpdateHost(
         checks: Checks(

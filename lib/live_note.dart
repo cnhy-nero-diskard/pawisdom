@@ -16,6 +16,7 @@ import 'routine.dart';
 import 'swap.dart';
 import 'plan_panel.dart';
 import 'journal_components.dart';
+import 'journal_motion.dart';
 import 'today_editor.dart';
 import 'progress.dart';
 import 'rest_timer.dart';
@@ -418,8 +419,8 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
   }
 
   Future<void> addContext() async {
-    final item = await showDialog<Fields>(
-      context: context,
+    final item = await showJournalDialog<Fields>(
+      context,
       builder: (_) => ObservationForm(lines: lines),
     );
     if (!mounted || item == null) return;
@@ -436,6 +437,7 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
     final navigator = Navigator.of(context, rootNavigator: true);
     final route = DialogRoute<bool>(
       context: context,
+      animationStyle: journalAnimation(context),
       builder: (_) => const FinishConfirmation(),
       themes: InheritedTheme.capture(from: context, to: navigator.context),
     );

@@ -237,9 +237,9 @@ class _SessionDetailState extends State<SessionDetail> {
     bool remove = false,
   }) async {
     String label = data['label'] ?? '';
-    final accepted = await showDialog<bool>(
+    final accepted = await showJournalDialog<bool>(
+      context,
       useRootNavigator: false,
-      context: context,
       builder: (c) => AlertDialog(
         title: Text(remove ? 'Remove connected workout?' : 'Activity label'),
         content: remove
@@ -276,9 +276,7 @@ class _SessionDetailState extends State<SessionDetail> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not update workout: $e')));
+        showJournalFeedback(context, 'Could not update workout: $e');
       }
     }
   }
@@ -339,17 +337,16 @@ class _SessionDetailState extends State<SessionDetail> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Review unavailable: $e')));
+        showJournalFeedback(context, 'Review unavailable: $e');
       }
     }
   }
 
   Future<void> recovery(BuildContext context) async {
     var note = '';
-    final value = await showDialog<String>(
+    final value = await showJournalDialog<String>(
+      context,
       useRootNavigator: false,
-      context: context,
       builder: (c) => AlertDialog(
         title: const Text('Recovery note'),
         content: TextField(
@@ -384,9 +381,7 @@ class _SessionDetailState extends State<SessionDetail> {
           })
           .catchError((Object e) {
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Could not save recovery: $e')),
-              );
+              showJournalFeedback(context, 'Could not save recovery: $e');
             }
           }),
     );

@@ -33,8 +33,8 @@ class PlanPanel extends StatelessWidget {
   Future<void> starting(BuildContext context) async {
     var text = '';
     String? error;
-    final sets = await showDialog<List<Json>>(
-      context: context,
+    final sets = await showJournalDialog<List<Json>>(
+      context,
       builder: (c) => StatefulBuilder(
         builder: (c, update) => AlertDialog(
           scrollable: true,

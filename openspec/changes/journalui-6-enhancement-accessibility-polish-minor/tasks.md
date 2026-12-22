@@ -2,7 +2,7 @@
 
 ## 1. Motion
 
-- [ ] 1.1 Route custom transitions through the shared motion helpers and make layout changes immediate when animations are off. Verify with widget tests with `disableAnimations` on: the Today header collapse, destination switches and expanding sections change without animation frames, and the rest countdown keeps updating.
+- [x] 1.1 Route custom transitions through the shared motion helpers and make layout changes immediate when animations are off. Verify with widget tests with `disableAnimations` on: the Today header collapse, destination switches and expanding sections change without animation frames, and the rest countdown keeps updating.
 
 ## 2. Feedback states
 

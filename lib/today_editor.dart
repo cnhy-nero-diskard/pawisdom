@@ -3,6 +3,7 @@ import 'dart:ui' show FlutterView, lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'journal_motion.dart';
 import 'journal_theme.dart';
 import 'rest_timer.dart';
 
@@ -83,7 +84,7 @@ class _TodayEditorState extends State<TodayEditor>
     super.didChangeDependencies();
     view = View.of(context);
     current = ModalRoute.isCurrentOf(context) ?? true;
-    still = MediaQuery.disableAnimationsOf(context);
+    still = journalStill(context);
     follow();
   }
 
@@ -202,7 +203,7 @@ class _TodayEditorState extends State<TodayEditor>
           children: [
             Expanded(
               child: AnimatedSwitcher(
-                duration: still ? Duration.zero : layout.duration!,
+                duration: journalDuration(context, layout.duration!),
                 child: SizedBox(
                   key: ValueKey((compact, complete)),
                   height: 48,
@@ -340,10 +341,7 @@ class _TodayEditorState extends State<TodayEditor>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Collapse(
-                  shown,
-                  child: _Resize(still: still, child: trainingHeader),
-                ),
+                _Collapse(shown, child: _Resize(child: trainingHeader)),
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -493,12 +491,11 @@ class _RestPill extends StatelessWidget {
 
 /// Eases the note into place when the rest countdown comes and goes.
 class _Resize extends StatelessWidget {
-  const _Resize({required this.still, required this.child});
-  final bool still;
+  const _Resize({required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => still
+  Widget build(BuildContext context) => journalStill(context)
       ? child
       : AnimatedSize(
           duration: const Duration(milliseconds: 240),
