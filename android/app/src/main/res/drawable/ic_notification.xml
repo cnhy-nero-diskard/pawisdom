@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The nib from assets/icon/pawisdom_monochrome.svg without the launcher icon's margins. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="76"
+    android:viewportHeight="76">
+    <group
+        android:translateX="-16"
+        android:translateY="-14.5">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M55.6,23.98 Q63.45,38.5 72.19,52.5 A21,21 0 1 1 35.81,52.5 Q44.55,38.5 52.4,23.98 V53.26 A5,5 0 1 0 55.6,53.26 Z" />
+    </group>
+</vector>

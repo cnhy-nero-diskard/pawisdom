@@ -1,11 +1,14 @@
 import 'package:pawisdom/account.dart';
 import 'package:pawisdom/journal_store.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('switches between returning and new accounts', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: SignIn()));
+    await tester.pumpWidget(
+      MaterialApp(theme: journalTheme(Brightness.light), home: const SignIn()),
+    );
     await tester.tap(find.text('Create an account'));
     await tester.pumpAndSettle();
     expect(find.text('Use existing account'), findsOneWidget);

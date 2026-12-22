@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
 
-import '../updates/settings.dart';
-
 import 'package:material_ui/material_ui.dart';
 
+import '../entry_page.dart';
+import '../journal_components.dart';
 import 'config.dart';
 import 'discovery.dart';
 
@@ -68,14 +68,19 @@ class Setup extends StatefulWidget {
   State<Setup> createState() => _SetupState();
 }
 
+/// Where a configuration comes from.
+enum _Source { google, file }
+
 class _SetupState extends State<Setup> {
   ClientConfig? candidate;
   String? displayName;
   DiscoverySession? session;
   List<FirebaseProject>? projects;
   bool busy = false;
-  bool discoveryFailed = false;
   String? problem;
+
+  /// The source last tried, so its progress and problem show beside it.
+  _Source? source;
 
   /// Bumped on every new action, so a late result from an abandoned one is
   /// dropped and its session closed.
@@ -88,7 +93,7 @@ class _SetupState extends State<Setup> {
     super.dispose();
   }
 
-  void _begin() {
+  void _begin(_Source next) {
     attempt++;
     session?.close();
     session = null;
@@ -96,17 +101,17 @@ class _SetupState extends State<Setup> {
     setState(() {
       busy = true;
       problem = null;
-      discoveryFailed = false;
+      source = next;
     });
   }
 
   Future<void> importFile() async {
-    _begin();
+    _begin(_Source.file);
     final current = attempt;
     try {
-      final source = await widget.pickFile();
-      if (!mounted || current != attempt || source == null) return;
-      final config = parseGoogleServices(source);
+      final text = await widget.pickFile();
+      if (!mounted || current != attempt || text == null) return;
+      final config = parseGoogleServices(text);
       setState(() {
         candidate = config;
         displayName = null;
@@ -123,7 +128,7 @@ class _SetupState extends State<Setup> {
   }
 
   Future<void> discover() async {
-    _begin();
+    _begin(_Source.google);
     final current = attempt;
     try {
       final (opened, found) = await widget.startDiscovery();
@@ -174,7 +179,6 @@ class _SetupState extends State<Setup> {
   void _failDiscovery(int current, Object error) {
     if (!mounted || current != attempt) return;
     setState(() {
-      discoveryFailed = true;
       problem = switch (error) {
         DiscoveryProblem(:final message) => message,
         ConfigProblem(:final message) => message,
@@ -212,89 +216,101 @@ class _SetupState extends State<Setup> {
     }
   }
 
+  /// The progress or problem of the source last tried.
+  List<Widget> outcome(_Source of) => [
+    if (source == of && busy) ...[
+      const SizedBox(height: 12),
+      const LinearProgressIndicator(),
+    ],
+    if (source == of && problem != null) ...[
+      const SizedBox(height: 12),
+      JournalNotice(JournalStatus.error, problem!),
+    ],
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final config = candidate;
-    final choices = projects;
-    return Scaffold(
-      appBar: AppBar(
-        actions: const [UpdateSettings()],
-        title: const Text('Connect Firebase'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
+    if (candidate case final config?) {
+      return Confirmation(
+        config: config,
+        displayName: displayName,
+        busy: busy,
+        problem: problem,
+        onCancel: cancel,
+        onConfirm: () => confirm(config),
+      );
+    }
+    if (projects case final choices?) {
+      return EntryPage(
+        title: 'Connect Firebase',
         children: [
-          if (widget.notice != null) ...[
-            Text(widget.notice!),
-            const SizedBox(height: 16),
-          ],
-          if (config != null)
-            Confirmation(
-              config: config,
-              displayName: displayName,
-              busy: busy,
-              onCancel: cancel,
-              onConfirm: () => confirm(config),
-            )
-          else if (choices != null) ...[
-            Text(
-              'Choose your Pawisdom project',
-              style: Theme.of(context).textTheme.titleLarge,
+          const JournalHeading('Choose your Pawisdom project'),
+          for (final project in choices)
+            JournalEntry(
+              project.displayName,
+              detail: project.projectId,
+              onPressed: busy ? null : () => select(project),
             ),
-            for (final project in choices)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                enabled: !busy,
-                title: Text(project.displayName),
-                subtitle: Text(project.projectId),
-                onTap: () => select(project),
-              ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(onPressed: cancel, child: const Text('Cancel')),
-            ),
-          ] else ...[
-            Text(
-              'Pawisdom keeps your journal in a Firebase project you own. '
-              'Connect the project whose Android app is $appPackage. Only the '
-              'project ID, project number, app ID and API key are kept, on '
-              'this device.',
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: busy ? null : discover,
-              icon: const Icon(Icons.travel_explore),
-              label: Text(
-                discoveryFailed
-                    ? 'Try Google again'
-                    : 'Find my projects with Google',
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Google asks you to allow read-only access to every Firebase '
-              'project your account can open. Pawisdom reads only the project '
-              'you choose and keeps no Google token. Google may remember that '
-              'you allowed access: to revoke it, remove Pawisdom under '
-              'Third-party apps & services at myaccount.google.com/permissions.',
-            ),
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
-              onPressed: busy ? null : importFile,
-              icon: const Icon(Icons.file_open_outlined),
-              label: const Text('Choose google-services.json'),
-            ),
-          ],
-          if (busy) ...[
-            const SizedBox(height: 16),
-            const LinearProgressIndicator(),
-          ],
-          if (problem != null) ...[
-            const SizedBox(height: 16),
-            Text(problem!, semanticsLabel: problem),
-          ],
+          if (busy) const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          TextButton(
+            style: journalButton(context),
+            onPressed: cancel,
+            child: const Text('Cancel'),
+          ),
         ],
-      ),
+      );
+    }
+    final small = Theme.of(context).textTheme.bodyMedium!
+        .copyWith(fontSize: 14);
+    return EntryPage(
+      title: 'Connect Firebase',
+      children: [
+        if (widget.notice case final notice?) ...[
+          const SizedBox(height: 16),
+          JournalNotice(JournalStatus.warning, notice),
+        ],
+        const SizedBox(height: 24),
+        const Center(child: JournalMark(Icons.menu_book_outlined)),
+        const Center(child: JournalHeading('Your journal, your project')),
+        Text(
+          'Pawisdom keeps your journal in a Firebase project you own. '
+          'Connect the project whose Android app is $appPackage. Only the '
+          'project ID, project number, app ID and API key are kept, on '
+          'this device.',
+        ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          style: journalButton(context),
+          onPressed: busy ? null : discover,
+          icon: const Icon(Icons.travel_explore),
+          label: Text(
+            source == _Source.google && problem != null
+                ? 'Try Google again'
+                : 'Find my projects with Google',
+          ),
+        ),
+        ...outcome(_Source.google),
+        const SizedBox(height: 12),
+        Text(
+          'Google asks you to allow read-only access to every Firebase '
+          'project your account can open. Pawisdom reads only the project '
+          'you choose and keeps no Google token. Google may remember that '
+          'you allowed access: to revoke it, remove Pawisdom under '
+          'Third-party apps & services at myaccount.google.com/permissions.',
+          style: small,
+        ),
+        const SizedBox(height: 24),
+        OutlinedButton.icon(
+          style: journalOutline(context),
+          onPressed: busy ? null : importFile,
+          icon: const Icon(Icons.file_open_outlined),
+          label: const Text('Choose google-services.json'),
+        ),
+        ...outcome(_Source.file),
+        const SizedBox(height: 12),
+        Text('You’ll review the project before connecting.', style: small),
+      ],
     );
   }
 }
@@ -308,6 +324,7 @@ class Confirmation extends StatelessWidget {
     required this.onCancel,
     required this.onConfirm,
     this.displayName,
+    this.problem,
   });
 
   final ClientConfig config;
@@ -316,57 +333,38 @@ class Confirmation extends StatelessWidget {
   final VoidCallback onConfirm;
   final String? displayName;
 
+  /// Why the last attempt to connect stopped.
+  final String? problem;
+
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Connect to this project?',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 8),
-        if (displayName != null)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Project'),
-            subtitle: Text(displayName!),
-          ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Project ID'),
-          subtitle: Text(config.projectId),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Project number'),
-          subtitle: Text(config.projectNumber),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Android app'),
-          subtitle: Text(config.appId),
-        ),
-        const Text(
-          'Then sign in with your Pawisdom email and password for this '
-          'project. Changing projects later restarts the app.',
-        ),
-        const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            TextButton(
-              onPressed: busy ? null : onCancel,
-              child: const Text('Cancel'),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: busy ? null : onConfirm,
-              child: const Text('Connect'),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => EntryPage(
+    title: 'Connect Firebase',
+    footer: JournalFooter(
+      'Connect',
+      busy: busy,
+      onPressed: onConfirm,
+      notice: problem == null
+          ? null
+          : JournalNotice(JournalStatus.error, problem!),
+      secondary: 'Cancel',
+      onSecondary: onCancel,
+    ),
+    children: [
+      const JournalHeading('Connect to this project?'),
+      if (displayName != null) JournalFact('Project', displayName!),
+      ...projectIdentity(config),
+      const SizedBox(height: 8),
+      const Text(
+        'Then sign in with your Pawisdom email and password for this '
+        'project. Changing projects later restarts the app.',
+      ),
+    ],
+  );
 }
+
+/// What identifies a project. The API key stays out of sight.
+List<Widget> projectIdentity(ClientConfig config) => [
+  JournalFact('Project ID', config.projectId),
+  JournalFact('Project number', config.projectNumber),
+  JournalFact('Android app', config.appId),
+];

@@ -4,6 +4,7 @@ import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/ai_settings.dart';
 import 'package:pawisdom/jev.dart';
 import 'package:pawisdom/journal_store.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +25,7 @@ void main() {
     Future<void> open(String uid) async {
       await t.pumpWidget(
         MaterialApp(
+          theme: journalTheme(Brightness.light),
           home: AiSettings(
             key: UniqueKey(),
             store: JournalStore(uid),
@@ -49,7 +51,7 @@ void main() {
     // Save a working key.
     await enter('tsk-working-key-abcd');
     expect(checked.last, 'tsk-working-key-abcd');
-    expect(find.text('Key saved.'), findsOneWidget);
+    expect(find.text('Success · Key saved.'), findsOneWidget);
     await waitForText(t, '••••abcd');
     expect(find.textContaining('tsk-working'), findsNothing);
     expect(await readJevKey(owner.uid), 'tsk-working-key-abcd');
@@ -69,7 +71,9 @@ void main() {
     check = KeyCheck.unchecked;
     await enter('tsk-unchecked-key-9876');
     expect(
-      find.text('Key saved, but Jev could not be reached to check it.'),
+      find.text(
+        'Warning · Key saved, but Jev could not be reached to check it.',
+      ),
       findsOneWidget,
     );
     await waitForText(t, '••••9876');
@@ -77,6 +81,13 @@ void main() {
 
     // Remove the key.
     await t.tap(find.text('Remove key'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(await readJevKey(owner.uid), 'tsk-unchecked-key-9876');
+    await t.tap(find.text('Remove key'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remove'));
     await t.pumpAndSettle();
     await waitForText(t, 'No key saved');
     expect(await readJevKey(owner.uid), isNull);

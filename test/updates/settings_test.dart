@@ -130,6 +130,7 @@ void main() {
     final key = GlobalKey<UpdateState>();
     await tester.pumpWidget(
       MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: UpdateHost(
           key: key,
           createDownload: create,
@@ -335,6 +336,7 @@ void main() {
       final signedIn = ValueNotifier(true);
       addTearDown(signedIn.dispose);
       Widget app() => MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: UpdateHost(
           key: key,
           checks: checks(),
@@ -603,4 +605,47 @@ void main() {
       expect(actions, ['verify', 'allowed', 'verify', 'install']);
     },
   );
+
+  testWidgets('a declined install says so and can be retried', (tester) async {
+    late _Transfer job;
+    final state = await shell(tester, create: (r) => job = _Transfer(r));
+    final actions = <String>[];
+    var allowed = false;
+    messenger.setMockMethodCallHandler(updatesChannel, (call) async {
+      actions.add(call.method);
+      return switch (call.method) {
+        'verify' => true,
+        'allowed' => allowed,
+        _ => null,
+      };
+    });
+    await tester.tap(find.text('Download'));
+    await tester.pump(const Duration(milliseconds: 500));
+    job.finish.complete(File('fixture'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Install'));
+    // The progress ring keeps turning behind the question.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Allow Pawisdom to install updates?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(actions, isNot(contains('install')));
+    expect(state.downloaded, isNotNull);
+
+    // The reason stays on the App updates page after the message has gone.
+    await visit(tester, 'Profile');
+    await tester.tap(find.text('App updates'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Warning · Install permission was not granted. Retry from Settings.',
+      ),
+      findsOneWidget,
+    );
+    allowed = true;
+    await tester.tap(find.text('Resume update'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Warning ·'), findsNothing);
+  });
 }

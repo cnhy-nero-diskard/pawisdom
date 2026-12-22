@@ -24,6 +24,13 @@ class MemoryStore extends Fake implements JournalStore {
   }
   final docs = <String, Json>{};
   final writes = <String>[];
+  int ids = 0;
+
+  /// Fails a write to the paths it accepts, as an interruption would.
+  Object? Function(String path)? interrupt;
+
+  @override
+  String get localKey => 'demo-project/demo-account';
   final _changes = StreamController<void>.broadcast();
 
   @override
@@ -34,6 +41,7 @@ class MemoryStore extends Fake implements JournalStore {
   late final Writer writer = _Writer(this);
 
   void write(String path, Json data) {
+    if (interrupt?.call(path) case final error?) throw error;
     writes.add(path);
     docs[path] = data;
     _changes.add(null);
@@ -55,13 +63,40 @@ class _Writer extends Fake implements Writer {
     DocumentReference<T> ref,
     T data, [
     SetOptions? options,
-  ]) async => store.write(ref.path, data as Json);
+  ]) async {
+    final deleted = FieldValue.delete();
+    store.write(
+      ref.path,
+      {if (options?.merge == true) ...?store.docs[ref.path], ...data as Json}
+        ..removeWhere((_, value) => value == deleted),
+    );
+  }
 
   @override
   Future<void> update<T>(
     DocumentReference<T> ref,
     Map<Object, Object?> data,
   ) async => store.write(ref.path, {...?store.docs[ref.path], ...data.cast()});
+
+  @override
+  Future<T> transaction<T>(Future<T> Function(Transaction t) body) =>
+      body(_Transaction(store));
+}
+
+class _Transaction extends Fake implements Transaction {
+  _Transaction(this.store);
+  final MemoryStore store;
+
+  @override
+  Future<DocumentSnapshot<T>> get<T extends Object?>(
+    DocumentReference<T> ref,
+  ) async => _Snapshot(ref.id, store.docs[ref.path]) as DocumentSnapshot<T>;
+
+  @override
+  Transaction set<T>(DocumentReference<T> ref, T data, [SetOptions? options]) {
+    store.write(ref.path, data as Json);
+    return this;
+  }
 }
 
 class _Doc extends Fake implements DocumentReference<Json> {
@@ -96,7 +131,7 @@ class _Collection extends Fake implements CollectionReference<Json> {
 
   @override
   DocumentReference<Json> doc([String? id]) =>
-      _Doc(store, '$path/${id ?? 'new${store.docs.length}'}');
+      _Doc(store, '$path/${id ?? 'new${store.ids++}'}');
 
   @override
   Query<Json> where(
@@ -114,18 +149,21 @@ class _Collection extends Fake implements CollectionReference<Json> {
     bool? isNull,
   }) => _Collection(store, path, (data) => data[field] == isEqualTo);
 
+  _Results get results => _Results([
+    for (final MapEntry(:key, :value) in store.docs.entries)
+      if (key.substring(0, key.lastIndexOf('/')) == path &&
+          (keep?.call(value) ?? true))
+        _Row(key.split('/').last, value),
+  ]);
+
+  @override
+  Future<QuerySnapshot<Json>> get([GetOptions? options]) async => results;
+
   @override
   Stream<QuerySnapshot<Json>> snapshots({
     bool includeMetadataChanges = false,
     ListenSource source = ListenSource.defaultSource,
-  }) => store.watch(
-    () => _Results([
-      for (final MapEntry(:key, :value) in store.docs.entries)
-        if (key.substring(0, key.lastIndexOf('/')) == path &&
-            (keep?.call(value) ?? true))
-          _Row(key.split('/').last, value),
-    ]),
-  );
+  }) => store.watch(() => results);
 }
 
 class _Snapshot extends Fake implements DocumentSnapshot<Json> {
@@ -133,6 +171,8 @@ class _Snapshot extends Fake implements DocumentSnapshot<Json> {
   @override
   final String id;
   final Json? _data;
+  @override
+  bool get exists => _data != null;
   @override
   Json? data() => _data;
 }

@@ -20,7 +20,9 @@ The Android privacy screen is a bare `TextView` that cannot scroll, and the laun
 - **Imports:**
   - Historical note import: paste, session boundaries, dates, source comparison, corrections and approval.
   - Weigh-in import: export selection, column mapping, unit and date controls, row status, save count and completion.
+  - Keep note-date feedback tied to selected sessions and keep the focused date field visible while typing. Distinguish duplicate-only weigh-in exports from mapping problems.
 - **Health and AI:** restyle connected workouts with the exercise and heart-rate permission guidance, and AI settings with key management.
+  - A refresh after exercise access is revoked reports the denied state instead of leaving an earlier result on screen.
 - **Updater:** restyle the menus, release notes, Later, Skip, progress, cancel, resume, install-permission guidance and result notices.
 - **Native Android:**
   - Theme the launch screen for day and night.
@@ -38,6 +40,8 @@ None.
 ### Modified Capabilities
 
 - `app-identity`: Android's launch and privacy screens follow the journal appearance in both themes.
+- `fitness-data-import`: duplicate-only exports and revoked Health Connect exercise access have clear, current feedback.
+- `workout-interpretation`: historical note date feedback and keyboard-open review remain actionable.
 
 ## Impact
 

@@ -23,13 +23,46 @@ class ConnectedWorkouts extends ChangeNotifier {
       working = false,
       closed = false;
   int generation = 0;
+
+  /// The result of the last action, and what kind of result it is.
   String? message;
+  JournalStatus outcome = JournalStatus.success;
 
   Future<T?> invoke<T>(String method, [Json extra = const {}]) =>
       channel.invokeMethod<T>(method, {'owner': store.localKey, ...extra});
   void changed() {
     if (!closed) notifyListeners();
   }
+
+  static const _manual = 'You can still log activities in Today.';
+
+  void _report(JournalStatus status, String text) {
+    outcome = status;
+    message = text;
+  }
+
+  void _denied() => _report(
+    JournalStatus.warning,
+    'Exercise access is not allowed. Allow it in Health Connect, or turn on '
+    'the import to be asked again. $_manual',
+  );
+
+  /// Tells a lost permission, no connection and a failed read apart.
+  void _failed(Object error) => switch (error) {
+    PlatformException(code: 'permission') => _denied(),
+    PlatformException() => _report(
+      JournalStatus.error,
+      'Health Connect could not be read. Try again. $_manual',
+    ),
+    FirebaseException(code: 'unavailable') => _report(
+      JournalStatus.warning,
+      'You are offline. Reconnect, then refresh. $_manual',
+    ),
+    _ => _report(
+      JournalStatus.error,
+      'Connected workouts could not be saved. Try again. $_manual',
+    ),
+  };
 
   @override
   void dispose() {
@@ -47,14 +80,21 @@ class ConnectedWorkouts extends ChangeNotifier {
       exercise = s['exercise'] == true;
       heart = s['heart'] == true;
     } on PlatformException catch (e) {
-      message = e.message;
+      _failed(e);
       available = false;
     }
     changed();
   }
 
+  /// Repeats a failed access check.
+  Future<void> checkAgain() {
+    message = null;
+    return status();
+  }
+
   Future<void> toggle(bool value) async {
     generation++;
+    message = null;
     if (!value) {
       enabled = false;
       changed();
@@ -64,7 +104,7 @@ class ConnectedWorkouts extends ChangeNotifier {
         await invoke('requestExercise');
         await status();
         if (closed || !exercise) {
-          message = 'Exercise access unavailable. Manual logging is available.';
+          if (available) _denied();
           changed();
           return;
         }
@@ -73,7 +113,7 @@ class ConnectedWorkouts extends ChangeNotifier {
       await status();
       if (value && !closed) await refresh();
     } on PlatformException catch (e) {
-      message = e.message;
+      _failed(e);
       changed();
     }
   }
@@ -84,7 +124,7 @@ class ConnectedWorkouts extends ChangeNotifier {
       await status();
       await refresh();
     } on PlatformException catch (e) {
-      message = e.message;
+      _failed(e);
       changed();
     }
   }
@@ -93,14 +133,13 @@ class ConnectedWorkouts extends ChangeNotifier {
     if (working || closed) return;
     final version = generation;
     working = true;
+    message = null;
     changed();
     try {
       await status();
-      if (!enabled ||
-          !exercise ||
-          !available ||
-          version != generation ||
-          closed) {
+      if (version != generation || closed || !enabled || !available) return;
+      if (!exercise) {
+        _denied();
         return;
       }
       final rows = await invoke<List>('read') ?? [];
@@ -109,12 +148,20 @@ class ConnectedWorkouts extends ChangeNotifier {
         await save(Map<String, dynamic>.from(raw as Map), version);
       }
       if (!closed && version == generation) {
-        message = 'Refreshed ${rows.length} connected workouts.';
+        rows.isEmpty
+            ? _report(
+                JournalStatus.empty,
+                'Health Connect has no completed workouts yet. Finish one in '
+                'a connected app, then refresh.',
+              )
+            : _report(
+                JournalStatus.success,
+                'Refreshed ${rows.length} connected '
+                '${rows.length == 1 ? 'workout' : 'workouts'}.',
+              );
       }
     } catch (e) {
-      if (!closed) {
-        message = 'Refresh unavailable. Manual logging is available. $e';
-      }
+      if (!closed) _failed(e);
     } finally {
       working = false;
       changed();
@@ -267,42 +314,78 @@ class HealthSettings extends StatelessWidget {
     appBar: AppBar(title: const Text('Connected workouts')),
     body: ListenableBuilder(
       listenable: connection,
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text(
-            'Import completed Health Connect workouts into your private Firebase-backed history.',
-          ),
-          SwitchListTile(
-            title: const Text('Import connected workouts'),
-            value: connection.enabled,
-            onChanged: connection.available || connection.enabled
-                ? connection.toggle
-                : null,
-          ),
-          if (!connection.available)
+      builder: (context, _) {
+        final failed =
+            connection.message != null &&
+            connection.outcome == JournalStatus.error;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
             const Text(
-              'Health Connect unavailable. You can still log activities in Today.',
+              'Import completed Health Connect workouts into your private Firebase-backed history.',
             ),
-          if (connection.available && !connection.exercise)
-            const Text('Exercise read access has not been granted.'),
-          if (connection.enabled) ...[
-            if (!connection.heart)
-              TextButton(
-                onPressed: connection.allowHeart,
-                child: const Text('Allow optional heart-rate reads'),
-              )
-            else
-              const Text('Heart-rate access enabled'),
-            FilledButton(
-              onPressed: connection.working ? null : connection.refresh,
-              child: const Text('Refresh workouts'),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Import connected workouts'),
+              value: connection.enabled,
+              onChanged: connection.available || connection.enabled
+                  ? connection.toggle
+                  : null,
             ),
+            if (!connection.available) ...[
+              // A failed check doesn't mean the device lacks Health Connect.
+              if (!failed)
+                const JournalNotice(
+                  JournalStatus.warning,
+                  'Health Connect is unavailable on this device. You can still log activities in Today.',
+                ),
+            ] else ...[
+              const JournalHeading('Access'),
+              JournalFact(
+                'Exercise sessions',
+                connection.exercise ? 'Allowed' : 'Not allowed',
+              ),
+              JournalFact(
+                'Heart rate',
+                connection.heart ? 'Allowed' : 'Optional · not allowed',
+              ),
+              if (connection.enabled && !connection.heart)
+                OutlinedButton(
+                  style: journalOutline(context),
+                  onPressed: connection.allowHeart,
+                  child: const Text(
+                    'Allow optional heart-rate reads',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+            ],
+            if (connection.message case final message?) ...[
+              const SizedBox(height: 16),
+              JournalNotice(connection.outcome, message),
+            ],
+            if (connection.enabled) ...[
+              const SizedBox(height: 16),
+              if (connection.working) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+              ],
+              FilledButton(
+                style: journalButton(context),
+                onPressed: connection.working ? null : connection.refresh,
+                child: const Text('Refresh workouts'),
+              ),
+            ] else if (failed) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                style: journalButton(context),
+                onPressed: connection.checkAgain,
+                child: const Text('Try again'),
+              ),
+            ],
           ],
-          if (connection.working) const LinearProgressIndicator(),
-          if (connection.message != null) Text(connection.message!),
-        ],
-      ),
+        );
+      },
     ),
   );
 }

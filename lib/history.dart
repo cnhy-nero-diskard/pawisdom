@@ -149,7 +149,6 @@ class RecordsNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final name = progress ? 'Progress' : 'History';
     final failed = status == JournalStatus.error;
     return SingleChildScrollView(
@@ -162,18 +161,12 @@ class RecordsNotice extends StatelessWidget {
               child: CircularProgressIndicator(),
             )
           else
-            CircleAvatar(
-              radius: 36,
-              backgroundColor: scheme.primaryContainer,
-              foregroundColor: scheme.onPrimaryContainer,
-              child: Icon(
-                failed
-                    ? Icons.cloud_off_outlined
-                    : progress
-                    ? Icons.bar_chart
-                    : Icons.schedule,
-                size: 36,
-              ),
+            JournalMark(
+              failed
+                  ? Icons.cloud_off_outlined
+                  : progress
+                  ? Icons.bar_chart
+                  : Icons.schedule,
             ),
           const SizedBox(height: 16),
           DefaultTextStyle.merge(

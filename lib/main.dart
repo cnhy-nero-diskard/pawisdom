@@ -11,9 +11,11 @@ import 'connection/generation.dart';
 import 'connection/services.dart';
 import 'connection/session.dart';
 import 'connection/startup.dart';
+import 'entry_page.dart';
 import 'session_records.dart';
 import 'health.dart';
 import 'profile.dart';
+import 'journal_components.dart';
 import 'journal_shell.dart';
 import 'journal_store.dart';
 import 'live_note.dart';
@@ -58,15 +60,14 @@ class WorkoutJournal extends StatelessWidget {
     try {
       compiled = compiledConfig;
     } on ConfigProblem catch (problem) {
-      return Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              "This build's Firebase configuration is invalid: $problem",
-            ),
+      return EntryPage(
+        children: [
+          const JournalHeading('This build cannot connect'),
+          JournalNotice(
+            JournalStatus.error,
+            "This build's Firebase configuration is invalid: $problem",
           ),
-        ),
+        ],
       );
     }
     return Startup(journal: (_) => const AuthGate(), compiled: compiled);
@@ -84,28 +85,18 @@ class Connecting extends StatelessWidget {
       future: connection,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Pawisdom'),
-              actions: const [UpdateSettings()],
-            ),
-            body: const SafeArea(
-              child: Center(
-                child: Text(
-                  'Firebase configuration is unavailable. Check the project settings for this build.',
-                ),
+          return const EntryPage(
+            children: [
+              JournalHeading('Could not connect'),
+              JournalNotice(
+                JournalStatus.error,
+                'Firebase configuration is unavailable. Check the project settings for this build.',
               ),
-            ),
+            ],
           );
         }
         if (snapshot.connectionState != ConnectionState.done) {
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Pawisdom'),
-              actions: const [UpdateSettings()],
-            ),
-            body: const Center(child: CircularProgressIndicator()),
-          );
+          return const EntryPage.loading();
         }
         return const AuthGate();
       },
@@ -132,13 +123,7 @@ class AuthGate extends StatelessWidget {
       stream: authState ?? services.auth.authStateChanges(),
       builder: (context, auth) {
         if (auth.connectionState == ConnectionState.waiting) {
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Pawisdom'),
-              actions: const [UpdateSettings()],
-            ),
-            body: const Center(child: CircularProgressIndicator()),
-          );
+          return const EntryPage.loading();
         }
         final user = auth.data;
         return user == null

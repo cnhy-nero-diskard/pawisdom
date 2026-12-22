@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'history.dart' show SourceNote;
 import 'interpretation.dart';
+import 'journal_components.dart';
 import 'journal_store.dart';
 import 'model.dart';
 import 'review.dart';
@@ -57,6 +59,9 @@ class _HistoricalImportState extends State<HistoricalImport> {
   List<Json> equipment = [];
   bool ready = false, saving = false, saved = false;
   String? error;
+
+  /// Whether approval found a date it can't read. Each one then says so.
+  bool badDate = false;
   String batchId = '';
   DocumentReference<Json> get stage =>
       widget.store.owner.collection('state').doc('noteImport');
@@ -75,6 +80,7 @@ class _HistoricalImportState extends State<HistoricalImport> {
   }
 
   Future<void> load() async {
+    if (error != null) setState(() => error = null);
     try {
       final docs = await Future.wait([
         stage.get(),
@@ -187,7 +193,7 @@ class _HistoricalImportState extends State<HistoricalImport> {
         'annotations': annotateLines(right, rules, old, equipment: equipment),
       });
     }
-    setState(() {});
+    setState(() => badDate = hasBadDate());
     persist();
   }
 
@@ -223,14 +229,19 @@ class _HistoricalImportState extends State<HistoricalImport> {
     persist();
   }
 
+  bool unreadable(String date) => date != '' && noteDate(date) == null;
+  bool hasBadDate() =>
+      sessions.any((s) => s['approved'] == true && unreadable(s['date']));
+
   Future<void> approve() async {
     final selected = sessions.where((s) => s['approved'] == true).toList();
     if (selected.isEmpty || saving) return;
-    if (selected.any((s) => s['date'] != '' && noteDate(s['date']) == null)) {
-      setState(() => error = 'Use a valid YYYY-MM-DD date or leave it blank.');
+    if (selected.any((s) => unreadable(s['date']))) {
+      setState(() => badDate = true);
       return;
     }
     setState(() {
+      badDate = false;
       saving = true;
       error = null;
     });
@@ -263,139 +274,213 @@ class _HistoricalImportState extends State<HistoricalImport> {
     }
   }
 
+  /// How many of [count] sessions, in words.
+  static String counted(int count) =>
+      '$count ${count == 1 ? 'session' : 'sessions'}';
+
+  void startOver() {
+    setState(() {
+      sessions = [];
+      saved = false;
+      badDate = false;
+      source.clear();
+      batchId = newId();
+    });
+    persist();
+  }
+
+  void editSource() {
+    setState(() {
+      sessions = [];
+      badDate = false;
+      error = null;
+    });
+    persist();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final selected = sessions.where((s) => s['approved'] == true).length;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final notice = error == null
+        ? null
+        : JournalNotice(JournalStatus.error, error!);
+    final footer = switch (null) {
+      _ when !ready =>
+        error == null
+            ? null
+            : JournalFooter(
+                'Retry',
+                notice: notice,
+                onPressed: load,
+                inScroll: keyboardOpen,
+              ),
+      _ when saved => JournalFooter(
+        'Start another import',
+        notice: notice,
+        onPressed: startOver,
+        inScroll: keyboardOpen,
+      ),
+      _ when sessions.isEmpty => JournalFooter(
+        'Preview sessions',
+        notice: notice,
+        onPressed: preview,
+        inScroll: keyboardOpen,
+      ),
+      _ => JournalFooter(
+        'Approve ${counted(selected)}',
+        busy: saving,
+        notice: badDate
+            ? const JournalNotice(
+                JournalStatus.error,
+                'Correct the dates marked above, or leave them blank.',
+              )
+            : notice,
+        onPressed: selected == 0 ? null : approve,
+        secondary: 'Edit pasted source',
+        onSecondary: editSource,
+        inScroll: keyboardOpen,
+      ),
+    };
     return Scaffold(
       appBar: AppBar(title: const Text('Import workout notes')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (error != null) Text(error!),
-          if (!ready && error == null) const LinearProgressIndicator(),
-          if (ready && sessions.isEmpty) ...[
-            TextField(
-              controller: source,
-              minLines: 6,
-              maxLines: null,
-              decoration: const InputDecoration(
-                labelText: 'Paste workout notes',
-                hintText: 'Separate sessions with a blank line',
-              ),
-            ),
-            FilledButton(
-              onPressed: preview,
-              child: const Text('Preview sessions'),
-            ),
-          ] else if (saved) ...[
-            Text(
-              '${sessions.where((s) => s['approved'] == true).length} sessions saved',
-            ),
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  sessions = [];
-                  saved = false;
-                  source.clear();
-                  batchId = newId();
-                });
-                persist();
-              },
-              child: const Text('Start another import'),
-            ),
-          ] else if (ready) ...[
-            for (final (index, s) in sessions.indexed)
-              Card(
-                key: ValueKey(s['id']),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CheckboxListTile(
-                        value: s['approved'],
-                        title: Text('Session ${index + 1}'),
-                        onChanged: saving
-                            ? null
-                            : (v) {
-                                setState(() => s['approved'] = v);
-                                persist();
-                              },
-                      ),
-                      TextFormField(
-                        initialValue: s['date'],
-                        enabled: !saving,
-                        decoration: const InputDecoration(
-                          labelText: 'Date · blank for undated',
-                          hintText: 'YYYY-MM-DD',
-                        ),
-                        onChanged: (v) {
-                          s['date'] = v.trim();
-                          persist();
-                        },
-                      ),
-                      for (final (i, l) in List<Json>.from(
-                        s['lines'],
-                      ).indexed) ...[
-                        SelectableText(l['text']),
-                        if (s['annotations'][l['id']] case final Json entry)
-                          ListTile(
-                            title: Text(
-                              entry['annotation']['exercise']['value'] ??
-                                  'Open exercise',
-                            ),
-                            subtitle: Text(
-                              [
-                                    setSummary(entry['annotation']),
-                                    ...entry['annotation']['review'],
-                                    previewText(entry['annotation']),
-                                  ]
-                                  .whereType<String>()
-                                  .where((v) => v.isNotEmpty)
-                                  .join('\n'),
-                            ),
-                            trailing: IconButton(
-                              tooltip: 'Review row',
-                              onPressed: saving ? null : () => correct(s, l),
-                              icon: const Icon(Icons.edit),
-                            ),
-                          ),
-                        if (i > 0 || index > 0)
-                          TextButton(
-                            onPressed: saving
-                                ? null
-                                : () => boundaries(index, i),
-                            child: Text(
-                              i == 0
-                                  ? 'Merge with previous session'
-                                  : 'Split session here',
-                            ),
-                          ),
-                      ],
-                    ],
+      bottomNavigationBar: keyboardOpen ? null : footer,
+      body: !ready
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: error == null
+                  ? const JournalNotice(JournalStatus.loading, 'Your import')
+                  : null,
+            )
+          : saved
+          ? ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
+              children: [
+                const Center(child: JournalMark(Icons.check)),
+                const SizedBox(height: 16),
+                Center(
+                  child: JournalNotice(
+                    JournalStatus.success,
+                    '${counted(selected)} saved',
                   ),
                 ),
+                if (keyboardOpen) footer!,
+              ],
+            )
+          : sessions.isEmpty
+          ? ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                const JournalHeading('Paste your notes'),
+                const Text(
+                  'Start each session with its date, such as 2026-12-20. '
+                  'Separate sessions with a blank line.',
+                ),
+                const SizedBox(height: 16),
+                JournalField('Workout notes', controller: source, lines: 6),
+                if (keyboardOpen) footer!,
+              ],
+            )
+          // Only the sessions in view build, so a long history stays quick.
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              itemCount: sessions.length + 1 + (keyboardOpen ? 1 : 0),
+              itemBuilder: (context, index) => index == sessions.length
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: OutlinedButton(
+                        style: journalOutline(context),
+                        onPressed: saving ? null : modelReview,
+                        child: const Text('Retry model review'),
+                      ),
+                    )
+                  : keyboardOpen && index == sessions.length + 1
+                  ? footer!
+                  : review(context, index),
+            ),
+    );
+  }
+
+  /// One session: whether to save it, its date, then each source line above
+  /// what was read from it.
+  Widget review(BuildContext context, int index) {
+    final session = sessions[index];
+    return Column(
+      key: ValueKey(session['id']),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        JournalHeading('Session ${index + 1}'),
+        CheckboxListTile(
+          value: session['approved'],
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('Include this session'),
+          onChanged: saving
+              ? null
+              : (v) {
+                  setState(() {
+                    session['approved'] = v;
+                    badDate = hasBadDate();
+                  });
+                  persist();
+                },
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          initialValue: session['date'],
+          enabled: !saving,
+          decoration: JournalInput(
+            labelText: 'Date · blank for undated',
+            hintText: 'YYYY-MM-DD',
+            errorText:
+                badDate &&
+                    session['approved'] == true &&
+                    unreadable(session['date'])
+                ? 'Use a valid YYYY-MM-DD date or leave it blank.'
+                : null,
+          ),
+          onChanged: (v) {
+            session['date'] = v.trim();
+            if (badDate) {
+              setState(() => badDate = hasBadDate());
+            }
+            persist();
+          },
+        ),
+        for (final (i, line) in List<Json>.from(session['lines']).indexed) ...[
+          if (i > 0 || index > 0)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                style: journalButton(context),
+                onPressed: saving ? null : () => boundaries(index, i),
+                icon: Icon(i == 0 ? Icons.merge : Icons.content_cut, size: 18),
+                label: Text(
+                  i == 0 ? 'Merge with previous session' : 'Split session here',
+                ),
               ),
-            if (saving) const LinearProgressIndicator(),
-            FilledButton(
-              onPressed: saving ? null : approve,
-              child: const Text('Approve selected sessions'),
+            )
+          else
+            const SizedBox(height: 16),
+          SourceNote(line['text']),
+          const SizedBox(height: 8),
+          if (session['annotations'][line['id']] case final Json entry)
+            JournalFact(
+              entry['annotation']['exercise']['value'] ?? 'Open exercise',
+              [
+                setSummary(entry['annotation']),
+                ...entry['annotation']['review'],
+                previewText(entry['annotation']),
+              ].whereType<String>().where((v) => v.isNotEmpty).join('\n'),
+              trailing: IconButton(
+                style: journalButton(context),
+                tooltip: 'Review row',
+                onPressed: saving ? null : () => correct(session, line),
+                icon: const Icon(Icons.edit_outlined),
+              ),
             ),
-            TextButton(
-              onPressed: saving ? null : modelReview,
-              child: const Text('Retry model review'),
-            ),
-            TextButton(
-              onPressed: saving
-                  ? null
-                  : () {
-                      setState(() => sessions = []);
-                      persist();
-                    },
-              child: const Text('Edit pasted source'),
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }
