@@ -16,7 +16,7 @@
 
 ## 4. Integration check
 
-- [ ] 4.1 Run `flutter analyze`, `flutter test` and `integration_test/history_test.dart` and `weights_test.dart` on the emulator. Verify all pass.
+- [x] 4.1 Run `flutter analyze`, `flutter test` and `integration_test/history_test.dart` and `weights_test.dart` on the emulator. Verify all pass.
 
 ## Workflow follow-up
 
