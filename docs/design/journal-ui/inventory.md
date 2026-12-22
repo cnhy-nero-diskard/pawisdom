@@ -42,6 +42,18 @@ sets appear as cells, and the rest countdown takes the cells' place. Training
 context and Rest share one bar. The goldens show it with a proposal, with
 planned sets and during rest.
 
+## History, records and Progress
+
+The [light and dark studies](records.html), based on board 03, cover the mixed
+and undated timeline, the empty and failed states, a workout record, a
+connected record, and Progress with many weigh-ins.
+
+The owner approved this checkpoint in advance on 2026-12-22 so the change could
+be built without a pause. They had not seen the studies at that point, so the
+visual review happens on the pull request. The
+[history, record and progress goldens](../../../test/goldens/journal) show the
+built screens.
+
 ## Surfaces
 
 | Entry path | Build mode | States | Overlays | Source file | Owning change | Reference | Evidence |
@@ -75,9 +87,9 @@ planned sets and during rest.
 | Note or record → review interpretation | All | Pending, correct, alias, invalid, confirm | Review dialog | review.dart | 3 | — | — |
 | Today → Finish | All | Countdown, cancel, confirm, dismissed on route removal | Timed DialogRoute | live_note.dart, finish_confirmation.dart | 3 | 04 | — |
 | Profile → gym equipment | All | Empty, stations, add, edit, invalid | Station dialog, unit menu, duplicate and save error SnackBars | profile.dart, gym.dart | 3 | — | — |
-| History → timeline | All | Loading, failed, empty, dated and undated records | — | history.dart | 4 | 03 | — |
-| Progress | All | Weight chart and entries, lifting comparisons, no data | — | history_progress.dart, progress.dart | 4 | 03 | — |
-| History, Progress, Last time or linked workout → record | All | Loading, missing, original, interpretation, context, recovery, heart data | Review unavailable SnackBar | history.dart, history_progress.dart, plan_panel.dart, health.dart | 4 | — | — |
+| History → timeline | All | Loading, failed, empty, dated and undated records | — | history.dart | 4 | [Records](records.html) | — |
+| Progress | All | Weight chart and entries, lifting comparisons, no data | — | history_progress.dart, progress.dart | 4 | [Records](records.html) | — |
+| History, Progress, Last time or linked workout → record | All | Loading, missing, original, interpretation, context, recovery, heart data | Review unavailable SnackBar | history.dart, history_progress.dart, plan_panel.dart, health.dart | 4 | [Records](records.html) | — |
 | Record → activity label or remove | All | Edit, confirm, cancel, failure | Label and removal dialogs, update error SnackBar | history.dart | 4 | — | — |
 | Record → recovery | All | Enter, save, cancel, failed | Recovery dialog and save error SnackBar | history.dart | 4 | — | — |
 | Profile → import workout notes | All | Paste, preview, select, approve, saved, failed | System keyboard | profile.dart, import_notes.dart | 5 | — | — |

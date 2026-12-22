@@ -2,8 +2,14 @@ import 'dart:convert';
 import 'dart:io' show ZLibEncoder;
 import 'dart:typed_data';
 
+import 'package:pawisdom/history_progress.dart';
+import 'package:pawisdom/interpretation.dart';
+import 'package:pawisdom/journal_components.dart';
 import 'package:pawisdom/weights.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'journal_harness.dart';
+import 'records_harness.dart';
 
 /// A ZIP archive with the given text files, deflated like a real workbook.
 /// CRCs are left at zero because the reader does not check them.
@@ -168,5 +174,72 @@ void main() {
     final preview = weightPreview(rows, 0, 1, -1, -1, 'kg', {}, dayFirst: true);
     expect(preview[0]['date'].toDate(), DateTime(2026, 12, 13, 10, 32));
     expect(preview[1]['date'].toDate(), DateTime(2026, 12, 1, 8));
+  });
+
+  group('Progress', () {
+    setUpAll(loadJournalFonts);
+    Future<void> open(
+      WidgetTester t,
+      List<Json> weights, {
+      bool narrow = false,
+    }) => openShell(
+      t,
+      reads([...liftNotes(), ...weights]),
+      tab: 'Progress',
+      narrow: narrow,
+    );
+
+    testWidgets('without weigh-ins still shows lifting progress', (t) async {
+      await open(t, [weighIn(70, null)]);
+      expect(
+        find.text('No entries · Import dated weigh-ins to see a trend.'),
+        findsOne,
+      );
+      expect(find.byType(JournalMetric), findsNothing);
+      expect(find.text('New load'), findsOne);
+    });
+
+    testWidgets('one weigh-in shows its value without a trend', (t) async {
+      await open(t, [weighIn(70, day(20))]);
+      expect(find.text('70 kg', findRichText: true), findsOne);
+      expect(find.byType(WeightTrend), findsNothing);
+      expect(find.text('1 weigh-in'), findsOne);
+    });
+
+    testWidgets('mixed units share a trend and keep their reported values', (
+      t,
+    ) async {
+      await open(t, [
+        weighIn(154.3, day(20), unit: 'lb'),
+        weighIn(71.99, day(6)),
+      ]);
+      expect(find.text('69.99 kg', findRichText: true), findsOne);
+      expect(find.text('Down 2 kg since Dec 6, 2026'), findsOne);
+      await t.tap(find.text('2 weigh-ins'));
+      await t.pumpAndSettle();
+      expect(find.text('154.3 lb'), findsOne);
+      expect(find.text('Dec 20, 2026 · 69.99 kg'), findsOne);
+      expect(find.text('71.99 kg'), findsOne);
+      expect(find.text('Dec 6, 2026'), findsOne);
+    });
+
+    testWidgets('many weigh-ins stay behind lifting progress until opened', (
+      t,
+    ) async {
+      await open(t, manyWeighIns(300));
+      final lifting = find.text('Lifting progress').hitTestable();
+      expect(lifting, findsOne);
+      expect(find.text('+1 rep').hitTestable(), findsOne);
+      expect(find.byType(JournalEntry), findsNWidgets(3));
+      await t.tap(find.text('300 weigh-ins'));
+      await t.pumpAndSettle();
+      expect(find.text('72.72 kg'), findsOne);
+      expect(find.byType(JournalEntry).evaluate().length, lessThan(30));
+    });
+
+    testWidgets('fits a narrow screen with large text', (t) async {
+      await open(t, manyWeighIns(300), narrow: true);
+      expect(t.takeException(), isNull);
+    });
   });
 }

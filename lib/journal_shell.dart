@@ -30,7 +30,9 @@ class JournalShell extends StatefulWidget {
   });
   final Widget today, profile;
   final JournalStore store;
-  final Stream<List<SessionRecord>> records;
+
+  /// Starts a read of the account's records. Retry calls it again.
+  final Stream<List<SessionRecord>> Function() records;
   final VoidCallback refresh;
 
   @override
@@ -40,6 +42,8 @@ class JournalShell extends StatefulWidget {
 class _JournalShellState extends State<JournalShell>
     with WidgetsBindingObserver {
   Destination page = Destination.today;
+  late var records = widget.records();
+
   @override
   void initState() {
     super.initState();
@@ -127,7 +131,7 @@ class _JournalShellState extends State<JournalShell>
             JournalBanner(message, dismiss: dismiss),
           Expanded(
             child: StreamBuilder(
-              stream: widget.records,
+              stream: records,
               builder: (context, snapshot) => IndexedStack(
                 index: page.index,
                 children: [
@@ -138,6 +142,7 @@ class _JournalShellState extends State<JournalShell>
                       snapshot: snapshot,
                       progress: progress,
                       onToday: () => select(Destination.today),
+                      onRetry: () => setState(() => records = widget.records()),
                     ),
                   widget.profile,
                 ],

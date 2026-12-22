@@ -216,7 +216,7 @@ void main() {
           ),
           home: JournalShell(
             store: _Store(),
-            records: Stream.value([]),
+            records: () => Stream.value([]),
             profile: const SizedBox(),
             refresh: () {},
             today: RestTimer(

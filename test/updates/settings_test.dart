@@ -164,7 +164,7 @@ void main() {
             onGenerateRoute: (_) => MaterialPageRoute(
               builder: (_) => JournalShell(
                 store: _Store(),
-                records: Stream.value([]),
+                records: () => Stream.value([]),
                 refresh: () {},
                 today: const TextField(),
                 profile: Builder(
