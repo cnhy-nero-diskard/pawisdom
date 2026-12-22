@@ -63,6 +63,10 @@ and install-permission dialogs, and the Android privacy screen. Removing a Jev
 key asks for confirmation, and the notes import names the number of sessions it
 will save. **Enter details manually** stays out of scope.
 
+The [setup, sign-in, migration, import, health, AI settings and update
+goldens](../../../test/goldens/journal) show the built Flutter screens. The
+Android privacy screen and launch have no goldens; check them on a device.
+
 ## Surfaces
 
 | Entry path | Build mode | States | Overlays | Source file | Owning change | Reference | Evidence |

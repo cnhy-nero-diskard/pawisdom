@@ -28,7 +28,7 @@
 
 ## 6. Integration check
 
-- [ ] 6.1 Run `flutter analyze`, `flutter test` and the Android integration suites. Verify all pass.
+- [x] 6.1 Run `flutter analyze`, `flutter test` and the Android integration suites. Verify all pass.
 
 ## Workflow follow-up
 

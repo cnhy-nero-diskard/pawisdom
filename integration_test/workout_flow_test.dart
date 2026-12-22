@@ -89,13 +89,14 @@ void main() {
       );
       await tab('Profile');
       await text('Import workout notes');
+      await waitForText(t, 'Workout notes');
       await t.enterText(
         find.byType(TextField).first,
         '2026-09-01\nCable row tower B wrist handles 10kg 12rps (easy)',
       );
       await text('Preview sessions');
-      await text('Approve selected sessions');
-      expect(find.text('1 sessions saved'), findsOneWidget);
+      await text('Approve 1 session');
+      await waitForText(t, 'Success · 1 session saved');
       await t.pageBack();
       await t.pumpAndSettle();
       await tab('Today');
