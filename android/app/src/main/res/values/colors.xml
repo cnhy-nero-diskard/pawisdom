@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#285C49</color>
+    <!-- The journal's paper and ink roles, from lib/journal_theme.dart. -->
+    <color name="journal_paper">#F8F5ED</color>
+    <color name="journal_ink">#172821</color>
 </resources>

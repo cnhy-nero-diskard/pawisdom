@@ -30,7 +30,7 @@ class RestReceiver : BroadcastReceiver() {
         val open = PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel)
             else @Suppress("DEPRECATION") Notification.Builder(context)
-        manager.notify(notificationId, builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        manager.notify(notificationId, builder.setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Rest complete").setContentText("Time for your next set.")
             .setContentIntent(open).setAutoCancel(true).build())
     }

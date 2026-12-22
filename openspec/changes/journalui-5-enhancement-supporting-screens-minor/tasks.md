@@ -23,8 +23,8 @@
 
 ## 5. Native Android
 
-- [ ] 5.1 Add journal colours to `res/values` and `res/values-night`, set the launch background, and rebuild `HealthPrivacyActivity` as a scrolling screen with a heading. Verify on the emulator: open the disclosure from Health Connect settings in both themes at the largest font size, scroll to the end without signing in, and launch in dark mode with no light flash.
-- [ ] 5.2 Review the rest notification's copy and icon, and use a monochrome nib small icon. Verify on the emulator that the lock screen shows only the generic text and that tapping the notification returns to the current session with its note and timer state.
+- [x] 5.1 Add journal colours to `res/values` and `res/values-night`, set the launch background, and rebuild `HealthPrivacyActivity` as a scrolling screen with a heading. Verify on the emulator: open the disclosure from Health Connect settings in both themes at the largest font size, scroll to the end without signing in, and launch in dark mode with no light flash.
+- [x] 5.2 Review the rest notification's copy and icon, and use a monochrome nib small icon. Verify on the emulator that the lock screen shows only the generic text and that tapping the notification returns to the current session with its note and timer state.
 
 ## 6. Integration check
 

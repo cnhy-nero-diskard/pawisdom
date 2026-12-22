@@ -2,9 +2,8 @@
 <resources>
     <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <!-- Show a splash screen on the activity. Automatically removed when
-             the Flutter engine draws its first frame -->
-        <item name="android:windowBackground">@drawable/launch_background</item>
+        <!-- Fills the window until the Flutter engine draws its first frame. -->
+        <item name="android:windowBackground">@color/journal_paper</item>
     </style>
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your
@@ -13,6 +12,20 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <item name="android:windowBackground">@color/journal_paper</item>
+    </style>
+    <!-- The privacy explanation that Health Connect opens. -->
+    <style name="PrivacyTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/journal_paper</item>
+        <item name="android:statusBarColor">@color/journal_paper</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="PrivacyText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+        <item name="android:textColor">@color/journal_ink</item>
+        <item name="android:textSize">18sp</item>
     </style>
 </resources>
