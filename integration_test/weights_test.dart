@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/journal_store.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:pawisdom/weights.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -19,6 +20,7 @@ void main() {
     Future<void> import(String data, int expected) async {
       await t.pumpWidget(
         MaterialApp(
+          theme: journalTheme(Brightness.light),
           home: WeightImport(key: UniqueKey(), store: store),
         ),
       );
@@ -28,18 +30,15 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Preview CSV'));
       await t.pumpAndSettle();
-      final save = find.text('Save $expected valid readings');
-      await t.scrollUntilVisible(
-        save,
-        250,
-        scrollable: find.byType(Scrollable).first,
+      final one = expected == 1;
+      final save = 'Save $expected valid ${one ? 'reading' : 'readings'}';
+      await waitForText(t, save);
+      await t.tap(find.text(save).hitTestable());
+      await t.pumpAndSettle();
+      await waitForText(
+        t,
+        'Success · Saved $expected new ${one ? 'weigh-in' : 'weigh-ins'}.',
       );
-      await t.pumpAndSettle();
-      await Scrollable.ensureVisible(t.element(save), alignment: 0.5);
-      await t.pumpAndSettle();
-      await t.tap(save.hitTestable());
-      await t.pumpAndSettle();
-      await waitForText(t, 'Saved $expected new weigh-ins.');
     }
 
     await import(

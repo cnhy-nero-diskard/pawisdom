@@ -8,7 +8,9 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'interpretation.dart';
+import 'journal_components.dart';
 import 'journal_store.dart';
+import 'journal_theme.dart';
 
 List<List<String>> csvRows(String source) {
   final data = source
@@ -287,9 +289,34 @@ List<Json> weightPreview(
   ];
 }
 
+/// Reads the export the user chooses, or null when they cancel.
+Future<List<int>?> pickExport() async {
+  final file = await openFile(
+    acceptedTypeGroups: const [
+      XTypeGroup(
+        label: 'Arboleaf export',
+        extensions: ['xlsx', 'csv'],
+        mimeTypes: [
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'text/*',
+          'application/vnd.ms-excel',
+          'application/csv',
+          'application/octet-stream',
+        ],
+      ),
+    ],
+  );
+  return file?.readAsBytes();
+}
+
 class WeightImport extends StatefulWidget {
-  const WeightImport({super.key, required this.store});
+  const WeightImport({
+    super.key,
+    required this.store,
+    this.pickFile = pickExport,
+  });
   final JournalStore store;
+  final Future<List<int>?> Function() pickFile;
   @override
   State<WeightImport> createState() => _WeightImportState();
 }
@@ -302,15 +329,30 @@ class _WeightImportState extends State<WeightImport> {
   bool dayFirst = false;
   String source = 'Arboleaf CSV';
   Set<String> existing = {};
-  String? message;
+
+  /// The result of the last action, and whether it concerns the file button.
+  (JournalStatus, String)? result;
+  bool fromFile = false;
   bool saving = false;
+
+  /// Whether each reading shows its whole source row.
+  bool sources = false;
   @override
   void dispose() {
     paste.dispose();
     super.dispose();
   }
 
-  Future<void> parse(List<List<String>> Function() read, String from) async {
+  /// Why reading an export failed, without the name of the exception.
+  static String reason(Object error) =>
+      error is FormatException ? error.message : '$error';
+
+  Future<void> parse(
+    List<List<String>> Function() read,
+    String from, {
+    bool file = false,
+  }) async {
+    fromFile = file;
     try {
       final input = read();
       if (input.length < 2) {
@@ -325,7 +367,7 @@ class _WeightImportState extends State<WeightImport> {
         rows = input;
         source = from;
         existing = known.docs.map((d) => d.id).toSet();
-        message = null;
+        result = null;
         date = guess.date;
         time = guess.time;
         weight = guess.weight;
@@ -334,40 +376,44 @@ class _WeightImportState extends State<WeightImport> {
         dayFirst = dayFirstDates(input, date);
       });
     } catch (e) {
-      if (mounted) setState(() => message = 'Could not preview export: $e');
+      if (mounted) {
+        setState(
+          () => result = (
+            JournalStatus.error,
+            'Could not preview the export. ${reason(e)}',
+          ),
+        );
+      }
     }
   }
 
   Future<void> file() async {
     try {
-      final f = await openFile(
-        acceptedTypeGroups: [
-          const XTypeGroup(
-            label: 'Arboleaf export',
-            extensions: ['xlsx', 'csv'],
-            mimeTypes: [
-              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-              'text/*',
-              'application/vnd.ms-excel',
-              'application/csv',
-              'application/octet-stream',
-            ],
-          ),
-        ],
-      );
-      if (f == null) return;
-      final bytes = await f.readAsBytes();
+      final bytes = await widget.pickFile();
+      if (bytes == null) return;
       await parse(
         () => exportRows(bytes),
         isXlsx(bytes) ? 'Arboleaf XLSX' : 'Arboleaf CSV',
+        file: true,
       );
     } catch (e) {
-      if (mounted) setState(() => message = 'Could not open export: $e');
+      if (mounted) {
+        setState(() {
+          fromFile = true;
+          result = (
+            JournalStatus.error,
+            'Could not open the export. ${reason(e)}',
+          );
+        });
+      }
     }
   }
 
   Future<void> save(List<Json> valid) async {
-    setState(() => saving = true);
+    setState(() {
+      saving = true;
+      result = null;
+    });
     var added = 0;
     try {
       for (final row in valid) {
@@ -391,10 +437,22 @@ class _WeightImportState extends State<WeightImport> {
         if (created) added++;
         existing.add(row['id']);
       }
-      if (mounted) setState(() => message = 'Saved $added new weigh-ins.');
+      if (mounted) {
+        setState(
+          () => result = (
+            JournalStatus.success,
+            'Saved $added new ${added == 1 ? 'weigh-in' : 'weigh-ins'}.',
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
-        setState(() => message = 'Save interrupted. Retry this import. $e');
+        setState(
+          () => result = (
+            JournalStatus.error,
+            'Save interrupted. Retry this import. $e',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => saving = false);
@@ -406,7 +464,7 @@ class _WeightImportState extends State<WeightImport> {
         key: ValueKey([label, value, rows.first.join('|')].join(':')),
         initialValue: value,
         isExpanded: true,
-        decoration: InputDecoration(labelText: label),
+        decoration: JournalInput(labelText: label),
         items: [
           const DropdownMenuItem(value: -1, child: Text('Unassigned')),
           for (final (i, h) in rows.first.indexed)
@@ -432,31 +490,120 @@ class _WeightImportState extends State<WeightImport> {
         .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Import weigh-ins')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          OutlinedButton(
-            onPressed: saving ? null : file,
-            child: const Text('Open Arboleaf export (.xlsx or .csv)'),
-          ),
-          if (rows.isEmpty) ...[
-            TextField(
-              controller: paste,
-              maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Or paste CSV'),
+      bottomNavigationBar: rows.isEmpty ? null : footer(valid),
+      body: rows.isEmpty
+          ? choose(context)
+          // Only the readings in view build, so a long export stays quick.
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              itemCount: values.length + 1,
+              itemBuilder: (context, index) => index == 0
+                  ? setup(context)
+                  : reading(context, values[index - 1]),
             ),
-            TextButton(
-              onPressed: () => parse(() => csvRows(paste.text), 'Arboleaf CSV'),
-              child: const Text('Preview CSV'),
-            ),
-          ] else ...[
+    );
+  }
+
+  JournalFooter footer(List<Json> valid) {
+    void another() => setState(() {
+      rows = [];
+      result = null;
+    });
+    final notice = switch (result) {
+      (final status, final text) => JournalNotice(status, text),
+      null when valid.isEmpty && !saving => const JournalNotice(
+        JournalStatus.warning,
+        'No reading here can be saved. Check the column mapping, or choose '
+        'another export.',
+      ),
+      null => null,
+    };
+    // Once everything is saved, the way on is another export.
+    return result?.$1 == JournalStatus.success && valid.isEmpty
+        ? JournalFooter(
+            'Choose another export',
+            notice: notice,
+            onPressed: another,
+          )
+        : JournalFooter(
+            'Save ${valid.length} valid '
+            '${valid.length == 1 ? 'reading' : 'readings'}',
+            busy: saving,
+            notice: notice,
+            onPressed: valid.isEmpty ? null : () => save(valid),
+            secondary: 'Choose another export',
+            onSecondary: another,
+          );
+  }
+
+  /// Opens an export, or takes one as pasted text.
+  Widget choose(BuildContext context) {
+    final problem = switch (result) {
+      (final status, final text) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: JournalNotice(status, text),
+      ),
+      null => null,
+    };
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        const JournalHeading('Choose an export'),
+        const Text(
+          'Open the .xlsx or .csv file your Arboleaf app exports. You review '
+          'every reading before it is saved.',
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          style: journalButton(context),
+          onPressed: file,
+          icon: const Icon(Icons.file_open_outlined),
+          label: const Text('Open Arboleaf export (.xlsx or .csv)'),
+        ),
+        if (fromFile) ?problem,
+        const JournalHeading('Or paste it'),
+        const SizedBox(height: 8),
+        JournalField('CSV text', controller: paste, lines: 4),
+        if (!fromFile) ?problem,
+        const SizedBox(height: 12),
+        OutlinedButton(
+          style: journalOutline(context),
+          onPressed: () => parse(() => csvRows(paste.text), 'Arboleaf CSV'),
+          child: const Text('Preview CSV'),
+        ),
+      ],
+    );
+  }
+
+  /// The export's name and how its columns are read.
+  Widget setup(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const JournalHeading('Review readings'),
+      Text(source),
+      const SizedBox(height: 12),
+      JournalDisclosure(
+        'Column mapping',
+        key: ValueKey(rows),
+        detail: [
+          for (final column in [date, time, weight, unit])
+            if (column >= 0) rows.first[column],
+        ].join(' · '),
+        // A column the export doesn't name needs an answer first.
+        open: date < 0 || weight < 0 || (unit < 0 && headerUnit.isEmpty),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            const SizedBox.shrink(),
             mapping('Date or timestamp', date, (v) => date = v),
             mapping('Separate time (optional)', time, (v) => time = v),
             mapping('Weight', weight, (v) => weight = v),
             mapping('Unit column (optional)', unit, (v) => unit = v),
             DropdownButtonFormField<String>(
               initialValue: headerUnit,
-              decoration: const InputDecoration(
+              isExpanded: true,
+              decoration: const JournalInput(
                 labelText: 'Unit from export header',
               ),
               items: [
@@ -472,7 +619,8 @@ class _WeightImportState extends State<WeightImport> {
               DropdownButtonFormField<bool>(
                 key: ValueKey(['order', date, rows.first.join('|')].join(':')),
                 initialValue: dayFirst,
-                decoration: const InputDecoration(labelText: 'Date order'),
+                isExpanded: true,
+                decoration: const JournalInput(labelText: 'Date order'),
                 items: const [
                   DropdownMenuItem(
                     value: false,
@@ -485,28 +633,43 @@ class _WeightImportState extends State<WeightImport> {
                 ],
                 onChanged: saving ? null : (v) => setState(() => dayFirst = v!),
               ),
-            for (final r in values)
-              ListTile(
-                title: Text(r['original']),
-                subtitle: Text(
-                  r['problem'] ??
-                      (r['duplicate']
-                          ? 'Already included'
-                          : "${r['dateText']} · ${r['weight']} ${r['unit']}"),
-                ),
-              ),
-            FilledButton(
-              onPressed: saving || valid.isEmpty ? null : () => save(valid),
-              child: Text('Save ${valid.length} valid readings'),
-            ),
-            TextButton(
-              onPressed: saving ? null : () => setState(() => rows = []),
-              child: const Text('Choose another export'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show each source row'),
+              value: sources,
+              onChanged: (v) => setState(() => sources = v),
             ),
           ],
-          if (message != null) Text(message!),
-        ],
+        ),
       ),
+    ],
+  );
+
+  /// A reading and whether it will be saved. One that can't be read as is
+  /// also shows its source row.
+  Widget reading(BuildContext context, Json row) {
+    final roles = JournalRoles.of(context);
+    final problem = row['problem'] as String?;
+    final (status, icon, color) = problem != null
+        ? ('Not saved · $problem', Icons.warning_amber, roles.warning)
+        : row['duplicate']
+        ? ('Already included', Icons.remove_circle_outline, null)
+        : ('Ready', Icons.check_circle_outline, roles.success);
+    final weight = row['weight'] as double?;
+    return JournalFact(
+      row['dateText'] == '' ? 'No date' : row['dateText'],
+      [status, if (sources || problem != null) row['original']].join('\n'),
+      icon: icon,
+      color: color,
+      trailing: weight == null
+          ? null
+          : Text(
+              '$weight ${row['unit']}'.trim(),
+              style: Theme.of(context).textTheme.bodyLarge!.copyWith(
+                fontWeight: FontWeight.bold,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
     );
   }
 }

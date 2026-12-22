@@ -3,9 +3,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/import_notes.dart';
 import 'package:pawisdom/journal_store.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'wait_for_text.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -15,13 +18,15 @@ void main() {
       await connectEmulators();
       await FirebaseAuth.instance.signInAnonymously();
       final store = JournalStore(FirebaseAuth.instance.currentUser!.uid);
-      Future<void> open() async {
+      Future<void> open(String action) async {
         await tester.pumpWidget(
           MaterialApp(
+            theme: journalTheme(Brightness.light),
             home: HistoricalImport(key: UniqueKey(), store: store),
           ),
         );
         await tester.pumpAndSettle();
+        await waitForText(tester, action);
       }
 
       Future<void> press(String label) async {
@@ -39,13 +44,13 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await open();
+      await open('Preview sessions');
       const source =
           '2026-10-01\nCable tower A\nCable row 20kg 12rps\n\nBench press 10kg 8rps';
       await tester.enterText(find.byType(TextField).first, source);
       await press('Preview sessions');
-      await press('Approve selected sessions');
-      expect(find.text('2 sessions saved'), findsOneWidget);
+      await press('Approve 2 sessions');
+      await waitForText(tester, 'Success · 2 sessions saved');
       final sessions = await store.sessions.get(
         const GetOptions(source: Source.server),
       );
@@ -59,8 +64,9 @@ void main() {
       await store.owner.collection('state').doc('noteImport').update({
         'saved': false,
       });
-      await open();
-      await press('Approve selected sessions');
+      await open('Approve 2 sessions');
+      await press('Approve 2 sessions');
+      await waitForText(tester, 'Success · 2 sessions saved');
       final retried = await store.sessions.get(
         const GetOptions(source: Source.server),
       );

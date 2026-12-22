@@ -107,6 +107,7 @@ class JournalInput extends InputDecoration {
     super.errorText,
     super.focusedBorder,
     super.helperText,
+    super.alignLabelWithHint,
   }) : super(
          border: const OutlineInputBorder(),
          errorMaxLines: 4,
@@ -156,6 +157,8 @@ class JournalField extends StatelessWidget {
       labelText: label,
       hintText: hint,
       errorText: error,
+      // An empty field of several lines starts with its label at the top.
+      alignLabelWithHint: lines > 1,
       focusedBorder: OutlineInputBorder(
         borderSide: BorderSide(color: JournalRoles.of(context).focus, width: 3),
       ),

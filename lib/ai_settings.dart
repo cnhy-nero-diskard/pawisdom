@@ -1,9 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'jev.dart';
-import 'journal_store.dart';
 import 'connection/services.dart';
+import 'jev.dart';
+import 'journal_components.dart';
+import 'journal_store.dart';
 
 /// The field in `users/{uid}/settings/ai` that holds the account's Jev key.
 const jevKeyField = 'typesafeApiKey';
@@ -14,6 +15,9 @@ DocumentReference<Map<String, dynamic>> aiSettings(String uid) => services
     .doc(uid)
     .collection('settings')
     .doc('ai');
+
+DocumentReference<Map<String, dynamic>> _settings(JournalStore store) =>
+    store.owner.collection('settings').doc('ai');
 
 /// Reads [uid]'s Jev key from the cache first and the server on a miss.
 Future<String?> readJevKey(String uid) async {
@@ -29,13 +33,13 @@ Future<String?> readJevKey(String uid) async {
 }
 
 Future<void> saveJevKey(JournalStore store, String key) => store.writer.set(
-  aiSettings(store.owner.id),
+  _settings(store),
   {jevKeyField: key.trim()},
   SetOptions(merge: true),
 );
 
 Future<void> removeJevKey(JournalStore store) => store.writer.set(
-  aiSettings(store.owner.id),
+  _settings(store),
   {jevKeyField: FieldValue.delete()},
   SetOptions(merge: true),
 );
@@ -63,7 +67,6 @@ String maskKey(String key) {
 class AiSettings extends StatefulWidget {
   const AiSettings({super.key, required this.store, this.checkKey});
   final JournalStore store;
-  String get uid => store.owner.id;
 
   /// Checks a key with Jev before it is saved. Injectable for tests.
   final Future<KeyCheck> Function(String key)? checkKey;
@@ -74,9 +77,12 @@ class AiSettings extends StatefulWidget {
 
 class _AiSettingsState extends State<AiSettings> {
   final field = TextEditingController();
-  late final settings = aiSettings(widget.uid).snapshots();
+  late final settings = _settings(widget.store).snapshots();
   bool busy = false;
-  String? message;
+
+  /// Whether Jev refused the key in the field.
+  bool rejected = false;
+  (JournalStatus, String)? result;
 
   @override
   void dispose() {
@@ -84,14 +90,22 @@ class _AiSettingsState extends State<AiSettings> {
     super.dispose();
   }
 
-  void _write(Future<void> write, String done) {
+  void _write(
+    Future<void> write,
+    String done, [
+    JournalStatus status = JournalStatus.success,
+  ]) {
     // An offline write completes only when it reaches the server, so the
     // screen follows the local snapshot instead of waiting for it.
     write.catchError((Object _) {
-      if (mounted) setState(() => message = 'Could not update the key.');
+      if (mounted) {
+        setState(
+          () => result = (JournalStatus.error, 'Could not update the key.'),
+        );
+      }
     });
     field.clear();
-    setState(() => message = done);
+    setState(() => result = (status, done));
   }
 
   Future<void> save() async {
@@ -99,84 +113,105 @@ class _AiSettingsState extends State<AiSettings> {
     if (key.isEmpty || busy) return;
     setState(() {
       busy = true;
-      message = null;
+      rejected = false;
+      result = null;
     });
     final check = widget.checkKey ?? JevDecider(() async => null).checkKey;
-    final result = await check(key);
+    final answer = await check(key);
     if (!mounted) return;
     setState(() => busy = false);
-    switch (result) {
+    switch (answer) {
       case KeyCheck.rejected:
-        setState(() => message = 'Jev rejected this key. Nothing was saved.');
+        setState(() => rejected = true);
       case KeyCheck.accepted:
         _write(saveJevKey(widget.store, key), 'Key saved.');
       case KeyCheck.unchecked:
         _write(
           saveJevKey(widget.store, key),
           'Key saved, but Jev could not be reached to check it.',
+          JournalStatus.warning,
         );
     }
   }
 
+  Future<void> remove() async {
+    final confirmed = await showJournalConfirmation(
+      context,
+      title: 'Remove this key?',
+      message:
+          'Gemini then answers every request. To use Jev again, you need to '
+          'enter the key again.',
+      action: 'Remove',
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => rejected = false);
+    _write(
+      removeJevKey(widget.store),
+      'Key removed. Gemini answers from now on.',
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('AI settings')),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+  Widget build(BuildContext context) =>
+      StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: settings,
         builder: (context, snapshot) {
           final saved = snapshot.data?.data()?[jevKeyField];
           final hasKey = saved is String && saved.trim().isNotEmpty;
-          return ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              const Text(
-                'Lines with comments, and substitute requests, are sent to '
-                'Jev by TypeSafe AI, or to Gemini when Jev is unavailable. '
-                'Without a key, Gemini answers every request. Your key is '
-                'stored with your account and sent only to Jev.',
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Jev API key'),
-                subtitle: Text(hasKey ? maskKey(saved) : 'No key saved'),
-                trailing: hasKey
-                    ? TextButton(
-                        onPressed: busy
-                            ? null
-                            : () => _write(
-                                removeJevKey(widget.store),
-                                'Key removed. Gemini answers from now on.',
-                              ),
-                        child: const Text('Remove key'),
-                      )
-                    : null,
-              ),
-              TextField(
-                controller: field,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                onSubmitted: (_) => save(),
-                decoration: InputDecoration(
-                  labelText: hasKey ? 'New Jev API key' : 'Jev API key',
+          return Scaffold(
+            appBar: AppBar(title: const Text('AI settings')),
+            bottomNavigationBar: JournalFooter(
+              hasKey ? 'Replace key' : 'Save key',
+              busy: busy,
+              onPressed: save,
+              notice: switch (result) {
+                (final status, final text) => JournalNotice(status, text),
+                null => null,
+              },
+            ),
+            body: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                const JournalHeading('What is sent'),
+                const Text(
+                  'Lines with comments, and substitute requests, are sent to '
+                  'Jev by TypeSafe AI, or to Gemini when Jev is unavailable. '
+                  'Without a key, Gemini answers every request. Your key is '
+                  'stored with your account and sent only to Jev.',
                 ),
-              ),
-              const SizedBox(height: 16),
-              if (busy) const LinearProgressIndicator(),
-              FilledButton(
-                onPressed: busy ? null : save,
-                child: Text(hasKey ? 'Replace key' : 'Save key'),
-              ),
-              if (message != null) ...[
+                const JournalHeading('Jev API key'),
+                if (snapshot.hasError)
+                  const JournalNotice(
+                    JournalStatus.error,
+                    'Your saved key could not be read. Check your connection, then open this screen again.',
+                  )
+                else if (!snapshot.hasData)
+                  const JournalNotice(JournalStatus.loading, 'Your saved key')
+                else
+                  JournalFact(
+                    'Saved key',
+                    hasKey ? maskKey(saved) : 'No key saved',
+                    trailing: hasKey
+                        ? TextButton(
+                            style: journalButton(context),
+                            onPressed: busy ? null : remove,
+                            child: const Text('Remove key'),
+                          )
+                        : null,
+                  ),
                 const SizedBox(height: 16),
-                Text(message!),
+                JournalField(
+                  hasKey ? 'New Jev API key' : 'Jev API key',
+                  controller: field,
+                  secret: true,
+                  onSubmitted: (_) => save(),
+                  error: rejected
+                      ? 'Jev rejected this key. Nothing was saved.'
+                      : null,
+                ),
               ],
-            ],
+            ),
           );
         },
-      ),
-    );
-  }
+      );
 }

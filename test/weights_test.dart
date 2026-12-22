@@ -7,6 +7,7 @@ import 'package:pawisdom/interpretation.dart';
 import 'package:pawisdom/journal_components.dart';
 import 'package:pawisdom/weights.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'journal_harness.dart';
 import 'records_harness.dart';
@@ -174,6 +175,173 @@ void main() {
     final preview = weightPreview(rows, 0, 1, -1, -1, 'kg', {}, dayFirst: true);
     expect(preview[0]['date'].toDate(), DateTime(2026, 12, 13, 10, 32));
     expect(preview[1]['date'].toDate(), DateTime(2026, 12, 1, 8));
+  });
+
+  group('import screen', () {
+    setUpAll(loadJournalFonts);
+    late MemoryStore store;
+    setUp(() => store = MemoryStore());
+
+    Future<void> tap(WidgetTester t, String label) async {
+      await t.ensureVisible(find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> open(
+      WidgetTester t, {
+      List<int>? export,
+      bool narrow = false,
+    }) => showScreen(
+      t,
+      WeightImport(
+        key: UniqueKey(),
+        store: store,
+        pickFile: () async => export,
+      ),
+      narrow: narrow,
+    );
+
+    Future<void> pasteCsv(WidgetTester t, String csv) async {
+      await open(t);
+      await t.enterText(find.byType(TextField), csv);
+      await tap(t, 'Preview CSV');
+    }
+
+    bool canSave(WidgetTester t, String label) => t
+        .widget<ButtonStyleButton>(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        )
+        .enabled;
+
+    const file = 'Open Arboleaf export (.xlsx or .csv)';
+    const mixed =
+        'Date,Weight,Unit\n2026-01-01,70,kg\n2026-01-01,70,kg\n'
+        '2026-01-03,71,\n2026-01-04,invalid,kg';
+
+    testWidgets('names why each CSV row is or is not saved', (t) async {
+      await pasteCsv(t, mixed);
+      expect(find.text('Arboleaf CSV'), findsOne);
+      expect(find.textContaining('Ready', findRichText: true), findsOne);
+      for (final reason in [
+        'Already included',
+        'Not saved · Review unit',
+        'Not saved · Invalid weight',
+        // A row that can't be read shows its source.
+        '2026-01-04 · invalid · kg',
+      ]) {
+        expect(find.textContaining(reason, findRichText: true), findsOne);
+      }
+      await tap(t, 'Save 1 valid reading');
+      expect(find.text('Success · Saved 1 new weigh-in.'), findsOne);
+      expect(store.writes, hasLength(1));
+      await tap(t, 'Choose another export');
+      expect(find.text(file), findsOne);
+    });
+
+    testWidgets('previews an XLSX export and saves only new readings', (
+      t,
+    ) async {
+      final export = arboleaf([
+        ('12/13/2026 10:32:22', '99.55', '39.3'),
+        ('12/09/2026 09:25:20', '99.5', '39.1'),
+      ]);
+      await open(t, export: export);
+      await tap(t, file);
+      expect(find.text('Arboleaf XLSX'), findsOne);
+      expect(find.text('Measure Time · Weight(kg)'), findsOne);
+      expect(find.text('99.55 kg'), findsOne);
+      await tap(t, 'Save 2 valid readings');
+      expect(find.text('Success · Saved 2 new weigh-ins.'), findsOne);
+
+      // The same export again has nothing left to save.
+      await open(t, export: export);
+      await tap(t, file);
+      expect(
+        find.textContaining('Already included', findRichText: true),
+        findsNWidgets(2),
+      );
+      expect(canSave(t, 'Save 0 valid readings'), isFalse);
+      expect(find.textContaining('No reading here can be saved'), findsOne);
+      expect(store.writes, hasLength(2));
+    });
+
+    testWidgets('opens the mapping when a column or unit is unknown', (
+      t,
+    ) async {
+      await pasteCsv(t, 'When,Kilos\n2026-01-01,70');
+      expect(find.text('Weight'), findsWidgets);
+      expect(canSave(t, 'Save 0 valid readings'), isFalse);
+      Future<void> choose(String field, String value) async {
+        final menu = find.ancestor(
+          of: find.text(field),
+          matching: find.bySubtype<DropdownButtonFormField>(),
+        );
+        await t.ensureVisible(menu.first);
+        await t.tap(menu.first);
+        await t.pumpAndSettle();
+        await t.tap(find.text(value).last);
+        await t.pumpAndSettle();
+      }
+
+      await choose('Date or timestamp', 'When');
+      await choose('Weight', 'Kilos');
+      await choose('Unit from export header', 'kg');
+      expect(canSave(t, 'Save 1 valid reading'), isTrue);
+    });
+
+    testWidgets('shows every source row on request', (t) async {
+      await pasteCsv(t, 'Date,Weight,Unit,Note\n2026-01-01,70,kg,after run');
+      final source = find.textContaining('after run', findRichText: true);
+      expect(source, findsNothing);
+      await tap(t, 'Column mapping');
+      await tap(t, 'Show each source row');
+      await t.drag(find.byType(ListView), const Offset(0, -900));
+      await t.pumpAndSettle();
+      expect(source, findsOne);
+    });
+
+    testWidgets('a file or paste that fails explains itself beside it', (
+      t,
+    ) async {
+      await open(t, export: utf8.encode('Date,Weight'));
+      await tap(t, file);
+      final problem = find.text(
+        'Error · Could not preview the export. '
+        'Include the header and at least one row.',
+      );
+      expect(problem, findsOne);
+      expect(
+        t.getTopLeft(problem).dy,
+        lessThan(t.getTopLeft(find.byType(TextField)).dy),
+      );
+      await t.enterText(find.byType(TextField), 'Date,"70\nnext,71');
+      await tap(t, 'Preview CSV');
+      expect(problem, findsNothing);
+      expect(find.textContaining('Invalid CSV quoting'), findsOne);
+    });
+
+    testWidgets('an interrupted save keeps the readings to retry', (t) async {
+      store.interrupt = (_) => 'offline';
+      await pasteCsv(t, 'Date,Weight,Unit\n2026-01-01,70,kg');
+      await tap(t, 'Save 1 valid reading');
+      expect(find.textContaining('Error · Save interrupted.'), findsOne);
+      store.interrupt = null;
+      await tap(t, 'Save 1 valid reading');
+      expect(find.text('Success · Saved 1 new weigh-in.'), findsOne);
+    });
+
+    testWidgets('fits a narrow screen with large text', (t) async {
+      await open(t, export: utf8.encode(mixed), narrow: true);
+      await tap(t, file);
+      await tap(t, 'Column mapping');
+      await t.drag(find.byType(ListView), const Offset(0, -4000));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
   });
 
   group('Progress', () {

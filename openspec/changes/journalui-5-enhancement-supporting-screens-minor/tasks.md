@@ -8,17 +8,17 @@
 
 - [x] 2.1 Restyle the launch handoff, startup, connecting, Google discovery, file import and project confirmation. Verify with connection tests in both themes that the read-only disclosures, cancellation, project mismatch and retry are covered and that no key or token appears in feedback.
 - [x] 2.2 Restyle sign-in, account creation, validation, project switching and sign-out. Verify with account tests that keyboard submission, busy states, password masking and authentication failures behave as before.
-- [ ] 2.3 Restyle migration, unreadable settings, disconnect and recovery screens. Verify with connection tests and `integration_test/disconnect_test.dart` that pending writes, preserved cache, restart, failure and blocked migration are covered, and with golden cases that long warnings fit at 200% text.
+- [x] 2.3 Restyle migration, unreadable settings, disconnect and recovery screens. Verify with connection tests and `integration_test/disconnect_test.dart` that pending writes, preserved cache, restart, failure and blocked migration are covered, and with golden cases that long warnings fit at 200% text.
 
 ## 3. Data
 
-- [ ] 3.1 Restyle historical note import: paste, session boundaries, dates, source comparison, corrections and approval. Verify with import tests and `pending_review_test.dart` that undated sessions are handled and interrupted retries create no duplicates.
-- [ ] 3.2 Restyle weigh-in import: export selection, column mapping, unit and date controls, row status in words, save count and completion. Verify with weights tests and `integration_test/weights_test.dart` covering CSV and XLSX previews with duplicates, invalid rows and no eligible readings.
-- [ ] 3.3 Restyle connected workouts and the exercise and heart-rate permission guidance. Verify with health tests and `integration_test/health_test.dart` covering partial access, denial, unavailability, disabling and continued manual entry.
+- [x] 3.1 Restyle historical note import: paste, session boundaries, dates, source comparison, corrections and approval. Verify with import tests and `pending_review_test.dart` that undated sessions are handled and interrupted retries create no duplicates.
+- [x] 3.2 Restyle weigh-in import: export selection, column mapping, unit and date controls, row status in words, save count and completion. Verify with weights tests and `integration_test/weights_test.dart` covering CSV and XLSX previews with duplicates, invalid rows and no eligible readings.
+- [x] 3.3 Restyle connected workouts and the exercise and heart-rate permission guidance. Verify with health tests and `integration_test/health_test.dart` covering partial access, denial, unavailability, disabling and continued manual entry.
 
 ## 4. AI and updates
 
-- [ ] 4.1 Restyle AI settings and key management. Verify with AI settings tests using dummy keys that the disclosure, masking, replacement, rejection, an unreachable service and removal are covered.
+- [x] 4.1 Restyle AI settings and key management. Verify with AI settings tests using dummy keys that the disclosure, masking, replacement, rejection, an unreachable service and removal are covered.
 - [ ] 4.2 Apply the shared components to the update menus, release notes, Later, Skip, progress, cancel, resume, install-permission guidance and result notices. Verify that the existing updater tests pass, and check a declined install and retry on the emulator.
 
 ## 5. Native Android
