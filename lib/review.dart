@@ -368,7 +368,8 @@ class InterpretationRow extends StatelessWidget {
                 state == 'reviewed'
                     ? 'Line $number · Reviewed'
                     : 'Line $number',
-                semanticsLabel: 'Line $number, $source',
+                semanticsLabel:
+                    'Line $number, $source${state == 'reviewed' ? ', Reviewed' : ''}',
                 style: theme.textTheme.bodySmall!.merge(quiet),
               ),
               IconButton(

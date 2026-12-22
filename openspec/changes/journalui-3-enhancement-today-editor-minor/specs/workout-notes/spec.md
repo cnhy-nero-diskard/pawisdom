@@ -73,6 +73,10 @@ Training context and the sync status SHALL keep a fixed position while the note 
 - **THEN** each interpretation shows the number of its line
 - **AND** a line without a recognized exercise shows its own text
 
+#### Scenario: Identify a reviewed interpretation
+- **WHEN** a line's interpretation has been reviewed
+- **THEN** its reviewed state is available to screen readers along with the line number and source
+
 #### Scenario: Several fields need review
 - **WHEN** an interpretation has more than one field to review
 - **THEN** it shows the first question and how many more there are

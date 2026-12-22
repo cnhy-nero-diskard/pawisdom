@@ -219,18 +219,17 @@ class PlanPanel extends StatelessWidget {
             )
           else
             PlannedSets(targets, cursor: cursor),
-          if (below != null || beside != null)
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                spacing: 8,
-                children: [
-                  Flexible(child: below ?? const SizedBox.shrink()),
-                  if (beside != null) Flexible(child: beside),
-                ],
-              ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: 8,
+              children: [
+                Flexible(child: below ?? const SizedBox.shrink()),
+                if (beside != null) Flexible(child: beside),
+              ],
             ),
+          ),
         ],
         if (revising)
           _Offer(

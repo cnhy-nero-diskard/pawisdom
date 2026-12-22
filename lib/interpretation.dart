@@ -66,7 +66,7 @@ final _sequence = RegExp(
 
 /// Whole numbers joined by commas. Never a weight: `12,5kg` may be a decimal.
 final _repList = RegExp(
-  r'(?<![a-z\d.,])l?\d+(?:\s*,\s*\d+)+(?![\d.]|\s*(?:kg|lb|[x×]|,\s*\d))(?:\s*(?:reps?|rps))?',
+  r'(?:(?<![a-z\d.,])|(?<=kg,)|(?<=kgs,)|(?<=lb,)|(?<=lbs,))l?\d+(?:\s*,\s*\d+)+(?![\d.]|\s*(?:kg|lb|[x×]|,\s*\d))(?:\s*(?:reps?|rps))?',
   caseSensitive: false,
 );
 final _number = RegExp(r'\d+(?:\.\d+)?');

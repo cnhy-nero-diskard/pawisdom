@@ -59,6 +59,7 @@ void main() {
       'Row 40kg 10,10,8rps',
       'Row 10,10,8 40kg',
       'Row 40kg, 10, 10, 8, felt good',
+      'Row 40kg,10,10,8',
     ]) {
       final read = interpret(source);
       expect(reps(source), [10, 10, 8], reason: source);
@@ -196,5 +197,31 @@ void main() {
     await show('pending');
     expect(question, findsNothing);
     expect(find.textContaining('×'), findsNothing);
+  });
+
+  testWidgets('reviewed state is included in the line semantics', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Scaffold(
+          body: InterpretationRow(
+            number: 1,
+            source: 'Row 10kg',
+            entry: {
+              'annotation': interpret('Row 10kg').toJson(),
+              'state': 'reviewed',
+            },
+            correct: () {},
+            retry: () {},
+          ),
+        ),
+      ),
+    );
+    final line = find.text('Line 1 · Reviewed');
+    expect(line, findsOneWidget);
+    expect(
+      t.getSemantics(line).getSemanticsData().label,
+      'Line 1, Row 10kg, Reviewed',
+    );
   });
 }

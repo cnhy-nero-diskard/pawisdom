@@ -30,7 +30,7 @@
 ## 5. Owner feedback from the phone
 
 - [x] 5.1 Give the note title, caret and first line separate space, make Finish a filled button, and move Training context and the sync status into a fixed bar. Verify with widget tests that the caret and title don't overlap, that adding lines leaves the bar in place, that a save synced within 4 seconds shows no status and a longer one does, and with updated Today goldens.
-- [x] 5.2 Title the interpretations section, name each interpretation's source line, and replace the overflow menu with a labeled Shorthand button. Verify with an interpretation widget test that each row shows its line number and text.
+- [x] 5.2 Title the interpretations section, name each interpretation's source line, and replace the overflow menu with a labeled Shorthand button. Verify with an interpretation widget test that each row shows its line number and text, and that a reviewed line announces its state to screen readers.
 - [x] 5.3 Offer rest presets from 0:40 with a custom field, and announce a completed rest (reworked in 5.6). Verify in `test/rest_timer_test.dart` that a preset saves in one tap, adjusts a running rest and opens no keyboard, and that custom values are validated.
 - [x] 5.4 Animate the layout with the keyboard, and stop rebuilding the shell and editor on each keyboard frame. Verify with widget tests that the page height changes gradually, that intermediate keyboard frames rebuild no interpretations, that animations off switches at once, and that closing a sheet doesn't reopen a closed keyboard. Compare frame times on the emulator before and after.
 - [x] 5.5 Run the required checks and the Android integration suites again, and view each context on the emulator.
@@ -38,7 +38,7 @@
 
 ## 6. Layout B
 
-- [x] 6.1 Read comma-separated rep lists. Verify in `test/interpretation_test.dart` that `Row 40kg 10,10,8` gives 10, 10 and 8, that spaces after commas work, and that `12,5kg`, `60, 8` and a comma before a weight or `rps` value aren't joined.
+- [x] 6.1 Read comma-separated rep lists. Verify in `test/interpretation_test.dart` that `Row 40kg 10,10,8` and `Row 40kg,10,10,8` give 10, 10 and 8, that spaces after commas work, and that `12,5kg`, `60, 8` and a comma before a weight or `rps` value aren't joined.
 - [x] 6.2 Rebuild the guided header with the routine position, Next, exercise menu, set cells and shared countdown slot. Verify with widget tests that the note doesn't move when rest starts or ends, that long plans keep the current set in view, that the proposal highlights the change, and that every moved action is reachable.
 - [x] 6.3 Put Training context, the sync status and Rest in one bar. Verify that the bar stays put, that Rest hides while typing, and that nothing overflows at 320 dp and 200% text.
 - [x] 6.4 Shorten interpretation rows. Verify that a pending line shows no values, that several questions show as one with a count, and that tapping it opens the correction.

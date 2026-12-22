@@ -74,7 +74,7 @@ The rest timer moves between the header and the dock. Give it a stable key, or l
 
 Interpretation tiles stay inline below the note, tied to line revisions. Each shows its unresolved fields, the model that produced it, Correct and Retry. Sync status stays separate from interpretation status. Asynchronous updates never move focus.
 
-The section is titled **Read from your note** and appears only when the note has something to read. Each row names the line it came from, such as "Line 2". A line without a recognized exercise shows its own text. On the phone, a bare "Interpretations" label above a repeated exercise name did not read as connected to the note.
+The section is titled **Read from your note** and appears only when the note has something to read. Each row names the line it came from, such as "Line 2". A line without a recognized exercise shows its own text. The semantics label also announces when a line has been reviewed. On the phone, a bare "Interpretations" label above a repeated exercise name did not read as connected to the note.
 
 Personal shorthand is a labeled **Shorthand** button in that section's heading, and also stays in Profile. It replaces an unlabeled overflow menu that held one item.
 

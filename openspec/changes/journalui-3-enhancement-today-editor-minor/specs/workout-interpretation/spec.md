@@ -30,7 +30,7 @@ The app SHALL interpret an `x`-separated weight or rep sequence as values for su
 
 #### Scenario: Interpret a comma-separated rep list
 
-- **WHEN** the user enters `Row 40kg 10,10,8` or `Row 40kg 10, 10, 8`
+- **WHEN** the user enters `Row 40kg 10,10,8`, `Row 40kg 10, 10, 8` or `Row 40kg,10,10,8`
 - **THEN** the preview shows sets of 10, 10 and 8 reps at 40 kg
 
 #### Scenario: Keep an ambiguous comma for review

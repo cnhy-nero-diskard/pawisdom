@@ -42,6 +42,7 @@ Widget panel(
   VoidCallback? onSwap,
   RestView rest = idle,
   Json plan = const {},
+  List<Json>? records,
 }) => PlanPanel(
   item: {
     'exercise': 'Cable raise',
@@ -50,7 +51,7 @@ Widget panel(
     ...plan,
   },
   store: store,
-  records: [session],
+  records: records ?? [session],
   gym: const [],
   onChange: change,
   retry: retry,
@@ -506,6 +507,71 @@ void main() {
     expect(find.text('0:48'), findsOneWidget);
     expect(find.text('Planned · set 2 of 3'), findsOneWidget);
     expect(find.text('Last set was hard').hitTestable(), findsOneWidget);
+    expect(t.getTopLeft(field), before);
+    resting.value = false;
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(field), before);
+  });
+
+  testWidgets('the first rest keeps the note still without history', (t) async {
+    phone(t);
+    final note = TextEditingController(text: 'Row');
+    addTearDown(note.dispose);
+    final resting = ValueNotifier(false);
+    final cursor = ValueNotifier(0);
+    addTearDown(resting.dispose);
+    addTearDown(cursor.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: resting,
+            builder: (context, value, _) {
+              final rest = value
+                  ? RestView(
+                      countdown: '0:48',
+                      left: .5,
+                      start: const SizedBox(),
+                      length: TextButton(
+                        onPressed: () {},
+                        child: const Text('Rest length 1:30'),
+                      ),
+                    )
+                  : idle;
+              return ValueListenableBuilder<int>(
+                valueListenable: cursor,
+                builder: (context, current, _) => TodayEditor(
+                  note: note,
+                  onChanged: (_) {},
+                  onFinish: () {},
+                  onRoutine: () {},
+                  onContext: () {},
+                  rest: rest,
+                  exercise: 'Cable raise',
+                  guidance: panel(
+                    (_) {},
+                    records: const [],
+                    rest: rest,
+                    plan: {'targets': sets(3), 'cursor': current},
+                  ),
+                  details: const SizedBox(),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final field = find.byType(TextField);
+    final before = t.getTopLeft(field);
+    expect(find.text('Last time'), findsNothing);
+    resting.value = true;
+    cursor.value = 1;
+    await t.pumpAndSettle();
+    expect(find.text('0:48'), findsOneWidget);
+    expect(find.text('Planned · set 2 of 3'), findsOneWidget);
     expect(t.getTopLeft(field), before);
     resting.value = false;
     await t.pumpAndSettle();
