@@ -31,6 +31,7 @@ void main() {
     'import, choose a station, rest, log actual sets and revisit recovery',
     (t) async {
       await connectEmulators();
+      await FirebaseAuth.instance.signOut();
       final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
       final store = JournalStore(user.uid);
       await store.owner.collection('settings').doc('gym').set({

@@ -14,6 +14,7 @@ void main() {
     'detail routes restore both reading positions and Profile entries return',
     (t) async {
       await connectEmulators();
+      await services.auth.signOut();
       final user = (await services.auth.signInAnonymously()).user!;
       final store = JournalStore(user.uid);
       final batch = services.firestore.batch();

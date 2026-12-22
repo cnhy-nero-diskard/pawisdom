@@ -14,6 +14,7 @@ void main() {
     t,
   ) async {
     await connectEmulators();
+    await FirebaseAuth.instance.signOut();
     final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
     final store = JournalStore(user.uid);
     Future<void> import(String data, int expected) async {

@@ -13,6 +13,7 @@ void main() {
     'reviews dated and undated source and retries the same approved batch',
     (tester) async {
       await connectEmulators();
+      await FirebaseAuth.instance.signOut();
       await FirebaseAuth.instance.signInAnonymously();
       final store = JournalStore(FirebaseAuth.instance.currentUser!.uid);
       Future<void> open() async {
