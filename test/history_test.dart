@@ -253,6 +253,26 @@ void main() {
     );
   });
 
+  testWidgets('an opened section stays open after scrolling past it', (
+    t,
+  ) async {
+    final note = [
+      for (final name in 'abcdefghijklmnopqrstuvwxyz'.split(''))
+        'Press $name$name 10kg 12rps',
+    ].join('\n');
+    await openRecord(t, MemoryStore([workout('long', note, day(20))]), 'long');
+    await press(t, 'Press aa');
+    final source = find.text('Set 1 · 10 kg × 12 (from your note)');
+    expect(source, findsOne);
+    final page = find.byType(Scrollable).first;
+    await t.fling(page, const Offset(0, -2000), 8000);
+    await t.pumpAndSettle();
+    expect(source, findsNothing);
+    await t.fling(page, const Offset(0, 2000), 8000);
+    await t.pumpAndSettle();
+    expect(source, findsOne);
+  });
+
   testWidgets('a weigh-in keeps its reported value and unit', (t) async {
     await openRecord(
       t,

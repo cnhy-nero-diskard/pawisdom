@@ -343,27 +343,38 @@ class JournalDisclosure extends StatefulWidget {
   State<JournalDisclosure> createState() => _JournalDisclosureState();
 }
 
-class _JournalDisclosureState extends State<JournalDisclosure> {
+class _JournalDisclosureState extends State<JournalDisclosure>
+    with AutomaticKeepAliveClientMixin {
   bool open = false;
 
+  // Stay open after scrolling out of view.
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      JournalEntry(
-        widget.title,
-        detail: widget.detail,
-        badge: widget.badge,
-        expanded: open,
-        onPressed: () => setState(() => open = !open),
-      ),
-      if (open)
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 16, bottom: 16),
-          child: widget.child,
+  bool get wantKeepAlive => open;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        JournalEntry(
+          widget.title,
+          detail: widget.detail,
+          badge: widget.badge,
+          expanded: open,
+          onPressed: () {
+            setState(() => open = !open);
+            updateKeepAlive();
+          },
         ),
-    ],
-  );
+        if (open)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16, bottom: 16),
+            child: widget.child,
+          ),
+      ],
+    );
+  }
 }
 
 class JournalMetric extends StatelessWidget {
