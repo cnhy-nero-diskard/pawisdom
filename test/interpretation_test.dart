@@ -50,6 +50,35 @@ void main() {
       contains('no lingering aches'),
     );
   });
+  test('commas separate reps but never weights', () {
+    List<Object?> reps(String s) =>
+        interpret(s).sets.map((r) => r.reps.value).toList();
+    for (final source in [
+      'Row 40kg 10,10,8',
+      'Row 40kg 10, 10, 8',
+      'Row 40kg 10,10,8rps',
+      'Row 10,10,8 40kg',
+      'Row 40kg, 10, 10, 8, felt good',
+    ]) {
+      final read = interpret(source);
+      expect(reps(source), [10, 10, 8], reason: source);
+      expect(read.sets.map((r) => r.weight.value).toSet(), {40});
+      expect(read.review.where((v) => v.startsWith('Review')), isEmpty);
+    }
+    expect(interpret('Row 40kg 10,10,8').review, [
+      'Confirm reps from "10,10,8"',
+    ]);
+    expect(interpret('Row 40kg 10,10,8rps').review, isEmpty);
+    // A decimal comma stays a question.
+    final decimal = interpret('Row 12,5kg 10rps');
+    expect(decimal.sets.map((r) => r.weight.value), isNot(contains(12)));
+    expect(decimal.review, contains('Review 12'));
+    final pair = interpret('Bench 60, 8');
+    expect(pair.sets.first.weight.value, 60);
+    expect(pair.sets.first.reps.value, 8);
+    expect(reps('Bench 60kg,12rps'), [12, 12, 12]);
+    expect(interpret('Bench 60kg 10, 65kg 8').review, isNotEmpty);
+  });
   test('limits heading to matching rows in one session', () {
     final a = interpret(
       'Cable lateral raise 5kg',

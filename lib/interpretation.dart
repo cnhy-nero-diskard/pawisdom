@@ -63,6 +63,12 @@ final _sequence = RegExp(
   r'(?<![a-z\d.])l?\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?|reps?|rps))?(?:\s*[x×]\s*\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?|reps?|rps))?)*',
   caseSensitive: false,
 );
+
+/// Whole numbers joined by commas. Never a weight: `12,5kg` may be a decimal.
+final _repList = RegExp(
+  r'(?<![a-z\d.,])l?\d+(?:\s*,\s*\d+)+(?![\d.]|\s*(?:kg|lb|[x×]|,\s*\d))(?:\s*(?:reps?|rps))?',
+  caseSensitive: false,
+);
 final _number = RegExp(r'\d+(?:\.\d+)?');
 final _unit = RegExp(r'kg|lb', caseSensitive: false);
 final _reps = RegExp(r'rps|reps?', caseSensitive: false);
@@ -156,7 +162,15 @@ Annotation interpret(
       '',
     );
   }
-  final tokens = _sequence.allMatches(body).toList();
+  var tokens = _sequence.allMatches(body).toList();
+  final lists = _repList.allMatches(body).toList();
+  bool listed(Match m) =>
+      lists.any((l) => m.start >= l.start && m.end <= l.end);
+  // Without another value to be the weight, `60, 8` is a weight and reps.
+  if (lists.isNotEmpty && !tokens.every(listed)) {
+    tokens = [...tokens.where((m) => !listed(m)), ...lists]
+      ..sort((a, b) => a.start.compareTo(b.start));
+  }
   if (tokens.isNotEmpty) {
     final tail = body.substring(tokens.last.end).trim();
     if (tail.isNotEmpty) {
