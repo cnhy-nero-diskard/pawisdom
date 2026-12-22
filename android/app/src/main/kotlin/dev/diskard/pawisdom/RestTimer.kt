@@ -104,11 +104,17 @@ class RestTimer(private val activity: MainActivity) : MethodChannel.MethodCallHa
                 }
                 else -> return result.notImplemented()
             }
-            val enabled = notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 ||
-                notifications.getNotificationChannel(channel).importance != NotificationManager.IMPORTANCE_NONE)
+            val importance = if (Build.VERSION.SDK_INT < 26) NotificationManager.IMPORTANCE_HIGH
+                else notifications.getNotificationChannel(channel).importance
+            val enabled = notifications.areNotificationsEnabled() &&
+                importance != NotificationManager.IMPORTANCE_NONE
+            // A screen reader reads out an alert that arrives on time and that
+            // neither its channel nor Do Not Disturb silences.
+            val spoken = enabled && exact && importance >= NotificationManager.IMPORTANCE_DEFAULT &&
+                notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
             result.success(mapOf("seconds" to prefs.getInt("duration/$owner", 90),
                 "deadline" to if (prefs.getString("session/$owner", "") == session) prefs.getLong("deadline/$owner", 0) else 0L,
-                "alerts" to enabled, "exact" to exact))
+                "alerts" to enabled, "exact" to exact, "spoken" to spoken))
         } catch (error: RuntimeException) {
             result.error("rest", error.localizedMessage, null)
         }

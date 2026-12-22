@@ -64,14 +64,21 @@ class _SignInState extends State<SignIn> {
 
   Future<void> submit() async {
     if (submitting) return;
+    final address = email.text.trim();
+    // Firebase reports an empty field as a lost connection to its plugin.
+    final missing = address.isEmpty
+        ? 'invalid-email'
+        : password.text.isEmpty
+        ? 'missing-password'
+        : null;
     setState(() {
-      submitting = true;
-      error = null;
-      code = null;
+      submitting = missing == null;
+      error = missing == null ? null : explain(missing);
+      code = missing;
     });
+    if (missing != null) return;
     try {
       final auth = widget.auth ?? services.auth;
-      final address = email.text.trim();
       if (creating) {
         await auth.createUserWithEmailAndPassword(
           email: address,

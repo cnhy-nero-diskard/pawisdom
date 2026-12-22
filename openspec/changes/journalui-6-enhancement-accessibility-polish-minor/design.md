@@ -29,7 +29,16 @@ Every inventory row needs evidence: a golden case, a widget or integration test 
 
 ### 2. Timer semantics
 
-Mark the rest countdown's text as not a live region, so the second-by-second changes stay silent. Expose the remaining time as its value, and announce completion once with `SemanticsService.announce`.
+The countdown isn't a live region, so the second-by-second changes stay silent. It reads as "Rest, 48 seconds left" on demand.
+
+One voice announces completion:
+
+- Android's own alert, when it arrives on time and nothing silences it. TalkBack reads out that notification even while the app is in front, so the header stays quiet. The native timer reports this as `spoken`.
+- Otherwise a live region in the header. If the phone alert can still arrive late, the app cancels it once a screen reader has heard the header.
+
+The live region is a node of its own that outlives header layout changes, because Android announces a live region again whenever its node is recreated. For the same reason, the header line stays in the semantics tree behind the notice: TalkBack's focus would otherwise fall on the notice and read it a second time.
+
+**Alternative considered.** `SemanticsService.announce` is deprecated in Flutter, and Flutter reports that Android does not support announcements.
 
 **Alternative considered.** Announcing every 10 seconds still interrupts the user's writing.
 

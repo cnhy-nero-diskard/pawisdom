@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -312,7 +313,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Rest duration'));
+      await t.tap(find.textContaining('Rest length'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextFormField), '120');
       await t.tap(find.text('Save'));
@@ -354,7 +355,11 @@ void main() {
     );
     await t.pumpAndSettle();
     Future<void> open() async {
-      await t.tap(find.byTooltip('Rest duration'));
+      await t.tap(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message == 'Rest duration',
+        ),
+      );
       await t.pumpAndSettle();
       expect(t.testTextInput.isVisible, isFalse);
     }
@@ -383,6 +388,8 @@ void main() {
   group('a finished rest', () {
     late int now, deadline;
     late List<String> calls;
+    var spoken = false;
+    setUp(() => spoken = false);
 
     Future<void> open(WidgetTester t) async {
       t.view.devicePixelRatio = 1;
@@ -392,7 +399,7 @@ void main() {
       calls = [];
       messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
         calls.add(call.method);
-        return _state(deadline);
+        return {..._state(deadline), 'spoken': spoken};
       });
       final note = TextEditingController(text: 'Bench');
       addTearDown(note.dispose);
@@ -480,6 +487,131 @@ void main() {
       await t.pumpAndSettle();
       expect(notice, findsNothing);
       expect(t.getTopLeft(find.byType(TextField)), field);
+    });
+
+    /// What a screen reader hears from the app over a rest of 90 seconds.
+    Future<List<String>> listenToRest(WidgetTester t) async {
+      now = 0;
+      deadline = 90000;
+      final semantics = t.ensureSemantics();
+      final heard = <String>[];
+      messenger.setMockDecodedMessageHandler<Object?>(
+        SystemChannels.accessibility,
+        (message) async {
+          heard.add('$message');
+          return null;
+        },
+      );
+      addTearDown(
+        () => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility,
+          null,
+        ),
+      );
+      // Android speaks a live region when it appears or its label changes.
+      var regions = <int, String>{};
+      void listen() {
+        final next = <int, String>{};
+        bool visit(SemanticsNode node) {
+          if (node.flagsCollection.isLiveRegion) {
+            next[node.id] = node.label;
+            if (node.label.isNotEmpty && regions[node.id] != node.label) {
+              heard.add(node.label);
+            }
+          }
+          node.visitChildren(visit);
+          return true;
+        }
+
+        visit(
+          t
+              .binding
+              .renderViews
+              .single
+              .owner!
+              .semanticsOwner!
+              .rootSemanticsNode!,
+        );
+        regions = next;
+      }
+
+      Future<void> tick(int milliseconds) async {
+        now += milliseconds;
+        await t.pump(Duration(milliseconds: milliseconds));
+        listen();
+      }
+
+      Future<void> keyboard(bool open) async {
+        t.view.viewInsets = open
+            ? const FakeViewPadding(bottom: 320)
+            : FakeViewPadding.zero;
+        for (var frame = 0; frame < 10; frame++) {
+          await t.pump(const Duration(milliseconds: 50));
+          listen();
+        }
+      }
+
+      await open(t);
+      listen();
+      final read = <String>{};
+      for (var second = 0; second < 89; second++) {
+        if (second == 30) {
+          await t.showKeyboard(find.byType(TextField));
+          await keyboard(true);
+        }
+        if (second == 60) await keyboard(false);
+        await tick(1000);
+        final left = RegExp(r'Rest, [\w ]+ left');
+        read.add(
+          left.stringMatch(
+            t.getSemantics(find.text(restClock(89 - second))).label,
+          )!,
+        );
+      }
+      expect(read, hasLength(89));
+      expect(
+        read,
+        containsAll([
+          'Rest, 1 minute 1 second left',
+          'Rest, 1 minute left',
+          'Rest, 59 seconds left',
+        ]),
+      );
+      expect(heard, isEmpty);
+
+      await tick(1000);
+      await tick(200);
+      // The header is laid out again, which must not repeat the notice.
+      await keyboard(true);
+      await keyboard(false);
+      expect(notice, findsOneWidget);
+      await t.pump(restNotice);
+      await t.pumpAndSettle();
+      listen();
+      expect(notice, findsNothing);
+      semantics.dispose();
+      return heard;
+    }
+
+    testWidgets('is announced once, after a silent rest', (t) async {
+      expect(await listenToRest(t), ['Rest complete']);
+      expect(calls, ['read']);
+    });
+
+    testWidgets('leaves the announcement to an alert that speaks', (t) async {
+      spoken = true;
+      expect(await listenToRest(t), isEmpty);
+      expect(calls, ['read']);
+    });
+
+    testWidgets('cancels a late alert once a screen reader heard it', (
+      t,
+    ) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      expect(await listenToRest(t), ['Rest complete']);
+      expect(calls, ['read', 'clear']);
     });
 
     testWidgets('waits for the app to return', (t) async {

@@ -146,7 +146,7 @@ class PlanPanel extends StatelessWidget {
     final proposal = progression(history, station);
     final targets = List<Json>.from(item['targets'] ?? []);
     final cursor = item['cursor'] as int? ?? 0;
-    final resting = rest.countdown != null;
+    final resting = rest.running;
     final reached = targets.isNotEmpty && cursor >= targets.length;
     final roles = JournalRoles.of(context);
     final text = Theme.of(context).textTheme;

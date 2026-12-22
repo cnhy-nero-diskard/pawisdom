@@ -94,6 +94,8 @@ void main() {
 
       testWidgets('a failure shows beside what it concerns', (t) async {
         await open(t);
+        await t.enterText(email, 'paw@example.com');
+        await t.enterText(password, 'password');
         Future<void> fail(String code) async {
           // Firebase's own text is for developers, so the screen has its own.
           auth.failure = FirebaseAuthException(
@@ -127,6 +129,23 @@ void main() {
         await t.tap(find.text('Create an account'));
         await t.pumpAndSettle();
         expect(find.byType(JournalNotice), findsNothing);
+      });
+
+      testWidgets('an empty field asks for its value', (t) async {
+        await open(t);
+        auth.failure = FirebaseAuthException(code: 'channel-error');
+        String? error(Finder field) =>
+            t.widget<TextField>(field).decoration!.errorText;
+        await t.enterText(email, ' ');
+        await t.tap(find.text('Sign in'));
+        await t.pumpAndSettle();
+        expect(error(email), 'Enter a valid email address.');
+        await t.enterText(email, 'paw@example.com');
+        await t.enterText(password, '');
+        await t.tap(find.text('Sign in'));
+        await t.pumpAndSettle();
+        expect(error(email), isNull);
+        expect(error(password), 'Enter your password.');
       });
     });
   }
