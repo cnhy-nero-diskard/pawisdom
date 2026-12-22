@@ -27,6 +27,9 @@ FirebaseException refusal([String code = 'permission-denied']) =>
       message: 'users/demo-uid: token $_secret',
     );
 
+String countdown(int seconds) =>
+    'Continuing workout in $seconds ${seconds == 1 ? 'second' : 'seconds'}';
+
 Future<void> tap(WidgetTester t, String label) async {
   final target = find.text(label);
   if (target.evaluate().isEmpty) {
@@ -95,6 +98,34 @@ void main() {
       );
       await t.pumpAndSettle();
     }
+
+    testWidgets('leaves a screen reader time to hear the question', (t) async {
+      final semantics = t.ensureSemantics();
+      Future<void> ask({required bool reader}) async {
+        t.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(accessibleNavigation: reader);
+        await write(t);
+        await t.tap(find.text('Finish'));
+        await t.pump(const Duration(milliseconds: 400));
+      }
+
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await ask(reader: false);
+      expect(find.bySemanticsLabel(countdown(5)), findsOne);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(find.text('Finish this workout?'), findsNothing);
+
+      await ask(reader: true);
+      expect(find.bySemanticsLabel(countdown(30)), findsOne);
+      await t.pump(const Duration(seconds: 29));
+      expect(find.bySemanticsLabel(countdown(1)), findsOne);
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpAndSettle();
+      expect(find.text('Finish this workout?'), findsNothing);
+      expect(find.text('Bench press 60kg 8rps'), findsOne);
+      semantics.dispose();
+    });
 
     testWidgets('online only confirms it', (t) async {
       await write(t);

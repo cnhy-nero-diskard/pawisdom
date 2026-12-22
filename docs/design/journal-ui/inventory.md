@@ -151,6 +151,22 @@ closed. In the evidence, `name-*` is a pair of light and dark
 | AI settings | Loading, could not read, checking, saved, rejected, not saved | `ai_settings_test: does not claim there is no key before it has read one` `ai_settings_test: a rejected key is marked at its field and not saved` `ai_settings_test: a failed write says the key was not updated` |
 | App updates | Checking, downloading, waiting for a workout, install permission denied, failed | `updates/settings_test: manual check in Profile and one cancellable transfer across tabs` `updates/settings_test: a declined install says so and can be retried` |
 
+## TalkBack walkthrough
+
+Walked on 2026-12-22 with TalkBack 17 on an API 37 emulator, using a debug build
+and a demo account on local Firebase emulators. Every step used touch: explore,
+swipe to the next item and double-tap.
+
+| Step | What TalkBack says | Found and fixed |
+| --- | --- | --- |
+| Sign in with an empty form, then with an account | Each field by name, the error beside its field, "Signing in", "Opening your workout" | Empty fields got a vague account error. Each now names what to enter. `account_test: a failure shows beside what it concerns` |
+| Choose a routine and accept its target | Fields, headings and each routine with its exercises, then "Set 1 of 3, planned 12.5 kg × 13, current" | The exercise options were ivory on ivory, because the sheet took the colors of the header. `exercise-options-*-320-at-200` `surface_layout_test: $name fits 320 dp at 200% text in ${mode.name}` |
+| Rest | Silent while it counts. On touch, "Rest, 38 seconds left, Planned, set 3 of 3, 10 kg × 12". At the end, the phone alert once. | The Rest duration button had no name. The end was spoken twice: by the alert and by the header, where the focus landed. `rest_timer_test: leaves the announcement to an alert that speaks` |
+| Finish the workout | "Finish this workout?", "Continuing workout in 27 seconds", both actions, "Workout finished" | The dialog closed about four seconds after TalkBack had read its title. A screen reader user now has 30 seconds. `feedback_test: leaves a screen reader time to hear the question` |
+| History and a record's detail | Days as headings, each record with its source, then each section with its position in the list | A missing weight, shown as "? ?", was skipped. It now says "unknown weight". `journal_components_test: a screen reader hears that a value is missing` |
+| Profile and Import weigh-ins with new, repeated and invalid readings | Each row with its status, "Save 1 valid reading", "Saved 3 new weigh-ins" | A weight was read before its date, as an item of its own. Each row is now one item. `weights_test: names why each CSV row is or is not saved` |
+| Progress | "Body weight trend. Latest 72.4 kg. Range 72.4 kg to 73.1 kg. Down 0.7 kg since Dec 1, 2026", and each lift with its latest change | Nothing to fix |
+
 ## Coverage check
 
 Repeat from the repository root when routes change. The initial scan found

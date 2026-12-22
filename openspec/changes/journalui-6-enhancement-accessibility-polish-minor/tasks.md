@@ -12,7 +12,7 @@
 
 - [x] 3.1 Change the rest timer's semantics: the remaining time is readable on demand, there are no per-second announcements, and completion is announced once. Verify with a semantics test that counts announcements over a full rest.
 - [x] 3.2 Add golden cases at 320 dp and 200% text in both themes for every Flutter surface in the inventory, and fix clipping and overlap. Verify that the cases pass on the CI runner, including the long equipment name dialog with the keyboard open.
-- [ ] 3.3 Run a TalkBack walkthrough on the emulator: a guided workout with rest and finish, History detail, Progress, Profile, one import and sign-in. Verify that the steps, findings and fixes are recorded in the inventory.
+- [x] 3.3 Run a TalkBack walkthrough on the emulator: a guided workout with rest and finish, History detail, Progress, Profile, one import and sign-in. Verify that the steps, findings and fixes are recorded in the inventory.
 
 ## 4. Final verification
 

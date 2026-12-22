@@ -382,7 +382,10 @@ class InterpretationRow extends StatelessWidget {
           if (state == 'pending')
             Semantics(liveRegion: true, child: Text('Reading…', style: quiet))
           else ...[
-            Text(summary.isEmpty ? 'No sets found in this line' : summary),
+            Text(
+              summary.isEmpty ? 'No sets found in this line' : summary,
+              semanticsLabel: journalSpoken(summary),
+            ),
             if (questions.isNotEmpty)
               Align(
                 alignment: AlignmentDirectional.centerStart,

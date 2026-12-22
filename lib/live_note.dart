@@ -457,10 +457,11 @@ class _LiveNoteState extends State<LiveNote> with WidgetsBindingObserver {
     if (confirming) return;
     setState(() => confirming = true);
     final navigator = Navigator.of(context, rootNavigator: true);
+    final window = FinishConfirmation.window(context);
     final route = DialogRoute<bool>(
       context: context,
       animationStyle: journalAnimation(context),
-      builder: (_) => const FinishConfirmation(),
+      builder: (_) => FinishConfirmation(duration: window),
       themes: InheritedTheme.capture(from: context, to: navigator.context),
     );
     finishConfirmationRoute = route;

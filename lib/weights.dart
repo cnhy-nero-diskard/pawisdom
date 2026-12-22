@@ -671,15 +671,7 @@ class _WeightImportState extends State<WeightImport> {
       [status, if (sources || problem != null) row['original']].join('\n'),
       icon: icon,
       color: color,
-      trailing: weight == null
-          ? null
-          : Text(
-              '$weight ${row['unit']}'.trim(),
-              style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                fontWeight: FontWeight.bold,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+      value: weight == null ? null : '$weight ${row['unit']}'.trim(),
     );
   }
 }

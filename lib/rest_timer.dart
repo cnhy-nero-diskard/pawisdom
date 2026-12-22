@@ -75,8 +75,9 @@ class RestView {
   );
 }
 
-/// Tells a screen reader once that a rest finished, unless Android's alert
-/// does. Keep it mounted beside whatever shows the notice: a layout that
+/// Tells a screen reader once that a rest finished. When Android's alert does,
+/// it has nothing to read: the focus of a reader who was on the countdown lands
+/// here and would say it again. Keep it mounted beside whatever shows the notice: a layout that
 /// rebuilds the notice would otherwise announce it again.
 class RestAnnouncement extends StatelessWidget {
   const RestAnnouncement(this.rest, {super.key});
@@ -86,7 +87,7 @@ class RestAnnouncement extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     container: true,
     liveRegion: !rest.spoken,
-    label: rest.complete ? 'Rest complete' : '',
+    label: rest.complete && !rest.spoken ? 'Rest complete' : '',
   );
 }
 

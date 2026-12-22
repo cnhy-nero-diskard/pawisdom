@@ -14,6 +14,11 @@ Every Pawisdom screen SHALL keep its essential text and actions reachable withou
 - **THEN** the remaining time can be read on demand and is not announced every second
 - **AND** completion is announced once
 
+#### Scenario: Finish with a screen reader
+- **WHEN** a screen reader user taps Finish
+- **THEN** the confirmation countdown lasts 30 seconds instead of 5, so there is time to hear it and reach either action
+- **AND** the workout continues unchanged when the countdown ends
+
 #### Scenario: Motion turned off during a workout
 - **WHEN** system animations are turned off and the user starts rest, opens the keyboard and switches destinations
 - **THEN** each layout change is immediate and the remaining rest time still updates

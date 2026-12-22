@@ -585,6 +585,11 @@ void main() {
       await keyboard(true);
       await keyboard(false);
       expect(notice, findsOneWidget);
+      // Focus that leaves the countdown must not find it a second time.
+      expect(
+        find.bySemanticsLabel('Rest complete'),
+        spoken ? findsNothing : findsOneWidget,
+      );
       await t.pump(restNotice);
       await t.pumpAndSettle();
       listen();

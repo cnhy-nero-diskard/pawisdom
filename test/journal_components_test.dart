@@ -6,6 +6,13 @@ import 'package:pawisdom/journal_components.dart';
 import 'journal_harness.dart';
 
 void main() {
+  test('a screen reader hears that a value is missing', () {
+    expect(journalSpoken('? ? × 12, 12'), 'unknown weight × 12, 12');
+    expect(journalSpoken('40 ? × 8, ?'), '40 unknown unit × 8, unknown');
+    expect(journalSpoken('? kg × 8'), 'unknown kg × 8');
+    expect(journalSpoken('60 kg × 8 · Too heavy?'), isNull);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadJournalFonts);
   for (final brightness in Brightness.values) {

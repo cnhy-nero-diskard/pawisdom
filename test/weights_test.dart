@@ -224,6 +224,14 @@ void main() {
 
     testWidgets('names why each CSV row is or is not saved', (t) async {
       await pasteCsv(t, mixed);
+      // A screen reader hears a row at once: its date, status, then weight.
+      for (final label in [
+        '2026-01-01\nReady\n70.0 kg',
+        '2026-01-01\nAlready included\n70.0 kg',
+        '2026-01-03\nNot saved · Review unit\n2026-01-03 · 71 · \n71.0',
+      ]) {
+        expect(find.bySemanticsLabel(label), findsOne, reason: label);
+      }
       expect(find.text('Arboleaf CSV'), findsOne);
       expect(find.textContaining('Ready', findRichText: true), findsOne);
       for (final reason in [

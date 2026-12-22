@@ -482,8 +482,11 @@ class _SessionDetailState extends State<SessionDetail> {
                 originText(a[field]['origin']),
               ].join(' · '),
             ),
-          for (final (index, set) in (a['sets'] as List).indexed)
-            Text('Set ${index + 1} · ${setText(set)}'),
+          for (final text in [
+            for (final (index, set) in (a['sets'] as List).indexed)
+              'Set ${index + 1} · ${setText(set)}',
+          ])
+            Text(text, semanticsLabel: journalSpoken(text)),
           for (final text in reading) Text(text),
           for (final question in questions)
             JournalNotice(JournalStatus.warning, question),

@@ -54,4 +54,15 @@ void main() {
       }
     }
   });
+
+  test('every fix from the TalkBack walkthrough has a test that exists', () {
+    final rows = table('TalkBack walkthrough');
+    expect(rows, isNotEmpty);
+    for (final row in rows.where((row) => row.last != 'Nothing to fix')) {
+      expect(references(row.last), isNotEmpty, reason: row.first);
+      for (final reference in references(row.last)) {
+        expect(broken(reference), isNull, reason: '${row.first}: $reference');
+      }
+    }
+  });
 }

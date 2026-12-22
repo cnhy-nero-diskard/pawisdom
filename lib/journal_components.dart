@@ -119,6 +119,19 @@ class JournalInput extends InputDecoration {
        );
 }
 
+/// How a screen reader says [text] when a question mark in it stands for a
+/// missing value, which it would skip. Null when nothing is missing.
+String? journalSpoken(String text) {
+  final spoken = text
+      .replaceAll('? ?', 'unknown weight')
+      .replaceAll('? ×', 'unknown unit ×')
+      .replaceAllMapped(
+        RegExp(r'(^|[\s,(])\?(?=$|[\s,)])', multiLine: true),
+        (m) => '${m[1]}unknown',
+      );
+  return spoken == text ? null : spoken;
+}
+
 /// Whether text is so large that things side by side need a line each.
 bool journalLarge(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(14) > 20;
@@ -327,6 +340,7 @@ class JournalFact extends StatelessWidget {
     super.key,
     this.icon,
     this.color,
+    this.value,
     this.trailing,
   });
   final String title, detail;
@@ -335,14 +349,43 @@ class JournalFact extends StatelessWidget {
   final IconData? icon;
   final Color? color;
 
-  /// A value or action that moves below the title when it doesn't fit.
+  /// A reading, such as a weight. A screen reader says it after the detail.
+  final String? value;
+
+  /// An action. Like [value], it moves below the title when it doesn't fit.
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final quiet = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
-    return Container(
+    final facts = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: text.bodyLarge!.copyWith(fontWeight: FontWeight.bold),
+        ),
+        Text.rich(
+          TextSpan(
+            children: [
+              if (icon != null)
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 6),
+                    child: Icon(icon, size: 18, color: quiet),
+                  ),
+                ),
+              TextSpan(text: detail, semanticsLabel: journalSpoken(detail)),
+            ],
+          ),
+          style: text.bodyMedium!.copyWith(fontSize: 14, color: quiet),
+        ),
+      ],
+    );
+    final row = Container(
       decoration: _topRule(context),
       constraints: const BoxConstraints(minHeight: 64),
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -356,41 +399,15 @@ class JournalFact extends StatelessWidget {
               spacing: 8,
               runSpacing: 4,
               children: [
-                MergeSemantics(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: text.bodyLarge!.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            if (icon != null)
-                              WidgetSpan(
-                                alignment: PlaceholderAlignment.middle,
-                                child: Padding(
-                                  padding: const EdgeInsetsDirectional.only(
-                                    end: 6,
-                                  ),
-                                  child: Icon(icon, size: 18, color: quiet),
-                                ),
-                              ),
-                            TextSpan(text: detail),
-                          ],
-                        ),
-                        style: text.bodyMedium!.copyWith(
-                          fontSize: 14,
-                          color: quiet,
-                        ),
-                      ),
-                    ],
+                if (value == null) MergeSemantics(child: facts) else facts,
+                if (value case final value?)
+                  Text(
+                    value,
+                    style: text.bodyLarge!.copyWith(
+                      fontWeight: FontWeight.bold,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
                 ?trailing,
               ],
             ),
@@ -398,6 +415,7 @@ class JournalFact extends StatelessWidget {
         ],
       ),
     );
+    return value == null ? row : MergeSemantics(child: row);
   }
 }
 
@@ -493,6 +511,7 @@ class JournalEntry extends StatelessWidget {
                           if (detail.isNotEmpty)
                             Text(
                               detail,
+                              semanticsLabel: journalSpoken(detail),
                               style: text.bodyMedium!.copyWith(
                                 fontSize: 14,
                                 color: scheme.onSurfaceVariant,

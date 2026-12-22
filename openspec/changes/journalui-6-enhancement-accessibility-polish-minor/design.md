@@ -33,10 +33,12 @@ The countdown isn't a live region, so the second-by-second changes stay silent. 
 
 One voice announces completion:
 
-- Android's own alert, when it arrives on time and nothing silences it. TalkBack reads out that notification even while the app is in front, so the header stays quiet. The native timer reports this as `spoken`.
+- Android's own alert, when it arrives on time and nothing silences it. TalkBack reads out that notification even while the app is in front, so the header stays quiet and its notice has no label. TalkBack's focus moves there when the countdown it was on disappears. The native timer reports this as `spoken`.
 - Otherwise a live region in the header. If the phone alert can still arrive late, the app cancels it once a screen reader has heard the header.
 
 The live region is a node of its own that outlives header layout changes, because Android announces a live region again whenever its node is recreated. For the same reason, the header line stays in the semantics tree behind the notice: TalkBack's focus would otherwise fall on the notice and read it a second time.
+
+The confirmation of Finish has a time limit, which the workout-notes spec sets to 5 seconds by default. TalkBack needs most of that to read the title, so the limit is 30 seconds while a screen reader is on. When it runs out, the workout continues, so waiting longer risks nothing.
 
 **Alternative considered.** `SemanticsService.announce` is deprecated in Flutter, and Flutter reports that Android does not support announcements.
 

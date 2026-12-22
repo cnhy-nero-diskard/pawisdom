@@ -15,7 +15,7 @@ page gutters and use multiples of 4 dp for gaps.
 | JournalFit | Title a page in its AppBar. The line shrinks in large text instead of losing its end. JournalInput does the same for its label. | health goldens, Connected workouts |
 | JournalWords | Title a dialog or sheet of your own. It wraps between words and shrinks when the longest is wider than the screen. | correct-interpretation goldens |
 | JournalEntry | List a record or result that opens another page. Set expanded for a group that opens in place, and badge for a short result beside the title. | history goldens, timeline |
-| JournalFact | Show a labeled value or a state that opens nothing. Add an icon and color when the detail names a state. | setup goldens, Project ID |
+| JournalFact | Show a labeled value or a state that opens nothing. Add an icon and color when the detail names a state, and a value for a reading beside it. | setup goldens, Project ID |
 | JournalMark | Head an empty, failed or finished state with a round symbol. | setup goldens |
 | JournalDisclosure | Keep supporting detail behind its summary, on a page short enough to build at once. Set open when the detail needs attention first. | record goldens, Original paste |
 | JournalMetric | Show a changing target with its unit. Supply formatted strings in display order. | gallery, 32.5 kg |
