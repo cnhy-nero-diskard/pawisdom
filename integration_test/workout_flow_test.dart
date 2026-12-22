@@ -69,17 +69,25 @@ void main() {
       );
       await t.pumpAndSettle();
       Future<void> press(Finder f, {double delta = 220}) async {
-        if (f.evaluate().isEmpty) {
-          await t.scrollUntilVisible(
-            f,
-            delta,
-            scrollable: find.byType(Scrollable).hitTestable().first,
-          );
-        }
-        // The jump moves nothing until a frame, and a scroll still running, such
-        // as the caret's, ignores taps.
-        await t.ensureVisible(f.first);
-        await t.pumpAndSettle();
+        // A scroll takes effect on the next frame and ignores taps while it
+        // runs, and a keyboard that opens late can push the target back out of
+        // view. Bring the target into view until it can take the one tap.
+        bool ready() =>
+            f.evaluate().isNotEmpty &&
+            f.first.hitTestable().evaluate().isNotEmpty;
+        final clock = Stopwatch()..start();
+        do {
+          if (f.evaluate().isEmpty) {
+            await t.scrollUntilVisible(
+              f,
+              delta,
+              scrollable: find.byType(Scrollable).hitTestable().first,
+            );
+          }
+          await t.ensureVisible(f.first);
+          await t.pumpAndSettle();
+        } while (!ready() && clock.elapsed < const Duration(seconds: 10));
+        expect(ready(), isTrue, reason: '$f cannot be tapped');
         await t.tap(f.first);
         await t.pumpAndSettle();
       }
