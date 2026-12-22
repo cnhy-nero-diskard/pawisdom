@@ -89,8 +89,8 @@ void main() {
     await settle(t, () => find.byType(JournalHome).evaluate().isNotEmpty);
   }
 
-  /// The note field, once the draft has loaded and it accepts input.
-  Future<void> type(WidgetTester t, String text) async {
+  /// Types into the note, once the draft has loaded and it accepts input.
+  Future<void> enter(WidgetTester t, String text) async {
     final field = find.byKey(const ValueKey('workout-note'));
     await settle(
       t,
@@ -99,6 +99,10 @@ void main() {
           t.widget<TextField>(field).enabled != false,
     );
     await t.enterText(field, text);
+  }
+
+  Future<void> type(WidgetTester t, String text) async {
+    await enter(t, text);
     FocusManager.instance.primaryFocus?.unfocus();
     await t.pumpAndSettle();
   }
@@ -308,9 +312,10 @@ void main() {
     'a debounced preview cancelled by disconnect never asks a model',
     (t) async {
       await open(t);
-      await type(t, line);
-      await t.pump(const Duration(milliseconds: 100));
-      // Inside the 800 ms debounce, so the preview timer is still waiting.
+      await enter(t, line);
+      // Settling here can outlast the 800 ms debounce on a slow device, so
+      // disconnect at once, while the preview timer is still waiting.
+      expect(held.calls, isEmpty);
       unawaited(session.disconnect());
       await settle(t, () => session.stage == DisconnectStage.disconnecting);
       await pumpFor(t, const Duration(seconds: 2));
