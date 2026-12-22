@@ -158,17 +158,20 @@ class _AiSettingsState extends State<AiSettings> {
         builder: (context, snapshot) {
           final saved = snapshot.data?.data()?[jevKeyField];
           final hasKey = saved is String && saved.trim().isNotEmpty;
+          final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+          final footer = JournalFooter(
+            hasKey ? 'Replace key' : 'Save key',
+            busy: busy,
+            onPressed: save,
+            inScroll: keyboardOpen,
+            notice: switch (result) {
+              (final status, final text) => JournalNotice(status, text),
+              null => null,
+            },
+          );
           return Scaffold(
             appBar: AppBar(title: const Text('AI settings')),
-            bottomNavigationBar: JournalFooter(
-              hasKey ? 'Replace key' : 'Save key',
-              busy: busy,
-              onPressed: save,
-              notice: switch (result) {
-                (final status, final text) => JournalNotice(status, text),
-                null => null,
-              },
-            ),
+            bottomNavigationBar: keyboardOpen ? null : footer,
             body: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
@@ -209,6 +212,7 @@ class _AiSettingsState extends State<AiSettings> {
                       ? 'Jev rejected this key. Nothing was saved.'
                       : null,
                 ),
+                if (keyboardOpen) footer,
               ],
             ),
           );

@@ -61,7 +61,12 @@ void main() {
 
     Json? saved() => store.docs['settings/ai'];
 
-    Future<void> open(WidgetTester t, {bool narrow = false}) => showScreen(
+    Future<void> open(
+      WidgetTester t, {
+      bool narrow = false,
+      double width = 400,
+      double height = 880,
+    }) => showScreen(
       t,
       AiSettings(
         store: store,
@@ -71,6 +76,8 @@ void main() {
         },
       ),
       narrow: narrow,
+      width: width,
+      height: height,
     );
 
     Future<void> press(WidgetTester t, String label) async {
@@ -167,6 +174,36 @@ void main() {
       await t.drag(find.byType(ListView), const Offset(0, -2000));
       await t.pumpAndSettle();
       expect(find.byType(TextField).hitTestable(), findsOne);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('keeps the Jev field and Save key reachable in landscape', (
+      t,
+    ) async {
+      await open(t, width: 800, height: 360);
+      final field = find.byType(TextField);
+      await t.scrollUntilVisible(
+        field,
+        80,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(field);
+      await t.showKeyboard(field);
+      t.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await t.pumpAndSettle();
+
+      expect(field.hitTestable(), findsOne);
+      expect(t.getRect(field).bottom, lessThanOrEqualTo(160));
+
+      final save = find.text('Save key');
+      expect(
+        find.descendant(of: find.byType(ListView), matching: save),
+        findsOne,
+      );
+      expect(save.hitTestable(), findsNothing);
+      await t.ensureVisible(save);
+      await t.pumpAndSettle();
+      expect(save.hitTestable(), findsOne);
       expect(t.takeException(), isNull);
     });
   });
