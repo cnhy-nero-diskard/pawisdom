@@ -15,6 +15,7 @@ import java.io.FileInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +34,8 @@ class RestTimerAlarmTest {
         val deadline = System.currentTimeMillis() + 60_000
         val hadPermission = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
+        // Revoking notification access inside instrumentation kills the app process.
+        assumeFalse("Run with notification access disabled", hadPermission)
         val activity = instrumentation.startActivitySync(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         ) as MainActivity
@@ -43,13 +46,8 @@ class RestTimerAlarmTest {
             context.getSystemService(AlarmManager::class.java).cancel(alarm)
             prefs.edit().putString("session/$owner", session)
                 .putLong(key, deadline).putLong("announced/$owner", 0).apply()
-            shell(
-                instrumentation,
-                "pm revoke ${context.packageName} ${Manifest.permission.POST_NOTIFICATIONS}",
-            )
-
             assertFalse(read(instrumentation, timer, owner, session)["alerts"] as Boolean)
-            assertFalse(hasAlarm(instrumentation, owner))
+            assertFalse(hasAlarm(instrumentation))
 
             shell(
                 instrumentation,
@@ -58,7 +56,7 @@ class RestTimerAlarmTest {
             assertTrue(read(instrumentation, timer, owner, session)["alerts"] as Boolean)
             assertTrue(
                 "read did not schedule the pending RestReceiver alarm",
-                hasAlarm(instrumentation, owner),
+                hasAlarm(instrumentation),
             )
 
             val notifications = context.getSystemService(NotificationManager::class.java)
@@ -78,11 +76,6 @@ class RestTimerAlarmTest {
             context.getSystemService(NotificationManager::class.java).cancel(1)
             prefs.edit().remove("session/$owner").remove(key)
                 .remove("announced/$owner").apply()
-            shell(
-                instrumentation,
-                "pm ${if (hadPermission) "grant" else "revoke"} " +
-                    "${context.packageName} ${Manifest.permission.POST_NOTIFICATIONS}",
-            )
             instrumentation.runOnMainSync { activity.finish() }
         }
     }
@@ -105,9 +98,10 @@ class RestTimerAlarmTest {
         return result.value as Map<String, Any?>
     }
 
-    private fun hasAlarm(instrumentation: Instrumentation, owner: String): Boolean {
+    private fun hasAlarm(instrumentation: Instrumentation): Boolean {
         val dump = shell(instrumentation, "dumpsys alarm")
-        return dump.contains("fitness-rest://timer/$owner")
+        val receiver = "${instrumentation.targetContext.packageName}/dev.diskard.pawisdom.RestReceiver"
+        return dump.contains(receiver)
     }
 
     private fun shell(instrumentation: Instrumentation, command: String): String {

@@ -235,12 +235,12 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
         deadline = data['deadline'];
         if (command == 'schedule') announced = 0;
         final nativeAnnounced = data['announced'];
-        if (nativeAnnounced is int && nativeAnnounced != 0) {
-          announced = nativeAnnounced;
-        }
         alerts = data['alerts'];
         exact = data['exact'];
         spoken = data['spoken'] ?? false;
+        if (nativeAnnounced is int && nativeAnnounced == deadline) {
+          spoken = true;
+        }
         ready = true;
         problem = null;
         if (remaining > 0) {

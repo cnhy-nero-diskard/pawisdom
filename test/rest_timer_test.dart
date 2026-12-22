@@ -664,13 +664,13 @@ void main() {
     late List<String> calls;
     var alertHeard = false;
 
-    Future<void> open(WidgetTester t) async {
+    Future<void> open(WidgetTester t, {bool screenReader = true}) async {
       now = 0;
       deadline = 1000;
       calls = [];
       alertHeard = false;
       t.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(accessibleNavigation: true);
+          FakeAccessibilityFeatures(accessibleNavigation: screenReader);
       addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
@@ -788,6 +788,7 @@ void main() {
     });
 
     testWidgets('does not repeat an alert heard on another tab', (t) async {
+      final semantics = t.ensureSemantics();
       await open(t);
       await t.tap(find.byKey(const ValueKey('History')));
       await t.pumpAndSettle();
@@ -795,8 +796,46 @@ void main() {
       alertHeard = true;
       await t.tap(find.byKey(const ValueKey('Today')));
       await t.pumpAndSettle();
-      expect(find.text('Rest complete'), findsNothing);
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(RestAnnouncement),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.liveRegion == true,
+          ),
+        ),
+        findsNothing,
+      );
       expect(calls, ['read', 'read']);
+      semantics.dispose();
+    });
+
+    testWidgets('shows a silent notice after a phone alert while locked', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      await open(t, screenReader: false);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await expire(t);
+      expect(find.text('Rest complete'), findsNothing);
+
+      alertHeard = true;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(RestAnnouncement),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.liveRegion == true,
+          ),
+        ),
+        findsNothing,
+      );
+      expect(calls, ['read', 'read']);
+      semantics.dispose();
     });
   });
 }

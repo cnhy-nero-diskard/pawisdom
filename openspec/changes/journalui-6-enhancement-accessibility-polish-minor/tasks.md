@@ -28,7 +28,7 @@
 
 ## Review follow-up
 
-- [x] 5.1 Keep rest completion and alert cancellation gated on visible Today; test another tab, a dialog and a pushed page.
-- [x] 5.2 Re-arm future rest deadlines on native reads when alert access improves; test access granted during a rest on Android.
+- [x] 5.1 Keep rest completion and alert cancellation gated on visible Today; test another tab, a dialog, a pushed page and return after a phone alert with a visible silent notice.
+- [ ] 5.2 Re-arm future rest deadlines on native reads when alert access improves; test access granted during a rest on Android without revoking app permissions and match the alarm by receiver.
 - [x] 5.3 Let newer feedback replace a persistent failure; test finishing offline while that failure is showing.
 - [x] 5.4 Calculate dialog title width from AlertDialog's scaled padding; test long titles at 150% and 180% text.
