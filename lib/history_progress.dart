@@ -156,7 +156,9 @@ class _HistoryProgressState extends State<HistoryProgress> {
             detail: [
               shortDay(context, r['date']),
               r['context'] as String,
-              if (index + 1 < results.length)
+              if (index + 1 < results.length &&
+                  r['needsReview'] != true &&
+                  results[index + 1]['needsReview'] != true)
                 ...repChanges(r['sets'], results[index + 1]['sets']),
             ].where((s) => s.isNotEmpty).join('\n'),
             inset: true,

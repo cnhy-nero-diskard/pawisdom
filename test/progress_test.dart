@@ -317,6 +317,37 @@ void main() {
     expect(changeSummary(history), isNull);
   });
 
+  testWidgets('expanded rows omit rep changes across unresolved lines', (
+    t,
+  ) async {
+    await openShell(
+      t,
+      reads([
+        workout(
+          'latest',
+          'Cable raise tower B 12,12rps\n'
+              'Cable raise tower B 10kg 8,8rps',
+          day(20),
+        ),
+        workout(
+          'previous',
+          'Cable raise tower B 10kg 12,12rps\n'
+              'Cable raise tower B 10kg 8,8rps',
+          day(13),
+        ),
+      ]),
+      tab: 'Progress',
+      height: 1200,
+    );
+
+    await t.tap(find.widgetWithText(JournalEntry, 'Cable raise'));
+    await t.pumpAndSettle();
+
+    expect(find.text('10 kg × 8, 8'), findsOne);
+    expect(find.textContaining('Set 1 · -4 reps at 10 kg'), findsNothing);
+    expect(find.textContaining('Set 2 · -4 reps at 10 kg'), findsNothing);
+  });
+
   testWidgets('an open group stays open when new records arrive', (t) async {
     final records = [...liftNotes(), ...manyWeighIns(2)];
     Widget page(List<Json> records) => MaterialApp(
