@@ -174,6 +174,25 @@ swipe to the next item and double-tap.
 | Profile and Import weigh-ins with new, repeated and invalid readings | Each row with its status, "Save 1 valid reading", "Saved 3 new weigh-ins" | A weight was read before its date, as an item of its own. Each row is now one item. `weights_test: names why each CSV row is or is not saved` |
 | Progress | "Body weight trend. Latest 72.4 kg. Range 72.4 kg to 73.1 kg. Down 0.7 kg since Dec 1, 2026", and each lift with its latest change | Nothing to fix |
 
+## Workout walk
+
+Walked on 2026-12-22 on an API 37 emulator, with a debug build and two demo
+accounts on local Firebase emulators. After each step the note and the rest on
+screen were compared with what was typed and with the clock, and both accounts'
+stored documents with the step before.
+
+| Step | Note and timer | Records and accounts |
+| --- | --- | --- |
+| Choose a routine, accept its target, write a set, start a 5-minute rest | The plan moves to set 2 of 3 and the rest counts down | The draft is stored as typed |
+| Open History, Progress and Profile, then Today | The note is unchanged and the rest matches the clock to the second | Nothing written |
+| Lose the connection and write another line | "Waiting to sync" appears and the rest continues | The server still has the earlier draft |
+| End the app and reopen it without a connection | All three lines, the plan and the rest are back, still "Waiting to sync" | Nothing written |
+| Restore the connection | "Waiting to sync" goes away within seconds | The server has all three lines as typed |
+| Sign out and sign in with the other account | No note, routine or rest from the first account | Its History and Progress are empty, and nothing is written for it |
+| Return to the first account | The note and plan are back. Signing out ends a rest on purpose, so no alert reaches a signed-out account | Nothing written |
+| Start a rest and finish the workout | Today is blank and the alarm is cancelled | One new record with the original note. All nine earlier records are unchanged |
+| Open Progress, then the lift and its record | The new sets are compared with the last matching load | The record shows the original note above what was read from it |
+
 ## Coverage check
 
 Repeat from the repository root when routes change. The initial scan found
