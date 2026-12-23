@@ -140,7 +140,7 @@ To smoke-test a public APK on an emulator, as the release workflow does before p
 tool/smoke_public_apk.sh build/release/pawisdom-0.2.0+6-public.apk
 ```
 
-It runs the public check first, so a personal build stops there before any device is touched. Then it installs the APK fresh and expects setup (**Connect Firebase** with file import) rather than sign-in or the migration gate, and the version code from the file name. It uninstalls Pawisdom first, which clears the app's data, so it refuses anything but an emulator. If a check fails on the emulator, it saves a screenshot beside the APK, such as `pawisdom-0.2.0+6-public-failure.png`.
+It runs the public check first, so a personal build stops there before any device is touched. Then it installs the APK fresh and expects setup (**Connect Firebase** with file import) rather than sign-in or the migration gate, and the version code from the file name. It uninstalls Pawisdom first, which clears the app's data, so it refuses anything but an emulator. If Android reports after a slow boot that one of the emulator's own apps isn't responding, it closes that app first, because the message can cover Pawisdom. If a check fails on the emulator, it saves a screenshot beside the APK, such as `pawisdom-0.2.0+6-public-failure.png`.
 
 ## Install a personal build
 

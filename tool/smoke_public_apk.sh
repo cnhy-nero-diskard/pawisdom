@@ -51,6 +51,13 @@ if ! dev install "$apk" >/dev/null; then
   echo "$name didn't install on $serial." >&2
   exit 1
 fi
+# After a slow boot, Android can report that one of the emulator's own apps isn't responding.
+# That message can cover every app until the one it names is closed.
+hung="$(dev shell dumpsys window | sed -n 's/.*mCurrentFocus=.*Application Not Responding: \([A-Za-z0-9._]*\).*/\1/p' | head -n1)"
+if [[ -n "$hung" ]]; then
+  dev shell am force-stop "$hung"
+  echo "note  closed $hung, which wasn't responding"
+fi
 launch
 if wait_text 'Connect Firebase' 180; then
   pass "a fresh install reaches setup"

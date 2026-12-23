@@ -153,6 +153,8 @@ case "$*" in
   "exec-out cat /sdcard/ui.xml")
     echo '<node text="Connect Firebase" bounds="[0,0][9,9]">'
     echo '<node text="Choose google-services.json" bounds="[0,0][9,9]">' ;;
+  "shell dumpsys window")
+    echo "  mCurrentFocus=Window{1a2b u0 ${HUNG:+Application Not Responding: }$HUNG}" ;;
   "shell pidof dev.diskard.pawisdom") echo 42 ;;
   "shell dumpsys package dev.diskard.pawisdom") echo "versionCode=$INSTALLED" ;;
   "shell -T screencap -p") [ -n "$SCREEN" ] && printf %s "$SCREEN" ;;
@@ -174,6 +176,7 @@ esac
     Future<ProcessResult> start({
       int installed = 6,
       String screen = 'the screen',
+      String hung = '',
     }) => smoke(apk, {
       'ANDROID_HOME': '${temp.path}/sdk',
       'ANDROID_SERIAL': 'emulator-5554',
@@ -181,7 +184,9 @@ esac
       'ADB_CALLS': '${temp.path}/adb-calls',
       'INSTALLED': '$installed',
       'SCREEN': screen,
+      'HUNG': hung,
     });
+    List<String> calls() => File('${temp.path}/adb-calls').readAsLinesSync();
 
     test('a failed check saves a screenshot before uninstalling', () async {
       final result = await start(installed: 7);
@@ -192,11 +197,24 @@ esac
       );
       expect(result.stdout, contains('/pawisdom-0.2.0+6-public-failure.png\n'));
       expect(screenshot.readAsStringSync(), 'the screen');
-      final calls = File('${temp.path}/adb-calls').readAsLinesSync();
-      expect(calls.sublist(calls.length - 2), [
+      expect(calls().sublist(calls().length - 2), [
         'shell -T screencap -p',
         'uninstall dev.diskard.pawisdom',
       ]);
+    });
+
+    test("closes an app that isn't responding before Pawisdom opens", () async {
+      const setup = 'com.google.android.googlesdksetup';
+      final result = await start(hung: setup);
+      expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+      expect(result.stdout, contains('closed $setup'));
+      expect(
+        calls(),
+        containsAllInOrder([
+          'shell am force-stop $setup',
+          startsWith('shell am start -n dev.diskard.pawisdom/'),
+        ]),
+      );
     });
 
     test('passing checks save no screenshot', () async {
@@ -204,6 +222,7 @@ esac
       expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
       expect(result.stdout, contains('Smoke checks passed'));
       expect(screenshot.existsSync(), isFalse);
+      expect(calls().join('\n'), isNot(contains('force-stop')));
     });
 
     test('a failed check still fails when there is no screenshot', () async {
