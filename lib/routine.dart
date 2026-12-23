@@ -26,7 +26,8 @@ class RoutineEditor extends StatefulWidget {
 class _RoutineEditorState extends State<RoutineEditor> {
   final paste = TextEditingController(), name = TextEditingController();
   final scroll = ScrollController();
-  List<Json> rows = [];
+  List<RoutineLine> lines = [];
+  List<Json> get rows => [for (final line in lines) line.row];
   DocumentReference<Fields>? editing;
   String? error;
   late final library = widget.store.owner.collection('routines');
@@ -40,8 +41,60 @@ class _RoutineEditorState extends State<RoutineEditor> {
   }
 
   void choose(List<Json> chosen) => Navigator.pop(context, [
-    for (final r in chosen) {...r, 'id': library.doc().id},
+    for (final r in chosen) {...r, 'id': newId()},
   ]);
+
+  String newId() => library.doc().id;
+
+  /// Brings the exercises in step with the text.
+  void read() {
+    lines = readRoutine(paste.text, lines, widget.gym, newId);
+    error = lines.isEmpty ? 'Paste at least one exercise first.' : null;
+  }
+
+  void save() {
+    // The text may have changed since its last review.
+    read();
+    if (rows.any((r) => r['exercise'].isEmpty)) {
+      error = 'Enter an exercise name for every item.';
+    }
+    if (error != null) return setState(() {});
+    final ref = editing ?? library.doc();
+    final title = name.text.trim().isEmpty
+        ? rows.first['exercise']
+        : name.text.trim();
+    final failed = journalFailure(context, 'Could not save this routine');
+    unawaited(
+      widget.store.writer
+          .set(ref, {'name': title, 'items': rows, 'source': paste.text})
+          .catchError(failed),
+    );
+    if (widget.browse) {
+      Navigator.pop(context);
+    } else {
+      choose(rows);
+    }
+  }
+
+  void open(DocumentReference<Fields> ref, Fields data, List<Json> items) {
+    final source = data['source'] as String? ?? '';
+    setState(() {
+      editing = ref;
+      name.text = data['name'];
+      paste.text = routineLines(source).isEmpty ? routineText(items) : source;
+      error = null;
+      lines = savedRoutine(
+        paste.text,
+        [
+          for (final item in items) {...item, 'id': newId()},
+        ],
+        widget.gym,
+        newId,
+      );
+    });
+    // The editor is above the list of saved routines.
+    scroll.jumpTo(0);
+  }
 
   /// What stopped the last action, beside its button.
   Widget? get problem => error == null
@@ -79,16 +132,13 @@ class _RoutineEditorState extends State<RoutineEditor> {
               editing = null;
               name.clear();
               paste.clear();
-              rows = [];
+              lines = [];
               error = null;
             }),
             child: const Text('New routine'),
           ),
         OutlinedButton(
-          onPressed: () => setState(() {
-            rows = routineRows(paste.text, widget.gym, () => library.doc().id);
-            error = rows.isEmpty ? 'Paste at least one exercise first.' : null;
-          }),
+          onPressed: () => setState(read),
           child: const Text('Review exercises'),
         ),
         if (rows.isEmpty) ?problem,
@@ -100,36 +150,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
             RoutineExercise(key: ValueKey(r['id']), row: r, gym: widget.gym),
           ?problem,
           FilledButton(
-            onPressed: () {
-              if (rows.any((r) => r['exercise'].isEmpty)) {
-                setState(
-                  () => error = 'Enter an exercise name for every item.',
-                );
-                return;
-              }
-              final ref = editing ?? library.doc();
-              final title = name.text.trim().isEmpty
-                  ? rows.first['exercise']
-                  : name.text.trim();
-              final failed = journalFailure(
-                context,
-                'Could not save this routine',
-              );
-              unawaited(
-                widget.store.writer
-                    .set(ref, {
-                      'name': title,
-                      'items': rows,
-                      'source': paste.text,
-                    })
-                    .catchError(failed),
-              );
-              if (widget.browse) {
-                Navigator.pop(context);
-              } else {
-                choose(rows);
-              }
-            },
+            onPressed: save,
             child: Text(
               widget.browse ? 'Save routine' : 'Save and use routine',
             ),
@@ -169,19 +190,9 @@ class _RoutineEditorState extends State<RoutineEditor> {
                   onTap: () {
                     final data = doc.data();
                     final items = List<Json>.from(data['items']);
-                    if (!widget.browse) return choose(items);
-                    setState(() {
-                      editing = doc.reference;
-                      name.text = data['name'];
-                      paste.text = data['source'] ?? '';
-                      error = null;
-                      rows = [
-                        for (final item in items)
-                          {...item, 'id': library.doc().id},
-                      ];
-                    });
-                    // The editor is above the list of saved routines.
-                    scroll.jumpTo(0);
+                    widget.browse
+                        ? open(doc.reference, data, items)
+                        : choose(items);
                   },
                 ),
             ],
