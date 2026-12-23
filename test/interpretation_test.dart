@@ -82,6 +82,55 @@ void main() {
     expect(reps('Bench 60kg,12rps'), [12, 12, 12]);
     expect(interpret('Bench 60kg 10, 65kg 8').review, isNotEmpty);
   });
+  group('a comma list beside other numbers', () {
+    final kilos = {...defaultRules, 'unit': 'kg'};
+    for (final (source, sets, review) in [
+      // The list belongs to the weights before it.
+      ('Row 20 x 25, 8rps', '20×8 25×8', <String>[]),
+      ('Row 20 x 25 x 30, 8rps', '20×8 25×8 30×8', []),
+      ('Row 20x25x30, 8rps', '20×8 25×8 30×8', []),
+      // One other number is the weight, before or after the list.
+      ('Row 10,10,8 40', '40×10 40×10 40×8', ['Confirm reps from "10,10,8"']),
+      ('Row 40kg 10,10,8', '40×10 40×10 40×8', ['Confirm reps from "10,10,8"']),
+      ('Box 10,10,8 40kg', '40×10 40×10 40×8', ['Confirm reps from "10,10,8"']),
+      (
+        'Row 40.5, 10, 10, 8',
+        '40.5×10 40.5×10 40.5×8',
+        ['Confirm reps from "10, 10, 8"'],
+      ),
+      ('Row 10,10,8rps 40', '40×10 40×10 40×8', []),
+      ('Row 10,10,8rps, 40kg', '40×10 40×10 40×8', []),
+      ('Row 20.5x25.5, 10,8rps', '20.5×10 25.5×8', []),
+      // Nothing shows where the reps begin.
+      ('Row 40x10, 10, 8rps', '40×8 10×8', ['Review 10']),
+      ('Bench 60, 8rps, 65 x 8', '60×8 60×8 60×8', ['Review 65 x 8']),
+      // No number can be the weight of the list.
+      ('Row 12,5 10rps', '12×10 12×10 12×10', ['Review 5']),
+      ('Row 10,10,8 40rps', '10×40 10×40 10×40', ['Review 10', 'Review 8']),
+      // A rest time is neither.
+      (
+        'Row 40kg 10, 90s rest',
+        '40×10 40×10 40×10',
+        ['Review 90', 'Confirm reps from "10"'],
+      ),
+      ('Row 40kg 10,10,8rps, 90s rest', '40×10 40×10 40×8', ['Review 90']),
+      (
+        'Pull-ups 10,10,8 90s rest',
+        '10×10 10×10 10×10',
+        ['Review 8', 'Review 90', 'Confirm reps from "10"'],
+      ),
+      ('Bench 60, 8rps, 90s rest', '60×8 60×8 60×8', ['Review 90']),
+    ]) {
+      test(source, () {
+        final read = interpret(source, rules: kilos);
+        expect(
+          read.sets.map((s) => '${s.weight.value}×${s.reps.value}').join(' '),
+          sets,
+        );
+        expect(read.review, review);
+      });
+    }
+  });
   test('limits heading to matching rows in one session', () {
     final a = interpret(
       'Cable lateral raise 5kg',
