@@ -14,39 +14,42 @@ List<String> routineLines(String source) => [
       line,
 ];
 
-List<Json> routineRows(String source, List<Json> gym, String Function() newId) {
-  final rows = <Json>[];
-  for (final line in routineLines(source)) {
-    final parts = line.split('@');
-    final name = parts.first.trim();
-    final setup = parts
-        .skip(1)
-        .join('@')
-        .split('/')
-        .map((s) => s.trim())
-        .toList();
-    final matches = gym
-        .where(
-          (s) => setup.first.isNotEmpty
-              ? [s['name'], ...s['aliases']].any((v) => same(v, setup.first))
-              : (s['moves'] as List).any((m) => same(m['exercise'], name)),
-        )
-        .toList();
-    final station = matches.length == 1 ? matches.single : null;
-    rows.add({
-      'id': newId(),
-      'exercise': name,
-      'station': station?['name'] ?? setup.first,
-      'attachment': setup.length > 1 ? setup[1] : '',
-      'movement': station == null
-          ? ''
-          : (station['moves'] as List)
-                    .where((m) => same(m['exercise'], name))
-                    .firstOrNull?['movement'] ??
-                '',
-    });
-  }
-  return rows;
+List<Json> routineRows(
+  String source,
+  List<Json> gym,
+  String Function() newId,
+) => [for (final line in routineLines(source)) _routineRow(line, gym, newId)];
+
+/// Reads one of [routineLines], which no longer has its bullet or number.
+Json _routineRow(String line, List<Json> gym, String Function() newId) {
+  final parts = line.split('@');
+  final name = parts.first.trim();
+  final setup = parts
+      .skip(1)
+      .join('@')
+      .split('/')
+      .map((s) => s.trim())
+      .toList();
+  final matches = gym
+      .where(
+        (s) => setup.first.isNotEmpty
+            ? [s['name'], ...s['aliases']].any((v) => same(v, setup.first))
+            : (s['moves'] as List).any((m) => same(m['exercise'], name)),
+      )
+      .toList();
+  final station = matches.length == 1 ? matches.single : null;
+  return {
+    'id': newId(),
+    'exercise': name,
+    'station': station?['name'] ?? setup.first,
+    'attachment': setup.length > 1 ? setup[1] : '',
+    'movement': station == null
+        ? ''
+        : (station['moves'] as List)
+                  .where((m) => same(m['exercise'], name))
+                  .firstOrNull?['movement'] ??
+              '',
+  };
 }
 
 /// An exercise of a routine and the line it was read from.
@@ -92,7 +95,7 @@ List<RoutineLine> readRoutine(
     if (kept[index] case final row?) return row;
     final moved = left.indexWhere((old) => old.text == lines[index]);
     return moved < 0
-        ? routineRows(lines[index], gym, newId).single
+        ? _routineRow(lines[index], gym, newId)
         : left.removeAt(moved).row;
   }
 

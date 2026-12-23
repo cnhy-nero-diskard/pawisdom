@@ -148,6 +148,27 @@ void main() {
       ]);
     });
 
+    test('takes the bullet or number off a line only once', () {
+      for (final (text, name) in [
+        ('--', '-'),
+        ('- -', '-'),
+        ('**', '*'),
+        ('1. 2.', '2.'),
+        ('- 2.5 mile run', '2.5 mile run'),
+        ('1) 1.5 mile run', '1.5 mile run'),
+      ]) {
+        expect(after('Row', [item('Row', 'A')], 'Row\n$text'), [
+          'Row | A',
+          name,
+        ], reason: text);
+        expect(
+          shown(savedRoutine('Row\n$text', [item('Row', 'A')], gym, newId)),
+          ['Row | A', name],
+          reason: text,
+        );
+      }
+    });
+
     test('repairs a saved routine that disagrees with its text', () {
       List<String> opened(String text, List<Json> items) =>
           shown(savedRoutine(text, items, gym, newId));
