@@ -66,6 +66,7 @@ class _ProfileState extends State<Profile> {
           !route.isCurrent) {
         return;
       }
+      setState(() => opening = null);
       if (routines) {
         await Navigator.push<void>(
           context,

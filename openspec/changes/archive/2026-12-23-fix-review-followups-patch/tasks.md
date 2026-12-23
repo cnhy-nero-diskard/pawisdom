@@ -15,3 +15,4 @@
 - [x] 3.1 Update exact duration and AI-settings semantics labels, the custom-seconds field interaction, and the migration script's pinned pre-redesign `LEGACY_REF`; verify all changed scripts pass `bash -n`.
 - [x] 3.2 Run Flutter analysis and tests plus both device scripts under the documented Firebase emulator setup; record emulator results or the specific environment blocker.
   - `flutter analyze` and `flutter test` passed (788 tests). The device scripts were not run because ADB reports `emulator-5562` as `offline`; the Firebase Auth and Firestore emulator endpoints returned HTTP 200.
+  - Follow-up review run: `tool/test_connection_device.sh` passed on the API 37 `Medium_Phone_API_37.0` emulator with host GPU; all checks passed.

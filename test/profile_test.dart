@@ -37,6 +37,7 @@ void main() {
         routines ? find.byType(RoutineEditor) : find.text('Save rules'),
         findsOneWidget,
       );
+      expect(find.text('$label · Loading…', skipOffstage: false), findsNothing);
     });
 
     testWidgets('$label does not open after Profile is left during a read', (

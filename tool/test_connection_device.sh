@@ -37,7 +37,7 @@ reset
 open_project a
 expect_bound_only demo-pawisdom-a 'A'
 create_account "owner-a-$run@example.com"
-type_into 'Workout note' 'Row 10kg 12rps'
+type_into $'Workout note\nTry “Row 40kg 10,10,8”' 'Row 10kg 12rps'
 dev shell input keyevent 4
 first="$(pid)"
 disconnect_from_journal
@@ -89,7 +89,7 @@ seed_legacy connected a
 launch
 wait_log 'ready demo-pawisdom-a'
 create_account "legacy-$run@example.com"
-type_into 'Workout note' 'Legacy cache note'
+type_into $'Workout note\nTry “Row 40kg 10,10,8”' 'Legacy cache note'
 dev shell input keyevent 4
 wait_text 'Legacy cache note'
 disconnect_from_journal
@@ -159,7 +159,7 @@ set_document demo-pawisdom-a "users/$uid/state/draft" '{
 }'
 open_project a
 sign_in "same-$run@example.com"
-wait_text 'exercise-a' && wait_text 'Project A draft' && pass 'A shows its own draft and active routine'
+wait_text 'Row' && wait_text 'Project A draft' && pass 'A shows its own draft and active routine'
 set_rest_duration 45
 wait_text $'Rest\n45 seconds' && pass 'A saves its rest duration'
 if prefs rest | grep -qx "duration/demo-pawisdom-a/$uid=45"; then
