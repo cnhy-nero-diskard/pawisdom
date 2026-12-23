@@ -210,6 +210,24 @@ void main() {
       );
     });
 
+    test('a failed start-up test keeps its screenshot with the run', () {
+      final steps = stepsOf(jobs['smoke']);
+      final check = steps.singleWhere(
+        (step) => jsonEncode(step).contains('tool/smoke_public_apk.sh'),
+      );
+      final upload = steps.last;
+      expect(steps.indexOf(check), steps.length - 2);
+      expect(upload['if'], 'failure()');
+      expect(upload['uses'], startsWith('actions/upload-artifact@'));
+      final options = upload['with'] as Map;
+      // The script saves it beside the APK.
+      final apk = '${(check['env'] as Map)['APK']}';
+      final folder = apk.substring(0, apk.lastIndexOf('/'));
+      expect(options['path'], '$folder/*-failure.png');
+      // Names are unique within a run, and a re-run is the same run.
+      expect(options['name'], contains(r'${{ github.run_attempt }}'));
+    });
+
     test('pins every action to a commit and keeps no credentials', () {
       for (final MapEntry(key: id, value: job) in jobs.entries) {
         for (final step in stepsOf(job)) {
