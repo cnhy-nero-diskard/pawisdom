@@ -34,6 +34,16 @@
 - [x] 5.3 Run format, `flutter analyze`, `flutter test` and `openspec validate --strict` again; verify all pass.
   - All 834 tests passed. The golden tests were not run again on Linux, since no layout code changed. CI compares them.
 
+## 6. Before the release
+
+- [x] 6.1 Name the station in the text of the empty Progress page in `lib/history.dart`; verify with a test in `test/history_test.dart` that fails on the old text.
+- [x] 6.2 Regenerate the two `progress-empty` pictures on Linux; verify the text fits and no other picture changes.
+  - Text that also mentioned sets waiting for review was cut off at 200% text size, so it was left out.
+- [x] 6.3 Shorten Reviewed historical note import and Configurable rest timer with deltas that keep every rule in the text or a scenario; verify that `openspec validate --all --strict` passes in a synced throwaway copy.
+- [x] 6.4 Record the owner's decision on the Rest button in the proposal.
+- [x] 6.5 Run format, `flutter analyze`, `flutter test`, the golden tests on Linux and strict validation; verify all pass.
+  - All 835 tests passed on macOS and all 256 golden tests on Linux.
+
 ## Workflow follow-up
 
 - Ask the owner before pushing to the branch of PR #56.
