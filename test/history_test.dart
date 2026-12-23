@@ -125,6 +125,25 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
+  testWidgets('an empty Progress says which sets it compares', (t) async {
+    final notice = find.text(
+      'No entries · Import weigh-ins, or log sets with a weight, reps and '
+      'station.',
+    );
+    Future<void> open(String note) => openShell(
+      t,
+      () => Stream.value([record(workout('a', note, day(20)))]),
+      tab: 'Progress',
+    );
+    // Sets without a station can't be compared.
+    await open('Row 40kg 10,10,8rps');
+    expect(notice, findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await open('Row Tower B 40kg 10,10,8rps');
+    expect(notice, findsNothing);
+    expect(find.text('Lifting progress'), findsOneWidget);
+  });
+
   testWidgets('timeline entries fit a narrow screen with large text', (
     t,
   ) async {

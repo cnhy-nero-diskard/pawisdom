@@ -176,7 +176,7 @@ class RecordsNotice extends StatelessWidget {
               JournalStatus.loading => name,
               JournalStatus.error =>
                 '$name could not be loaded. Check your connection, then try again.',
-              _ when progress => 'Add weigh-ins or log sets with weights and reps to track changes over time.',
+              _ when progress => 'Import weigh-ins, or log sets with a weight, reps and station.',
               _ => 'Finish a workout on Today to see it here.',
             }),
           ),
