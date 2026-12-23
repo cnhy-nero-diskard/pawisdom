@@ -1,0 +1,33 @@
+# Tasks
+
+## 1. Routine text and exercises
+
+- [x] 1.1 Add the line pairing and matching to `lib/guidance.dart`, including saved routines with different counts or no text; verify with unit tests in `test/guidance_test.dart` for an added line, a removed duplicate with a second edit, reordering and renumbering, a changed line, different counts and missing text.
+- [x] 1.2 Use the pairs in `RoutineEditor` for Review, Save, New routine and opening a saved routine; verify with widget tests in `test/routine_forms_test.dart` that saving without Review stores every line, that Review and Save keep hand-made names and setup, and that saving a cleared text writes nothing and asks for an exercise.
+- [x] 1.3 Verify in the same file that Save and use routine from Today returns the exercises of the edited text.
+
+## 2. Keyboard behind dialogs
+
+- [x] 2.1 Mount the shared journal test harness in the nested navigator and scope of `JournalHome`; verify the existing suite still passes.
+- [x] 2.2 Add tests that a closed keyboard stays closed after Training context, Finish, Starting targets and Swap, and that Today keeps its size while a dialog's keyboard is open; verify they fail before the fix.
+  - The Swap test also passes before the fix. It stays as a guard.
+- [x] 2.3 Combine both route checks in `lib/today_editor.dart` and `lib/journal_shell.dart`; verify the tests from 2.2 pass, and that a tap on the note still opens the keyboard.
+
+## 3. Comma lists
+
+- [x] 3.1 Add the lines of the `workout-interpretation` delta to `test/interpretation_test.dart`, with `Row 20x25x30, 8rps`, `Row 40kg 10,10,8rps, 90s rest`, `Row 10,10,8rps 40` and `Row 10,10,8 40rps`; verify the ones that are misread today fail.
+- [x] 3.2 Apply the four rules from the design in `lib/interpretation.dart`; verify the tests from 3.1 and the existing interpretation tests pass.
+- [x] 3.3 Score the result against `main` and the PR head over both sets of generated lines from the design; verify the totals match the design, only `10,10,8rps, 40` loses a correct reading of the PR, and no line that was right or questioned on `main` is silently wrong.
+
+## 4. Integration checks
+
+- [x] 4.1 Run `dart format --output=none --set-exit-if-changed .`, `flutter analyze` and `flutter test`; verify all pass.
+  - All 824 tests passed.
+- [x] 4.2 Run the golden tests on Linux with the Flutter version from CI; verify no picture changes, or record why they could not run.
+  - All 256 golden tests passed in an Ubuntu 24.04 container with Flutter 3.50.1, with none skipped.
+- [x] 4.3 Run `openspec validate fix-journal-audit-findings-patch --strict`; verify it passes.
+
+## Workflow follow-up
+
+- Ask the owner before pushing to the branch of PR #56.
+- Sync the deltas and archive the change once the owner accepts the result.
