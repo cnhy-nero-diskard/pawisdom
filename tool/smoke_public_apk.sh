@@ -8,6 +8,8 @@
 #   3. Android reports the version code the file name promises.
 # It uninstalls dev.diskard.pawisdom first, which clears the app's data, so it runs only on an
 # emulator. The release workflow runs it on a new one; ANDROID_SERIAL picks the device.
+# If a check fails on the device, it saves a screenshot beside the APK, named
+# pawisdom-<version>+<code>-public-failure.png.
 # check_apk.sh expects the signer in android/release-certificate.sha256 or
 # PAWISDOM_RELEASE_CERT. See docs/release.md.
 #
@@ -16,7 +18,7 @@ set -uo pipefail
 
 apk="${1:-}"
 if [[ -z "$apk" || ! -f "$apk" ]]; then
-  sed -n '2,15p' "$0" >&2
+  sed -n '2,16p' "$0" >&2
   exit 2
 fi
 apk="$(cd "$(dirname "$apk")" && pwd -P)/$(basename "$apk")"
@@ -67,6 +69,16 @@ if [[ "$installed" == "$code" ]]; then
   pass "Android reports version code $code"
 else
   fail "Android reports version code '${installed:-none}', expected $code"
+fi
+if (( failures > 0 )); then
+  # GitHub's emulator is gone after this, so keep what was on its screen.
+  shot="${apk%.apk}-failure.png"
+  if timeout 30 adb -s "$serial" shell -T screencap -p > "$shot" 2>/dev/null && [[ -s "$shot" ]]; then
+    echo "note  saved a screenshot: $shot"
+  else
+    rm -f "$shot"
+    echo "note  the device gave no screenshot"
+  fi
 fi
 dev uninstall "$pkg" >/dev/null 2>&1 || true
 

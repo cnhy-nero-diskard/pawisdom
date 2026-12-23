@@ -149,6 +149,14 @@ jobs:
           profile: pixel_6
           emulator-boot-timeout: 600
           script: bash tool/smoke_public_apk.sh "$APK"
+      # The script saves it beside the APK. A re-run can't reuse an artifact's name.
+      - name: Keep the failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: start-up-failure-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release/*-failure.png
+          if-no-files-found: ignore
 
   publish:
     name: Publication
