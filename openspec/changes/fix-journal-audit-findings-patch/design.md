@@ -14,7 +14,7 @@ See `proposal.md` for motivation.
 
 - Routines saved before this change work without a migration.
 - Lines that the PR reads correctly today keep their reading, except the one unclear form listed under Risks.
-- No line that `main` reads correctly or questions becomes silently wrong.
+- No line that `main` reads correctly or questions becomes silently wrong, except the known limit listed under Risks.
 
 **Non-Goals:**
 
@@ -70,7 +70,7 @@ These rules were tried outside the repository. Over the audit's 4,032 generated 
 | Audit's rule | 35,448 | 22,670 | 11,182 |
 | These rules | 42,285 | 17,485 | 9,530 |
 
-No line that is right or questioned on `main` became silently wrong, so `main` misreads the remaining lines silently too. Examples are `Row 40kg x 10rps, 90s rest`, and a rest time in minutes, which turns the whole line into an activity without sets. They are outside this change.
+None of these lines that is right or questioned on `main` became silently wrong, so `main` misreads the remaining lines silently too. Examples are `Row 40kg x 10rps, 90s rest`, and a rest time in minutes, which turns the whole line into an activity without sets. They are outside this change. No exercise name in the set contains a number, so the scores don't show the known limit under Risks.
 
 ## Risks / Trade-offs
 
@@ -79,6 +79,7 @@ No line that is right or questioned on `main` became silently wrong, so `main` m
 - [Matching compares every old line with every new one] → Routines have tens of lines, and it runs only on Review, Save and opening.
 - [Approved pictures might change] → No layout changes are planned. The golden tests are skipped on macOS, so they have to run on Linux.
 - [685 of the 69,300 lines are questioned on the PR and silently wrong again, as on `main`] → All of them join weights and reps, or a list and the next number, with an `x`. `Row 20 x 25 x 10, 8rps` has the same form as `Row 20 x 25 x 30, 8rps`, which has to be read without a question, so the form alone can't tell them apart.
+- [Known limit: a number in the exercise's name is taken as the weight when the real weight has no unit and a comma follows it. `Leg press 45 degree 100, 10rps` is recorded as 45 × 100 and 45 × 10 without a question, and `Row 2 arm 40, 10rps` as 2 × 40 and 2 × 10] → `main` asks to review the 100 and the 40. The PR stopped asking in `12a580c`, before this change, and this change doesn't fix it. By its numbers the line looks like `Row 40 10, 8rps`, where 40 is the weight. With a unit, as in `Leg press 45 degree 100kg, 10rps`, the app reads 100 kg and asks to review the 45.
 
 ## Migration Plan
 
