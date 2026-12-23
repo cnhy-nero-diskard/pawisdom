@@ -1,0 +1,4 @@
+tags:
+  golden:
+    # Exact font rasterization is pinned to the Linux CI environment.
+    test_on: linux

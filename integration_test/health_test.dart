@@ -1,8 +1,10 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/health.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/live_note.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,7 @@ void main() {
     'imports permitted device records and preserves manual logging without access',
     (t) async {
       await connectEmulators();
+      await FirebaseAuth.instance.signOut();
       final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
       final store = JournalStore(user.uid);
       final connection = ConnectedWorkouts(store);
@@ -58,13 +61,12 @@ void main() {
       }
       await t.pumpWidget(
         MaterialApp(
+          theme: journalTheme(Brightness.light),
           home: Scaffold(body: LiveNote(store: store)),
         ),
       );
       await t.pumpAndSettle();
-      final field = find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.labelText == 'Workout note',
-      );
+      final field = find.byKey(const ValueKey('workout-note'));
       await t.enterText(field, 'pickleball 75 min');
       await t.pumpAndSettle();
       final finish = find.text('Finish');
@@ -75,6 +77,7 @@ void main() {
       );
       await t.tap(finish);
       await t.pumpAndSettle();
+      await t.pump(kDoubleTapTimeout);
       await t.tap(find.text('Finish workout'));
       await t.pumpAndSettle();
       final manual =

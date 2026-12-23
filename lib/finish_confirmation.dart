@@ -11,6 +11,11 @@ class FinishConfirmation extends StatefulWidget {
 
   final Duration duration;
 
+  /// How long the question waits. A screen reader takes most of the usual five
+  /// seconds to read it out, before the user has moved to an action.
+  static Duration window(BuildContext context) =>
+      Duration(seconds: MediaQuery.accessibleNavigationOf(context) ? 30 : 5);
+
   @override
   State<FinishConfirmation> createState() => _FinishConfirmationState();
 }
@@ -71,13 +76,32 @@ class _FinishConfirmationState extends State<FinishConfirmation>
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Finish this workout?'),
+    scrollable: true,
+    title: Text(
+      'Finish this workout?',
+      style: Theme.of(context).textTheme.titleLarge,
+    ),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Continuing workout in $remaining s'),
+        Text(
+          'Continuing workout in $remaining s',
+          semanticsLabel:
+              'Continuing workout in $remaining '
+              '${remaining == 1 ? 'second' : 'seconds'}',
+          style: Theme.of(context).textTheme.bodyLarge!
+              .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
         const SizedBox(height: 12),
-        LinearProgressIndicator(value: remaining / widget.duration.inSeconds),
+        ExcludeSemantics(
+          child: LinearProgressIndicator(
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(8),
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            color: Theme.of(context).colorScheme.onPrimaryContainer,
+            value: remaining / widget.duration.inSeconds,
+          ),
+        ),
       ],
     ),
     actions: [

@@ -19,7 +19,7 @@
 #     'bash tool/test_migration_device.sh'
 #
 # ANDROID_SERIAL picks the device; EMULATOR_HOST overrides 10.0.2.2.
-# LEGACY_REF defaults to origin/main. Use HEAD until main builds the debug package.
+# LEGACY_REF defaults to the pre-redesign base used by this migration check.
 set -uo pipefail
 source "$(dirname "$0")/device_checks.sh"
 
@@ -29,7 +29,7 @@ trap 'online >/dev/null 2>&1; rm -rf "$work"' EXIT
 
 echo "== building"
 mkdir "$work/legacy"
-git archive "${LEGACY_REF:-origin/main}" | tar -x -C "$work/legacy"
+git archive "${LEGACY_REF:-f3b97fbd483c1b60306a78f27d8e8e9cc066b0ea}" | tar -x -C "$work/legacy"
 (cd "$work/legacy" && flutter build apk --debug --build-number 3 \
   --dart-define=USE_FIREBASE_EMULATORS=true --dart-define=EMULATOR_HOST="$host") || exit 1
 cp "$work/legacy/build/app/outputs/flutter-apk/app-debug.apk" "$work/personal.apk"
@@ -168,7 +168,7 @@ install_build public-next
 launch
 wait_log "ready $project" && pass 'the public release connects the same project'
 wait_text 'Bridge draft 5x5' && pass 'the public release keeps the signed-in journal'
-wait_text '45 s' && pass 'the public release keeps the rest duration'
+wait_text $'Rest\n45 seconds' && pass 'the public release keeps the rest duration'
 ui
 if [[ -n "$(find_text 'Connect Firebase')$(find_text 'Sign in')" ]]; then fail 'the public release asked for setup or sign-in'; else pass 'no setup or sign-in after the upgrade'; fi
 
@@ -190,7 +190,7 @@ tap 'Open journal'
 wait_text 'Skipped bridge note' && pass 'the journal is intact'
 
 echo "== explicit disconnect without import, then the same UID in another project"
-tap 'Disconnect project' && tap 'Disconnect'
+disconnect_from_journal
 wait_text 'Connect Firebase' 90
 ui
 if [[ -n "$(find_text 'Start the move')" ]]; then fail 'the repair build offered the move again'; else pass 'no import after a disconnect'; fi
@@ -209,10 +209,11 @@ stop
 seed connected b true
 launch
 sign_in "skip-$run@example.com"
-wait_text '90 s' && pass 'the same UID in B has its own rest duration'
+wait_text $'Rest\n1 minute 30 seconds' && pass 'the same UID in B has its own rest duration'
 ui
 [[ -z "$(find_text 'Skipped bridge note')" ]] && pass "B shows none of $project's journal" || fail "B shows $project's note"
-tap 'AI settings' && wait_text $'Jev API key\nNo key saved' && pass "B has none of $project's AI settings"
+profile_setting 'AI settings' && wait_text 'Jev API key' && \
+  wait_text $'Saved key\nNo key saved' && pass "B has none of $project's AI settings"
 dev shell input keyevent 4
 
 echo "== a signed-out legacy queue survives migration, disconnect and A → B → A"
@@ -287,7 +288,7 @@ else
   pass "A's queued draft remains pending while B is active"
 fi
 process_b="$(pid)"
-tap 'Disconnect project' && tap 'Disconnect'
+disconnect_from_journal
 wait_text 'Connect Firebase' 90
 if [[ "$(pid)" != "$process_b" ]]; then
   pass 'B disconnect restarted into setup'

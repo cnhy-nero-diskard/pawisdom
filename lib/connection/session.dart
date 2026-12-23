@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../entry_page.dart';
+import '../journal_components.dart';
 import 'generation.dart';
 import 'record.dart';
 
@@ -97,7 +99,10 @@ class ConnectionSession extends ChangeNotifier {
     try {
       await signOut();
     } catch (_) {
-      _keep(closing, 'Could not sign out. Pawisdom kept your account active.');
+      _keep(
+        closing,
+        'Could not sign out. Pawisdom kept your account active. Try again.',
+      );
       return false;
     }
 
@@ -144,7 +149,7 @@ class ConnectionSession extends ChangeNotifier {
     } catch (_) {
       _keep(
         closing,
-        'Could not save the disconnect. Pawisdom kept the connection.',
+        'Could not save the disconnect. Pawisdom kept the connection. Try again.',
       );
       return false;
     }
@@ -170,7 +175,9 @@ class ConnectionSession extends ChangeNotifier {
       await save(next);
     } catch (_) {
       _stage = DisconnectStage.kept;
-      _message = 'Could not save the project change. Pawisdom kept the setup.';
+      _message =
+          'Could not save the project change. Pawisdom kept the setup. Try '
+          'again.';
       notifyListeners();
       return false;
     }
@@ -211,33 +218,20 @@ Future<void> confirmDisconnect(
   BuildContext context,
   ConnectionSession session,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('Disconnect ${session.projectId}?'),
-      content: Text(
-        session.record.persistenceSafetyEstablished
-            ? 'Pawisdom waits for the signed-in account’s changes before '
-                  'disconnecting, then clears this project’s local cache and '
-                  'settings. Your journal stays in Firebase.'
-            : 'Pawisdom waits for the signed-in account’s changes before '
-                  'disconnecting. Accounts signed out before migration may '
-                  'still have queued changes, so Pawisdom preserves this '
-                  'project’s Firestore cache rather than risk losing them. '
-                  'The cache is isolated to this Firebase project; local '
-                  'settings are removed.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Disconnect'),
-        ),
-      ],
-    ),
+  final confirmed = await showJournalConfirmation(
+    context,
+    title: 'Disconnect ${session.projectId}?',
+    message: session.record.persistenceSafetyEstablished
+        ? 'Pawisdom waits for the signed-in account’s changes before '
+              'disconnecting, then clears this project’s local cache and '
+              'settings. Your journal stays in Firebase.'
+        : 'Pawisdom waits for the signed-in account’s changes before '
+              'disconnecting. Accounts signed out before migration may '
+              'still have queued changes, so Pawisdom preserves this '
+              'project’s Firestore cache rather than risk losing them. '
+              'The cache is isolated to this Firebase project; local '
+              'settings are removed.',
+    action: 'Disconnect',
   );
   if (confirmed == true) await session.disconnect();
 }
@@ -248,26 +242,25 @@ class Disconnecting extends StatelessWidget {
   final ConnectionSession session;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const LinearProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(
-              session.message ??
-                  (session.stage == DisconnectStage.disconnecting
-                      ? 'Restarting Pawisdom to finish disconnecting…'
-                      : 'Checking that your changes have synced…'),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final restarting = session.stage == DisconnectStage.disconnecting;
+    return EntryPage(
+      updates: false,
+      children: [
+        JournalHeading(restarting ? 'Restarting' : 'Checking your changes'),
+        // A message here means the restart needs the user.
+        if (session.message case final message?)
+          JournalNotice(JournalStatus.warning, message)
+        else ...[
+          JournalProgress(restarting ? 'Restarting' : 'Checking your changes'),
+          const SizedBox(height: 16),
+          Text(
+            restarting
+                ? 'Restarting Pawisdom to finish disconnecting…'
+                : 'Checking that your changes have synced…',
+          ),
+        ],
+      ],
+    );
+  }
 }

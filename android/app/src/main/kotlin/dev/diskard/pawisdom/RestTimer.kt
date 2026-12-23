@@ -19,6 +19,28 @@ import io.flutter.plugin.common.MethodChannel
 private const val channel = "rest_complete"
 private const val notificationId = 1
 
+internal data class RestAlarm(val deadline: Long, val exact: Boolean)
+
+internal fun restAlarm(
+    deadline: Long,
+    now: Long,
+    enabled: Boolean,
+    exact: Boolean,
+): RestAlarm? = if (enabled && deadline > now) RestAlarm(deadline, exact) else null
+
+private fun notificationCanSpeak(manager: NotificationManager): Boolean {
+    val importance = if (Build.VERSION.SDK_INT >= 26) {
+        manager.getNotificationChannel(channel)?.importance ?: NotificationManager.IMPORTANCE_NONE
+    } else NotificationManager.IMPORTANCE_HIGH
+    val interruptionFilterAllows = try {
+        manager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
+    } catch (_: SecurityException) {
+        false
+    }
+    return manager.areNotificationsEnabled() &&
+        importance >= NotificationManager.IMPORTANCE_DEFAULT && interruptionFilterAllows
+}
+
 class RestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val owner = intent.getStringExtra("owner") ?: return
@@ -28,11 +50,13 @@ class RestReceiver : BroadcastReceiver() {
         if (!manager.areNotificationsEnabled()) return
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val open = PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE)
+        val canSpeak = notificationCanSpeak(manager)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel)
             else @Suppress("DEPRECATION") Notification.Builder(context)
-        manager.notify(notificationId, builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        manager.notify(notificationId, builder.setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Rest complete").setContentText("Time for your next set.")
             .setContentIntent(open).setAutoCancel(true).build())
+        if (canSpeak) prefs.edit().putLong("announced/$owner", intent.getLongExtra("deadline", -1)).apply()
     }
 }
 
@@ -74,8 +98,23 @@ class RestTimer(private val activity: MainActivity) : MethodChannel.MethodCallHa
         val session = call.argument<String>("session") ?: ""
         val exact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
         try {
+            val importance = if (Build.VERSION.SDK_INT < 26) NotificationManager.IMPORTANCE_HIGH
+                else notifications.getNotificationChannel(channel).importance
+            val enabled = notifications.areNotificationsEnabled() &&
+                importance != NotificationManager.IMPORTANCE_NONE
             when (call.method) {
-                "read" -> Unit
+                "read" -> {
+                    val deadline = if (prefs.getString("session/$owner", "") == session)
+                        prefs.getLong("deadline/$owner", 0) else 0L
+                    restAlarm(deadline, System.currentTimeMillis(), enabled, exact)?.let { schedule ->
+                        val pending = alarm(activity, owner, schedule.deadline)
+                        alarms.cancel(pending)
+                        if (schedule.exact) alarms.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP, schedule.deadline, pending)
+                        else alarms.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP, schedule.deadline, pending)
+                    }
+                }
                 "access" -> {
                     if (Build.VERSION.SDK_INT >= 33 &&
                         activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -96,19 +135,23 @@ class RestTimer(private val activity: MainActivity) : MethodChannel.MethodCallHa
                     alarms.cancel(pending)
                     notifications.cancel(notificationId)
                     prefs.edit().putString("session/$owner", session)
-                        .putLong("deadline/$owner", deadline).apply()
-                    if (deadline > 0 && notifications.areNotificationsEnabled()) {
+                        .putLong("deadline/$owner", deadline)
+                        .putLong("announced/$owner", 0).apply()
+                    if (deadline > 0 && enabled) {
                         if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadline, pending)
                         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadline, pending)
                     }
                 }
                 else -> return result.notImplemented()
             }
-            val enabled = notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 ||
-                notifications.getNotificationChannel(channel).importance != NotificationManager.IMPORTANCE_NONE)
+            // A screen reader reads out an alert that arrives on time and that
+            // neither its channel nor Do Not Disturb silences.
+            val spoken = enabled && exact && importance >= NotificationManager.IMPORTANCE_DEFAULT &&
+                notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
             result.success(mapOf("seconds" to prefs.getInt("duration/$owner", 90),
                 "deadline" to if (prefs.getString("session/$owner", "") == session) prefs.getLong("deadline/$owner", 0) else 0L,
-                "alerts" to enabled, "exact" to exact))
+                "announced" to if (prefs.getString("session/$owner", "") == session) prefs.getLong("announced/$owner", 0) else 0L,
+                "alerts" to enabled, "exact" to exact, "spoken" to spoken))
         } catch (error: RuntimeException) {
             result.error("rest", error.localizedMessage, null)
         }

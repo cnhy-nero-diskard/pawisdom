@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'guidance.dart';
 import 'interpretation.dart';
 import 'model.dart';
+import 'journal_components.dart';
 
 Future<Json?> chooseSwap(
   BuildContext context,
@@ -15,19 +16,24 @@ Future<Json?> chooseSwap(
   Json? suggestion;
   String? reason;
   bool loading = false;
-  return showDialog<Json>(
-    context: context,
+  return showJournalDialog<Json>(
+    context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
-        title: Text("Swap ${item['exercise']}"),
+        title: JournalWords(
+          "Swap ${item['exercise']}",
+          inset: JournalWords.dialog,
+        ),
         scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Busy stations'),
+            Text('Busy stations', style: Theme.of(c).textTheme.titleMedium),
             for (final station in gym)
               CheckboxListTile(
+                // Leaves room for whole words in large text.
+                contentPadding: journalLarge(c) ? EdgeInsets.zero : null,
                 title: Text(station['name']),
                 value: busy.contains(station['name']),
                 onChanged: loading
@@ -45,10 +51,21 @@ Future<Json?> chooseSwap(
                         updateBusy(busy.toList());
                       },
               ),
-            if (loading) const LinearProgressIndicator(),
+            if (gym.isEmpty)
+              const JournalNotice(
+                JournalStatus.empty,
+                'Add stations under Gym equipment in Profile first.',
+              ),
+            if (loading) const JournalProgress('Finding a substitute'),
             if (suggestion != null)
               Text("${suggestion!['exercise']} · ${suggestion!['station']}"),
-            if (reason != null) Text(reason!),
+            if (reason != null)
+              JournalNotice(
+                suggestion == null
+                    ? JournalStatus.warning
+                    : JournalStatus.success,
+                reason!,
+              ),
           ],
         ),
         actions: [
@@ -69,8 +86,7 @@ Future<Json?> chooseSwap(
                       final available = swapOptions(item, gym, busy.toList());
                       if (available.isEmpty) {
                         update(
-                          () => reason =
-                              'No available alternatives in your gym list.',
+                          () => reason = 'No available alternatives in your gym list. Add stations under Gym equipment in Profile.',
                         );
                         return;
                       }
@@ -95,7 +111,7 @@ Future<Json?> chooseSwap(
                               ? null
                               : {...chosen, 'suggestedBy': candidate!['model']};
                           reason = suggestion == null
-                              ? 'No matching substitute found.'
+                              ? 'No matching substitute found. Free a busy station or try again.'
                               : candidate!['reason'];
                         });
                       } catch (_) {
@@ -108,7 +124,7 @@ Future<Json?> chooseSwap(
                         if (c.mounted) update(() => loading = false);
                       }
                     },
-              child: const Text('Suggest substitute'),
+              child: Text(reason == null ? 'Suggest substitute' : 'Retry'),
             ),
         ],
       ),

@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, "journalui-*"]
 
 permissions:
   contents: read
@@ -37,6 +37,9 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug
+      - name: Compile Android instrumentation tests
+        working-directory: android
+        run: ./gradlew :app:compileDebugAndroidTestKotlin
 
   rules:
     name: Firestore rules

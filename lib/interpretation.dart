@@ -63,6 +63,29 @@ final _sequence = RegExp(
   r'(?<![a-z\d.])l?\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?|reps?|rps))?(?:\s*[x×]\s*\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?|reps?|rps))?)*',
   caseSensitive: false,
 );
+
+const _timeUnit = r'(?:s|secs?|seconds?|mins?|minutes?)\b';
+final _time = RegExp('\\s*$_timeUnit', caseSensitive: false);
+
+/// Whole numbers joined by commas. Never a weight: `12,5kg` may be a decimal.
+final _repList = RegExp(
+  r'(?:(?<![a-z\d.,])|(?<=kg,)|(?<=kgs,)|(?<=lb,)|(?<=lbs,))l?\d+(?:\s*,\s*\d+)+'
+  '(?![\\d.]|\\s*(?:kg|lb|[x×]|,\\s*\\d|$_timeUnit))'
+  r'(?:\s*(?:reps?|rps))?',
+  caseSensitive: false,
+);
+
+/// What may stand between a weight without a unit and its reps. After another
+/// word or sign, as in `45 degree` or `2 arm`, the number belongs to the name.
+final _toReps = RegExp(
+  r'^(?:[\s.,:;/|@=*x×–—-]'
+  r'|\b(?:for|each|(?:each|per|a)\s+(?:side|hand|arm|leg))\b'
+  r'|\b(?:kilos?|kilograms?|pounds?)\b)*$',
+  caseSensitive: false,
+);
+final _whole = RegExp(r'^\d+$');
+final _startsWhole = RegExp(r'^\d+(?![\d.])');
+final _endsWhole = RegExp(r'(?<![\d.])\d+$');
 final _number = RegExp(r'\d+(?:\.\d+)?');
 final _unit = RegExp(r'kg|lb', caseSensitive: false);
 final _reps = RegExp(r'rps|reps?', caseSensitive: false);
@@ -156,7 +179,48 @@ Annotation interpret(
       '',
     );
   }
-  final tokens = _sequence.allMatches(body).toList();
+  // After an explicit load, x/× may separate it from a comma-separated rep list.
+  final repListSeparator = RegExp(
+    r'(\b\d+(?:\.\d+)?\s*(?:kgs?|lbs?))\s*[x×](?=\s*\d+\s*,\s*\d+)',
+    caseSensitive: false,
+  );
+  body = body.replaceAllMapped(repListSeparator, (m) => '${m[1]} ');
+  var tokens = _sequence.allMatches(body).toList();
+  bool comma(int start, int end) =>
+      start <= end && body.substring(start, end).trim() == ',';
+  // `20 x 25, 8rps` and `40x10, 10, 8rps` don't show where the reps begin.
+  // Their numbers are read one by one, and those left over are reviewed.
+  bool joined(Match list) => tokens.any(
+    (m) =>
+        m.start < list.start &&
+        (m.end > list.start ||
+            _endsWhole.hasMatch(m[0]!) && comma(m.end, list.start)),
+  );
+  final lists = _repList.allMatches(body).where((l) => !joined(l)).toList();
+  bool listed(Match m) =>
+      lists.any((l) => m.start >= l.start && m.end <= l.end);
+  // The 45 in `Leg press 45 degree 100, 10rps` is not the weight.
+  bool named(Match m) {
+    final list = lists.where((l) => l.start >= m.end).firstOrNull;
+    return list != null &&
+        _whole.hasMatch(m[0]!) &&
+        !_toReps.hasMatch(body.substring(m.end, list.start));
+  }
+
+  // The 65 in `60, 8rps, 65` may go on with the list, and `90s` is a rest.
+  bool weight(Match m) =>
+      !listed(m) &&
+      (_unit.hasMatch(m[0]!) ||
+          !_reps.hasMatch(m[0]!) &&
+              !named(m) &&
+              _time.matchAsPrefix(body, m.end) == null &&
+              !(_startsWhole.hasMatch(m[0]!) &&
+                  lists.any((l) => comma(l.end, m.start))));
+  // Without another value to be the weight, `60, 8` is a weight and reps.
+  if (lists.isNotEmpty && tokens.any(weight)) {
+    tokens = [...tokens.where((m) => !listed(m)), ...lists]
+      ..sort((a, b) => a.start.compareTo(b.start));
+  }
   if (tokens.isNotEmpty) {
     final tail = body.substring(tokens.last.end).trim();
     if (tail.isNotEmpty) {
@@ -181,7 +245,7 @@ Annotation interpret(
       ).hasMatch('${exercise.value} $source');
   final warnings = <String>[];
   _Values? loads, reps;
-  final bare = <String>[];
+  final bare = <String>[], bareLists = <String>[];
   for (final m in tokens) {
     final t = m[0]!;
     if (_reps.hasMatch(t)) {
@@ -191,7 +255,15 @@ Annotation interpret(
       if (loads != null) warnings.add('Conflicting load values');
       loads = _Values(t, 'explicit');
     } else {
-      bare.add(t);
+      (t.contains(',') ? bareLists : bare).add(t);
+    }
+  }
+  // A list is the reps, wherever it stands.
+  for (final token in bareLists) {
+    if (reps == null) {
+      reps = _Values(token, 'inferred');
+    } else {
+      warnings.add('Review $token');
     }
   }
   for (final token in bare) {

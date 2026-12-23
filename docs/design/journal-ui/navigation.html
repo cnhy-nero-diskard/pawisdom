@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawisdom · Journal navigation</title>
+<style>
+@font-face {font-family:Lora; src:url(../../../assets/fonts/Lora.ttf)}
+@font-face {font-family:Inter; src:url(../../../assets/fonts/Inter.ttf)}
+* {box-sizing:border-box}
+body {margin:0; background:#deded6; color:#172821; font:16px/1.5 Inter,sans-serif}
+main {max-width:1552px; margin:auto; padding:0 24px 24px}
+h1 {font:600 24px Lora; margin:24px 0 16px}
+section {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:20px;
+  --paper:#f8f5ed; --ink:#172821; --header:#285c49; --mint:#c5f2d7; --deep:#143d2d; --rule:#617369; --action:#285c49}
+.dark {--paper:#101b17; --ink:#f8f5ed; --header:#183e32; --mint:#94dcb4; --deep:#102e22; --rule:#93a69c; --action:#94dcb4}
+article {background:var(--paper); color:var(--ink); border-radius:16px; overflow:hidden; min-height:760px; display:flex; flex-direction:column}
+header {display:flex; align-items:center; gap:8px; background:var(--header); color:#f8f5ed; padding:16px; font:600 28px Lora}
+img {width:48px; height:48px}
+svg {width:24px; height:24px; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round}
+div {padding:0 16px; flex:1}
+h2 {font:600 22px Lora; margin:16px 0 8px; color:var(--action)}
+p {display:flex; gap:16px; align-items:center; min-height:52px; margin:0; border-top:1px solid var(--rule)}
+p svg {color:var(--action)}
+p svg:last-child {margin-left:auto; width:18px}
+aside {display:grid; justify-items:center; text-align:center; gap:16px; margin:104px auto 0; max-width:290px; font-weight:600}
+aside svg {background:var(--mint); color:var(--deep); width:72px; height:72px; padding:18px; border-radius:50%}
+b {margin-top:8px; padding:12px 24px; background:var(--action); color:var(--paper); border-radius:28px}
+nav {border-top:1px solid var(--rule); display:grid; grid-template-columns:repeat(4,1fr); padding:12px 0 8px}
+span {display:grid; justify-items:center; gap:4px; font-size:14px}
+.selected {color:var(--action); font-weight:700}
+.selected:after {content:""; width:52px; height:4px; border-radius:4px; background:currentColor}
+.note {color:var(--rule); padding-top:16px; background:repeating-linear-gradient(transparent 0 39px,var(--rule) 39px 40px); line-height:40px; background-origin:content-box; background-clip:content-box}
+footer {display:flex; align-items:center; gap:8px; padding:12px 16px; background:var(--mint); color:var(--deep); font-weight:600}
+footer strong {margin-left:auto}
+</style>
+<main></main>
+<script>
+const tabs = ['Today','History','Progress','Profile'];
+const icons = {
+  Today:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18',
+  History:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 6v6l4 2',
+  Progress:'M5 20v-6 M12 20V9 M19 20V4',
+  Profile:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21q0-7 8-7t8 7',
+  routines:'M8 5H4v16h16V5h-4 M8 3h8v4H8z M8 12h8 M8 16h5',
+  gym:'M2 10v4 M5 6v12 M8 8v8 M8 12h8 M16 8v8 M19 6v12 M22 10v4',
+  pencil:'M3 21l1-5L17 3l4 4-13 13z M14 6l4 4',
+  link:'M9 15l6-6 M10 7l3-3a5 5 0 0 1 7 7l-3 3 M7 10l-3 3a5 5 0 0 0 7 7l3-3',
+  download:'M12 3v12 M7 10l5 5 5-5 M4 16v4h16v-4',
+  scale:'M3 6q0-3 3-3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3z M7 9q5-5 10 0 M12 12l2-4',
+  ai:'M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z',
+  updates:'M3 10a9 9 0 0 1 16-4l2 3 M21 4v5h-5 M21 14a9 9 0 0 1-16 4l-2-3 M3 20v-5h5',
+  next:'M9 5l7 7-7 7'
+};
+function icon(name) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`;
+}
+function row(symbol,label) {
+  return `<p>${icon(symbol)}${label}${icon('next')}</p>`;
+}
+function empty(tab,message) {
+  return `<div><aside>${icon(tab)}No entries · ${message}<b>Go to Today</b></aside></div>`;
+}
+const content = {
+  Today:`<div class="note">Squats 60 kg × 8</div>`,
+  History:empty('History','Finish a workout on Today to see it here.'),
+  Progress:empty('Progress','Add weigh-ins or log sets with weights and reps to track changes over time.'),
+  Profile:`<div>
+    <h2>Training</h2>
+    ${row('routines','Routines')}${row('gym','Gym equipment')}${row('pencil','Personal shorthand')}
+    <h2>Data</h2>
+    ${row('link','Connected workouts')}${row('download','Import workout notes')}${row('scale','Import weigh-ins')}
+    <h2>Settings</h2>
+    ${row('ai','AI settings')}${row('updates','App updates')}${row('Profile','Account and project')}
+    </div>`
+};
+function screen(tab) {
+  const links = tabs.map(name =>
+    `<span class="${tab === name ? 'selected' : ''}">${icon(name)}${name}</span>`);
+  return `<article><header><img alt="" src="../../../assets/icon/pawisdom_foreground_1024.png">${tab}</header>
+    ${tab === 'Today' ? `<footer>${icon('download')} Downloading · 42% <strong>Cancel</strong></footer>` : ''}
+    ${content[tab]}<nav>${links.join('')}</nav></article>`;
+}
+for (const mode of ['Light','Dark']) {
+  document.querySelector('main').insertAdjacentHTML('beforeend',
+    `<h1>Journal navigation · ${mode}</h1><section class="${mode.toLowerCase()}">${tabs.map(screen).join('')}</section>`);
+}
+</script>
+</html>

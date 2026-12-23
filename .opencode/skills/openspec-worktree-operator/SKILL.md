@@ -6,7 +6,7 @@ license: MIT
 compatibility: Requires Git and openspec CLI; gh CLI optional.
 metadata:
   author: openspec
-  version: "1.1"
+  version: "1.2"
 ---
 
 # OpenSpec Worktree Operator Skill
@@ -15,7 +15,7 @@ metadata:
 This skill manages isolated Git worktrees for applying OpenSpec proposals. All implementation
 work is isolated to the worktree, protecting the original repository state.
 
-Run autoship inside the selected feature worktree only. In normal mode push each checkpoint and hand off one ready PR into main. Both local-only flags prohibit all remote writes throughout.
+Run autoship inside the selected feature worktree only. In normal mode push each checkpoint and hand off one ready PR into the branch's base (`main` unless the command names another). Both local-only flags prohibit all remote writes throughout.
 
 ## Supported Commands
 
@@ -23,21 +23,24 @@ Run autoship inside the selected feature worktree only. In normal mode push each
 **Syntax:**
 - `start branch <branch> apply proposal <proposal> [--dry-run] [--no-push]`
 - `start branch <branch> from current apply proposal <proposal> [--dry-run] [--no-push]`
-- `start branch <branch> from <base> [--dry-run] [--no-push]`
+- `start branch <branch> from <base> [apply proposal <proposal>] [--dry-run] [--no-push]`
 
+- `from <base>`: the branch the new branch starts from and its PR targets, such as an integration branch for a series of changes. `from current` uses the branch checked out in the original repo. Without `from`, the base is `main`.
 - `--dry-run`: run the full workflow but stop short of `git commit` / `git push`;
   print the commits and pushes that would have been made.
 - `--no-push`: commit locally at checkpoints but skip all pushes.
 
 **Flow:**
 1. Run planning gate (detect repo-root, current branch, worktree list, status)
-2. Refuse if `<branch>` is protected (`master`, `main`, `release/*`, `hotfix/*`, `prod/*`) or detached HEAD base
-3. Create isolated worktree at sibling path: `<parent>/<repo-name>-<sanitized-branch>`
+2. Refuse if `<branch>` is protected (`master`, `main`, `release/*`, `hotfix/*`, `prod/*`), if `<branch>` equals the base, or if the base is a detached HEAD or fails the base checks in the planning gate
+3. Create isolated worktree at sibling path: `<parent>/<repo-name>-<sanitized-branch>`, and record the base with `git config branch.<branch>.openspecBase <base>`
 4. Provision local environment (report outcome)
 5. If proposal specified: run the autoship apply loop **inside the worktree**
    (select change, preflight safety gate, task-by-task implement + checkpoint commit + push)
 6. Announce on entry: `"Autoshipping proposal <proposal> in worktree <worktree-path> on branch <branch> — commits and pushes will happen automatically."`
 7. Report worktree path, branch, base, shipped checkpoints, and push status clearly
+
+**Resolving the base for later commands.** `pr`, `create pr`, `ready pr` and `cleanup` accept `--base <base>`. Resolve the base in this order: the `--base` value, then the recorded `git config --get branch.<branch>.openspecBase`, then `main`. If `--base` and the recorded base disagree, stop: this is a destination check failure.
 
 ### 2. Status Check
 **Syntax:** `status`
@@ -56,21 +59,23 @@ Run autoship inside the selected feature worktree only. In normal mode push each
 ```
 Open <worktree-path>. Autoship proposal <proposal> on branch <branch>.
 Stay inside this worktree. Checkpoints commit and push to origin/<branch>
-automatically after each task (no prompts). Do not switch branches in the
-original repo. Flags: [--dry-run] [--no-push] if requested.
+automatically after each task (no prompts). The PR targets <base>. Do not
+switch branches in the original repo. Flags: [--dry-run] [--no-push] if requested.
 ```
 
 ### 4. PR handoff
 
-For `pr branch <branch>`, `create pr branch <branch>`, `ready pr branch <branch>`
-and normal completion, run the destination checks below in the selected worktree.
+For `pr branch <branch> [--base <base>]`, `create pr branch <branch> [--base <base>]`,
+`ready pr branch <branch> [--base <base>]` and normal completion, resolve the
+base and run the destination checks below in the selected worktree.
 
 Only in normal mode after the final successful push, verify the remote head
-matches local HEAD. Query open PRs in the origin repository by exact head
-repository, branch and base `main`. Stop on ambiguity or a failed lookup.
-Reuse a matching ready PR, mark a matching draft ready with `gh pr ready <number>`,
-or create one ready for review with `gh pr create --base main --head <branch>`
-only when none exists. Use the repository template, issue, change summary and
+matches local HEAD and `origin/<base>` still exists. Query open PRs in the
+origin repository by exact head repository, branch and the resolved base. Stop
+on ambiguity, a failed lookup, or an open PR from this branch into a different
+base. Reuse a matching ready PR, mark a matching draft ready with
+`gh pr ready <number>`, or create one ready for review with
+`gh pr create --base <base> --head <branch>` only when none exists. Use the repository template, issue, change summary and
 actual validation results. Verify readiness and report the URL. Never merge a
 PR or enable auto-merge. A human merges after required checks pass.
 
@@ -81,12 +86,12 @@ edits or readiness changes. Report the local outcome instead.
 
 ### 5. Cleanup Worktree
 **Syntax:**
-- `cleanup branch <branch>`
-- `cleanup branch <branch> force`
+- `cleanup branch <branch> [--base <base>]`
+- `cleanup branch <branch> [--base <base>] force`
 
 **Flow:**
 1. Fetch origin for fresh remote-tracking refs
-2. Verify branch is merged into origin/master or origin/main
+2. Resolve the base and verify the branch is merged into `origin/<base>`. Without `--base` or a recorded base, accept `origin/main` or `origin/master`
 3. Check `git status --short --branch` in worktree
 4. **Refuse** if unmerged or dirty (unless force)
 5. Remove worktree: `git worktree remove <worktree-path>`
@@ -116,7 +121,11 @@ Before creating, inspecting, or removing a worktree, always:
 5. **Verify safety:**
    - Is `<branch>` already checked out elsewhere? (REFUSE if yes)
    - Does `<worktree-path>` already exist? (REFUSE if yes)
-   - Can base be verified? (REFUSE if ambiguous)
+   - Can base be verified? (REFUSE if ambiguous or if any of these fail)
+     - `origin/<base>` exists after `git fetch origin`. A base that exists only locally is accepted only with `--dry-run` or `--no-push`, because a PR cannot target it.
+     - The base is not `<branch>`.
+     - A local `<base>` branch, if present, is not ahead of `origin/<base>`, so no unpushed base commits leak into the PR.
+     - The base may be protected, such as `main`: it only receives a PR and is never pushed to.
    - Is `<branch>` protected (`master`, `main`, `release/*`, `hotfix/*`, `prod/*`)? (REFUSE autoship if yes)
 
 Never switch branches in the original worktree.
@@ -136,9 +145,10 @@ git fetch origin
 
 **Creation paths (choose exactly one):**
 
-New local branch:
+New local branch (from `origin/<base>`; the local `<base>` only in a local-only mode when no origin branch exists):
 ```bash
-git worktree add --no-track -b <branch> <worktree-path> <base>
+git worktree add --no-track -b <branch> <worktree-path> origin/<base>
+git config branch.<branch>.openspecBase <base>
 ```
 Existing local branch (not checked out elsewhere):
 ```bash
@@ -148,6 +158,8 @@ Existing origin branch (when clearly intended):
 ```bash
 git worktree add --track -b <branch> <worktree-path> origin/<branch>
 ```
+
+For an existing branch, resolve the base as for later commands (`from <base>` counts as `--base`). If no base is recorded, record the resolved one.
 
 ## Provision Local Environment
 
@@ -282,6 +294,7 @@ After the last task (or when `instructions apply` reports `all_done`):
 **Proposal:** <proposal>
 **Worktree:** <worktree-path>
 **Branch:** <branch> → origin/<branch>
+**Base:** <base> (PR target)
 **Progress:** N/N tasks complete ✓
 
 ### Shipped Checkpoints

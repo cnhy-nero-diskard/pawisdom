@@ -6,23 +6,26 @@ import 'package:flutter/foundation.dart';
 import 'updates/settings.dart';
 import 'updates/checks.dart';
 import 'account.dart';
-import 'ai_settings.dart';
 import 'connection/config.dart';
 import 'connection/generation.dart';
 import 'connection/services.dart';
 import 'connection/session.dart';
 import 'connection/startup.dart';
-import 'history.dart';
+import 'entry_page.dart';
+import 'session_records.dart';
 import 'health.dart';
-import 'gym.dart';
-import 'weights.dart';
-import 'import_notes.dart';
+import 'profile.dart';
+import 'journal_components.dart';
+import 'journal_motion.dart';
+import 'journal_shell.dart';
 import 'rest_timer.dart';
 import 'journal_store.dart';
 import 'live_note.dart';
+import 'journal_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerJournalFonts();
   runApp(const WorkoutJournal());
 }
 
@@ -33,9 +36,11 @@ class WorkoutJournal extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Pawisdom',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff285c49)),
-      ),
+      theme: journalTheme(Brightness.light),
+      darkTheme: journalTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
+      themeAnimationDuration: Duration.zero,
+      builder: (context, child) => JournalMotion(child: child!),
       // Emulator mode is resolved before any saved configuration.
       home: UpdateHost(
         checks: Checks(
@@ -58,19 +63,27 @@ class WorkoutJournal extends StatelessWidget {
     try {
       compiled = compiledConfig;
     } on ConfigProblem catch (problem) {
-      return Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              "This build's Firebase configuration is invalid: $problem",
-            ),
-          ),
-        ),
-      );
+      return InvalidBuild(problem);
     }
     return Startup(journal: (_) => const AuthGate(), compiled: compiled);
   }
+}
+
+/// Shown when the build carries a configuration it can't use.
+class InvalidBuild extends StatelessWidget {
+  const InvalidBuild(this.problem, {super.key});
+  final ConfigProblem problem;
+
+  @override
+  Widget build(BuildContext context) => EntryPage(
+    children: [
+      const JournalHeading('This build cannot connect'),
+      JournalNotice(
+        JournalStatus.error,
+        '$problem Install a build with a valid Firebase configuration.',
+      ),
+    ],
+  );
 }
 
 /// Starts the emulators' fixed configuration.
@@ -84,28 +97,18 @@ class Connecting extends StatelessWidget {
       future: connection,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Pawisdom'),
-              actions: const [UpdateSettings()],
-            ),
-            body: const SafeArea(
-              child: Center(
-                child: Text(
-                  'Firebase configuration is unavailable. Check the project settings for this build.',
-                ),
+          return const EntryPage(
+            children: [
+              JournalHeading('Could not connect'),
+              JournalNotice(
+                JournalStatus.error,
+                'Firebase configuration is unavailable. Check the project settings for this build.',
               ),
-            ),
+            ],
           );
         }
         if (snapshot.connectionState != ConnectionState.done) {
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Pawisdom'),
-              actions: const [UpdateSettings()],
-            ),
-            body: const Center(child: CircularProgressIndicator()),
-          );
+          return const EntryPage.loading();
         }
         return const AuthGate();
       },
@@ -132,19 +135,13 @@ class AuthGate extends StatelessWidget {
       stream: authState ?? services.auth.authStateChanges(),
       builder: (context, auth) {
         if (auth.connectionState == ConnectionState.waiting) {
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Pawisdom'),
-              actions: const [UpdateSettings()],
-            ),
-            body: const Center(child: CircularProgressIndicator()),
-          );
+          return const EntryPage.loading();
         }
         final user = auth.data;
         return user == null
             ? const SignIn()
             : JournalHome(
-                key: ValueKey('${user.uid}/${generation?.number}'),
+                key: ValueKey((user.uid, session?.projectId, generation)),
                 uid: user.uid,
                 generation: generation,
               );
@@ -164,145 +161,40 @@ class JournalHome extends StatefulWidget {
   State<JournalHome> createState() => _JournalHomeState();
 }
 
-class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
+class _JournalHomeState extends State<JournalHome> {
+  late final store = JournalStore(widget.uid, generation: widget.generation);
   late final connection = ConnectedWorkouts(store);
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     connection.dispose();
     super.dispose();
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && page == 1) connection.refresh();
-  }
+  Widget build(BuildContext context) => RestAnnouncementScope(
+    visible: ModalRoute.isCurrentOf(context) != false,
+    child: routes,
+  );
 
-  late final store = JournalStore(widget.uid, generation: widget.generation);
-  int page = 0;
+  final navigator = GlobalKey<NavigatorState>();
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(page == 0 ? 'Today' : 'History'),
-        leading: UpdateHost.of(context)?.available == true
-            ? const UpdateSettings()
-            : null,
-        actions: [
-          if (page == 1)
-            IconButton(
-              tooltip: 'Connected workouts',
-              icon: const Icon(Icons.watch_outlined),
-              onPressed: () {
-                connection.status();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => HealthSettings(connection: connection),
-                  ),
-                );
-              },
-            ),
-          if (page == 1)
-            IconButton(
-              tooltip: 'Import weigh-ins',
-              icon: const Icon(Icons.monitor_weight_outlined),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => WeightImport(store: store)),
-              ),
-            ),
-          IconButton(
-            tooltip: 'Gym equipment',
-            icon: const Icon(Icons.fitness_center),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => GymProfile(store: store)),
-            ),
-          ),
-          if (page == 1)
-            IconButton(
-              tooltip: 'Import workout notes',
-              icon: const Icon(Icons.note_add_outlined),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => HistoricalImport(store: store),
-                ),
-              ),
-            ),
-          IconButton(
-            tooltip: 'AI settings',
-            icon: const Icon(Icons.auto_awesome_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => AiSettings(store: store)),
-            ),
-          ),
-          if (ConnectionScope.maybeOf(context) case final session?)
-            IconButton(
-              tooltip: 'Disconnect project',
-              icon: const Icon(Icons.link_off),
-              onPressed: () => confirmDisconnect(context, session),
-            ),
-          IconButton(
-            tooltip: 'Sign out',
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              final session = ConnectionScope.maybeOf(context);
-              if (session == null) {
-                await services.auth.signOut();
-              } else if (!await session.signOut(services.auth.signOut)) {
-                return;
-              }
-              await RestTimer.clear(store.localKey, '');
-            },
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (ConnectionScope.maybeOf(context) case ConnectionSession(
-              :final String message,
-              :final dismiss,
-            ))
-              MaterialBanner(
-                content: Text(message),
-                actions: [
-                  TextButton(onPressed: dismiss, child: const Text('OK')),
-                ],
-              ),
-            Expanded(
-              child: IndexedStack(
-                index: page,
-                children: [
-                  LiveNote(store: store),
-                  History(store: store),
-                ],
-              ),
-            ),
-          ],
+  // Scope all detail routes to this account and connection generation. Built
+  // once, so that a dialog over the journal doesn't rebuild every route.
+  late final routes = NavigatorPopHandler<Object?>(
+    onPopWithResult: (result) => navigator.currentState?.pop(result),
+    child: Navigator(
+      key: navigator,
+      onGenerateRoute: (_) => MaterialPageRoute(
+        builder: (_) => JournalShell(
+          store: store,
+          records: () => sessionRecords(store),
+          refresh: connection.refresh,
+          today: LiveNote(store: store),
+          profileBuilder: (selected) =>
+              Profile(store: store, connection: connection, selected: selected),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: page,
-        onDestinationSelected: (index) {
-          setState(() => page = index);
-          if (index == 1) connection.refresh();
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.edit_note), label: 'Today'),
-          NavigationDestination(icon: Icon(Icons.history), label: 'History'),
-        ],
-      ),
-    );
-  }
+    ),
+  );
 }

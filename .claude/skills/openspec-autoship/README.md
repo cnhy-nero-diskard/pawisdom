@@ -1,23 +1,30 @@
 # OpenSpec Autoship Skill
 
-Use the same workflow in Codex, Claude and OpenCode. Starting on clean,
-current main creates a short-lived branch named for the change. Reuse a
+Use the same workflow in Codex, Claude and OpenCode. Starting on a clean,
+current base branch (`main` by default) creates a short-lived branch named for
+the change from `origin/<base>` and records that base on the branch. Reuse a
 suitable checked-out feature branch, including a worktree. Stop on collisions,
-dirty main, protected destinations or unsafe upstreams.
+a dirty starting branch, an unverifiable base, protected destinations or
+unsafe upstreams.
 
 ## Usage
 
 ```
 $openspec-autoship                # auto-select the active change
 $openspec-autoship add-auth       # ship a named change
+$openspec-autoship add-auth --base feat/integration   # branch from and PR into another base
 $openspec-autoship --dry-run      # full pass, no commit/push
 $openspec-autoship --no-push      # commit checkpoints locally only
 ```
 
+`--base` defaults to `main`. A reused branch keeps the base recorded when it was
+created (`git config branch.<branch>.openspecBase`), and a conflicting `--base`
+stops the run.
+
 ## Shipping
 
 Push each verified checkpoint only to the matching branch on origin. After
-the final push find the open PR from that branch into main, mark a draft
+the final push find the open PR from that branch into its base, mark a draft
 ready or create a ready PR if absent. Report the URL. On failure report the
 branch and hash and retry only the lookup and handoff. Never merge or enable
 auto-merge. Both local modes prohibit remote writes including PR updates.

@@ -7,9 +7,15 @@ import 'package:pawisdom/connection/config.dart';
 import 'package:pawisdom/connection/record.dart';
 import 'package:pawisdom/connection/session.dart';
 import 'package:pawisdom/updates/checks.dart';
+import 'package:pawisdom/journal_shell.dart';
+import 'package:pawisdom/journal_store.dart';
+import 'package:pawisdom/journal_theme.dart';
+import 'package:pawisdom/rest_timer.dart';
 import 'package:pawisdom/updates/download.dart';
 import 'package:pawisdom/updates/release.dart';
 import 'package:pawisdom/updates/settings.dart';
+
+class _Store extends Fake implements JournalStore {}
 
 class _Transfer extends Download {
   _Transfer(super.release);
@@ -124,6 +130,7 @@ void main() {
     final key = GlobalKey<UpdateState>();
     await tester.pumpWidget(
       MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: UpdateHost(
           key: key,
           createDownload: create,
@@ -141,6 +148,137 @@ void main() {
   }
 
   final notes = find.text('**plain notes**');
+  Future<UpdateState> shell(
+    WidgetTester t, {
+    Download Function(Release) create = Download.new,
+  }) async {
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final key = GlobalKey<UpdateState>();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: UpdateHost(
+          key: key,
+          checks: checks(),
+          createDownload: create,
+          child: Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute(
+              builder: (_) => JournalShell(
+                store: _Store(),
+                records: () => Stream.value([]),
+                refresh: () {},
+                today: const TextField(),
+                profile: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const AppUpdates()),
+                    ),
+                    child: const Text('App updates'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    return key.currentState!;
+  }
+
+  Future<void> visit(WidgetTester t, String name) async {
+    await t.tap(find.byKey(ValueKey(name)));
+    await t.pumpAndSettle();
+  }
+
+  for (final tab in ['History', 'Progress', 'Profile']) {
+    testWidgets('one eligible prompt on $tab', (t) async {
+      final result = Completer<Release?>();
+      reader = (_) => result.future;
+      final state = await shell(t);
+      await visit(t, tab);
+      result.complete(const Release('1.2.3', 9, '**plain notes**'));
+      await t.pumpAndSettle();
+      expect(notes, findsOneWidget);
+      await t.tap(find.text('Later'));
+      await t.pumpAndSettle();
+      state.refresh();
+      await visit(t, 'Today');
+      expect(notes, findsNothing);
+      expect(calls, 1);
+    });
+  }
+
+  testWidgets(
+    'editing, unknown rest and active workouts defer the same offer',
+    (t) async {
+      final result = Completer<Release?>();
+      reader = (_) => result.future;
+      final state = await shell(t);
+      await t.enterText(find.byType(TextField), 'draft');
+      result.complete(const Release('1.2.3', 9, '**plain notes**'));
+      await t.pumpAndSettle();
+      expect(notes, findsNothing);
+      state.workout = () => restBlocksUpdates(RestStatus.unknown);
+      await visit(t, 'History');
+      expect(notes, findsNothing);
+      state.workout = () => true;
+      await visit(t, 'Profile');
+      expect(notes, findsNothing);
+      await t.tap(find.text('App updates'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('View update details'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('**plain notes**'), findsOneWidget);
+      expect(find.text('Download'), findsNothing);
+      await t.tap(find.text('Close'));
+      await t.pumpAndSettle();
+      await t.pageBack();
+      await t.pumpAndSettle();
+      state.workout = () => false;
+      state.refresh();
+      await t.pumpAndSettle();
+      expect(notes, findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'manual check in Profile and one cancellable transfer across tabs',
+    (t) async {
+      reader = (_) async =>
+          calls == 1 ? null : const Release('1.2.3', 9, '**plain notes**');
+      late _Transfer job;
+      final state = await shell(
+        t,
+        create: (release) => job = _Transfer(release),
+      );
+      await visit(t, 'Profile');
+      await t.tap(find.text('App updates'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Check for updates'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Download'));
+      await t.pumpAndSettle();
+      await t.pageBack();
+      await t.pumpAndSettle();
+      state.received = 42;
+      state.total = 100;
+      state.refresh();
+      for (final tab in ['Today', 'History', 'Progress', 'Profile']) {
+        await visit(t, tab);
+        expect(state.transfer, same(job));
+        expect(find.text('Downloading · 42%'), findsOneWidget);
+        expect(find.text('Cancel').hitTestable(), findsOneWidget);
+      }
+      await t.tap(find.text('Cancel'));
+      expect(job.cancelled, isTrue);
+      job.finish.complete(File('fixture'));
+      await t.pumpAndSettle();
+      expect(state.transfer, isNull);
+    },
+  );
+
   testWidgets(
     'Later lasts until next eligible launch, Skip persists but Settings bypasses',
     (tester) async {
@@ -198,6 +336,7 @@ void main() {
       final signedIn = ValueNotifier(true);
       addTearDown(signedIn.dispose);
       Widget app() => MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: UpdateHost(
           key: key,
           checks: checks(),
@@ -466,4 +605,47 @@ void main() {
       expect(actions, ['verify', 'allowed', 'verify', 'install']);
     },
   );
+
+  testWidgets('a declined install says so and can be retried', (tester) async {
+    late _Transfer job;
+    final state = await shell(tester, create: (r) => job = _Transfer(r));
+    final actions = <String>[];
+    var allowed = false;
+    messenger.setMockMethodCallHandler(updatesChannel, (call) async {
+      actions.add(call.method);
+      return switch (call.method) {
+        'verify' => true,
+        'allowed' => allowed,
+        _ => null,
+      };
+    });
+    await tester.tap(find.text('Download'));
+    await tester.pump(const Duration(milliseconds: 500));
+    job.finish.complete(File('fixture'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Install'));
+    // The progress ring keeps turning behind the question.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Allow Pawisdom to install updates?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(actions, isNot(contains('install')));
+    expect(state.downloaded, isNotNull);
+
+    // The reason stays on the App updates page after the message has gone.
+    await visit(tester, 'Profile');
+    await tester.tap(find.text('App updates'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Warning · Install permission was not granted. Retry from Settings.',
+      ),
+      findsOneWidget,
+    );
+    allowed = true;
+    await tester.tap(find.text('Resume update'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Warning ·'), findsNothing);
+  });
 }

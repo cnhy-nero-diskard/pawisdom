@@ -8,6 +8,7 @@ import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/finish_confirmation.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/live_note.dart';
+import 'package:pawisdom/journal_theme.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -16,11 +17,13 @@ void main() {
     t,
   ) async {
     await connectEmulators();
+    await FirebaseAuth.instance.signOut();
     final user = (await FirebaseAuth.instance.signInAnonymously()).user!;
     final store = JournalStore(user.uid);
     const server = GetOptions(source: Source.server);
     await t.pumpWidget(
       MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: Scaffold(
           appBar: AppBar(title: const Text('Workout')),
           body: LiveNote(store: store),
@@ -29,9 +32,7 @@ void main() {
     );
     await t.pumpAndSettle();
 
-    final note = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.labelText == 'Workout note',
-    );
+    final note = find.byKey(const ValueKey('workout-note'));
     Future<void> reveal(Finder finder, [double delta = 220]) async {
       if (finder.evaluate().isEmpty) {
         await t.scrollUntilVisible(
@@ -57,6 +58,7 @@ void main() {
     await t.pumpAndSettle();
     await press('Review exercises');
     await press('Save and use routine');
+    await press('1 of 2');
     await press('Cable row');
     const workout = 'Bench press 20kg 8rps';
     await reveal(note);
@@ -132,10 +134,11 @@ void main() {
       expect(find.byType(FinishConfirmation), findsNothing);
       await reveal(note, -220);
       expect(t.widget<TextField>(note).controller!.text, workout);
-      final active = find.widgetWithText(ChoiceChip, 'Cable row');
-      await reveal(active, -220);
-      expect(t.widget<ChoiceChip>(active).selected, isTrue);
-      expect(find.byType(ChoiceChip), findsNWidgets(2));
+      expect(
+        t.widget<Text>(find.byKey(const ValueKey('active-exercise'))).data,
+        'Cable row',
+      );
+      expect(find.text('2 of 2'), findsOneWidget);
       expect((await store.draft.get(server)).data(), draft);
       expect((await store.sessions.get(server)).docs, isEmpty);
     }

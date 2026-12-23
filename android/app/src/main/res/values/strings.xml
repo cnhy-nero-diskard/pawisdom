@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="health_privacy_title">Connected workouts</string>
+    <string name="health_privacy_use">With your permission, Pawisdom reads completed exercise sessions and stores them in your private Firebase-backed history.</string>
+    <string name="health_privacy_heart">Heart-rate access is optional.</string>
+    <string name="health_privacy_control">You can turn off imports in Connected workouts and remove individual records from History.</string>
+</resources>

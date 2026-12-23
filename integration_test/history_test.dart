@@ -2,10 +2,21 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/history.dart';
+import 'package:pawisdom/session_records.dart';
 import 'package:pawisdom/journal_store.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'wait_for_text.dart';
+
+Widget history(JournalStore store) => StreamBuilder(
+  key: UniqueKey(),
+  stream: sessionRecords(store),
+  builder: (_, snapshot) =>
+      History(onToday: () {}, onRetry: () {}, store: store, snapshot: snapshot),
+);
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -31,16 +42,15 @@ void main() {
         });
         await t.pumpWidget(
           MaterialApp(
-            home: Scaffold(
-              body: History(key: ValueKey(store.owner.id), store: store),
-            ),
+            theme: journalTheme(Brightness.light),
+            home: Scaffold(body: history(store)),
           ),
         );
         await t.pumpAndSettle();
         expect(find.text('$name private note'), findsOneWidget);
         await t.tap(find.text('$name private note'));
         await t.pumpAndSettle();
-        expect(find.text('Undated · Historical note'), findsOneWidget);
+        await waitForText(t, 'Undated · Historical note');
         expect(find.text('Source session 1'), findsOneWidget);
         await t.pageBack();
         await t.pumpAndSettle();
@@ -49,9 +59,8 @@ void main() {
       try {
         await t.pumpWidget(
           MaterialApp(
-            home: Scaffold(
-              body: History(key: UniqueKey(), store: stores.last),
-            ),
+            theme: journalTheme(Brightness.light),
+            home: Scaffold(body: history(stores.last)),
           ),
         );
         await t.pumpAndSettle();

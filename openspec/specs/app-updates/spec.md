@@ -42,6 +42,10 @@ Pawisdom SHALL show version, notes and actions to download, defer or skip. It SH
 - **WHEN** a download completes during a workout
 - **THEN** installation waits until the workout ends and the user resumes the update
 
+#### Scenario: Offer found while on another destination
+- **WHEN** an automatic check finds an eligible release while no workout is active and the user is on History, Progress or Profile
+- **THEN** one update prompt appears on that destination without the user opening Profile
+
 ### Requirement: Coordinated updater operations
 Pawisdom SHALL coordinate discovery, prompting, transfer, verification and installation so conflicting operations cannot use or clean up the same APK. A new check SHALL invalidate any queued offer.
 
@@ -76,3 +80,8 @@ Pawisdom SHALL show download progress and cancellation, verify SHA-256 against t
 #### Scenario: Accepted upgrade
 - **WHEN** the user approves the verified update through Android
 - **THEN** the newer version opens with local settings and the Firebase connection preserved
+
+#### Scenario: Download continues across destinations
+- **WHEN** a download is in progress and the user moves between Today, History, Progress and Profile
+- **THEN** download progress and a cancel action are reachable on each destination
+- **AND** the transfer continues until it completes or the user cancels it

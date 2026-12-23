@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawisdom · Supporting screens</title>
+<style>
+@font-face {font-family:Lora; src:url(../../../assets/fonts/Lora.ttf)}
+@font-face {font-family:Inter; src:url(../../../assets/fonts/Inter.ttf)}
+* {box-sizing:border-box}
+body {margin:0; background:#deded6; color:#172821; font:16px/1.5 Inter,sans-serif}
+main {max-width:1552px; margin:auto; padding:0 24px 24px}
+h1 {font:600 24px Lora; margin:24px 0 16px}
+section {display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); gap:20px;
+  --paper:#f8f5ed; --ink:#172821; --header:#285c49; --mint:#c5f2d7; --deep:#143d2d; --rule:#617369; --action:#285c49; --error:#a32229; --warning:#804500; --success:#216243}
+.dark {--paper:#101b17; --ink:#f8f5ed; --header:#183e32; --mint:#94dcb4; --deep:#102e22; --rule:#93a69c; --action:#94dcb4; --error:#ffb4ab; --warning:#ffcb83; --success:#94dcb4}
+figure {margin:0; display:flex; flex-direction:column}
+figcaption {font-size:14px; margin-bottom:6px}
+article {background:var(--paper); color:var(--ink); border-radius:16px; overflow:hidden; min-height:760px; flex:1; display:flex; flex-direction:column; position:relative}
+header {display:flex; align-items:center; gap:8px; background:var(--header); color:#f8f5ed; padding:16px; font:600 28px Lora}
+header.route {font-size:22px; gap:16px; min-height:64px}
+header:not(.route) svg {margin-left:auto}
+img {width:48px; height:48px}
+svg {width:24px; height:24px; flex:none; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round}
+.page {padding:0 16px 16px; flex:1}
+h2 {font:600 22px/1.3 Lora; margin:20px 0 8px; color:var(--action)}
+p {margin:0 0 12px}
+small {display:block; font-size:14px; opacity:.8}
+.mark {display:grid; justify-items:center; text-align:center; margin-top:24px}
+.mark svg {background:var(--mint); color:var(--deep); width:72px; height:72px; padding:18px; border-radius:50%}
+.fill, .line, .text {display:flex; gap:12px; align-items:center; justify-content:center; min-height:48px; padding:8px 16px; border-radius:24px; font-weight:600; margin:8px 0; text-align:center}
+.fill {background:var(--action); color:var(--paper)}
+.line {border:1px solid var(--rule); color:var(--action)}
+.text {color:var(--action)}
+footer {border-top:1px solid color-mix(in srgb,var(--rule) 40%,transparent); padding:8px 16px 12px}
+.row {display:flex; gap:16px; align-items:center; min-height:64px; padding:8px 0; border-top:1px solid color-mix(in srgb,var(--rule) 40%,transparent)}
+.row > :last-child:not(p) {margin-left:auto}
+.row p {margin:0}
+.row b {display:block}
+.right {text-align:right; font-weight:700; white-space:nowrap}
+.field {border:1px solid var(--rule); border-radius:4px; padding:12px; margin:16px 0 4px; position:relative; min-height:50px}
+.field i {position:absolute; top:-9px; left:8px; padding:0 4px; background:var(--paper); font:12px Inter}
+.field.bad {border-color:var(--error)} .field.bad i {color:var(--error)}
+.error, .warning, .success {font-weight:600; margin:4px 0 12px}
+.error {color:var(--error)} .warning {color:var(--warning)} .success {color:var(--success)}
+.state {display:flex; gap:6px; align-items:center; font-size:14px; margin:0}
+.state svg {width:18px; height:18px}
+.note {border-left:3px solid var(--action); padding:4px 12px; margin:12px 0 4px}
+.check {display:inline-grid; place-items:center; width:22px; height:22px; border-radius:4px; background:var(--action); color:var(--paper)}
+.check svg {width:18px; height:18px}
+.switch {width:52px; height:32px; border-radius:16px; background:var(--action); padding:4px; flex:none}
+.switch:after {content:""; display:block; width:24px; height:24px; border-radius:50%; background:var(--paper); margin-left:20px}
+.scrim {position:absolute; inset:0; background:#0009; display:grid; place-items:center; padding:20px}
+.dialog {background:var(--paper); border-radius:24px; padding:24px; width:100%}
+.dialog h2 {margin-top:0; color:var(--ink)}
+.actions {display:flex; flex-wrap:wrap; justify-content:flex-end; gap:0 4px}
+.actions span {padding:8px 14px}
+.native {padding:56px 24px 24px}
+.native h2 {font:700 28px/1.3 serif; margin-top:0}
+.native p {font:18px/1.5 sans-serif}
+</style>
+<main></main>
+<script>
+const icons = {
+  book:'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1z M12 6v14',
+  gear:'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6 M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M18.4 5.6l-2.1 2.1 M7.7 16.3l-2.1 2.1',
+  search:'M10 4a6 6 0 1 0 0 12 6 6 0 1 0 0-12 M15 15l5 5',
+  file:'M6 3h8l4 4v14H6z M14 3v4h4',
+  back:'M20 12H4 M11 5l-7 7 7 7', next:'M9 5l7 7-7 7', down:'M5 9l7 7 7-7',
+  check:'M5 12l5 5 9-10', warn:'M12 4l9 16H3z M12 10v4 M12 17v.1', edit:'M5 19l1-4L16 5l3 3L9 18z',
+  same:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M8 12h8', ok:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M8 12l3 3 5-6'
+};
+const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`;
+const row = (title,detail,end='') => `<div class="row"><p><b>${title}</b><small>${detail}</small></p>${end}</div>`;
+const field = (label,value,error='') => `<div class="field ${error && 'bad'}"><i>${label}</i>${value}</div>${error && `<p class="error">${error}</p>`}`;
+const state = (kind,symbol,text) => `<span class="state ${kind}">${icon(symbol)}${text}</span>`;
+const footer = (primary,secondary='') => `<footer><span class="fill">${primary}</span>${secondary && `<span class="text">${secondary}</span>`}</footer>`;
+const reading = (date,value,status) => `<div class="row"><p><b>${date}</b>${status}</p><span class="right">${value}</span></div>`;
+const dialog = (title,body,actions) => `<div class="scrim"><div class="dialog"><h2>${title}</h2>${body}<div class="actions">${actions}</div></div></div>`;
+const google = `<p><small>Google asks you to allow read-only access to every Firebase project your account can open.
+  Pawisdom reads only the project you choose and keeps no Google token. Google may remember that you allowed access: to revoke it,
+  remove Pawisdom under Third-party apps &amp; services at myaccount.google.com/permissions.</small></p>`;
+const connect = failed => `<div class="mark">${icon('book')}<h2>Your journal, your project</h2></div>
+  <p>Pawisdom keeps your journal in a Firebase project you own. Connect the project whose Android app is dev.diskard.pawisdom.
+  Only the project ID, project number, app ID and API key are kept, on this device.</p>
+  <span class="fill">${icon('search')}${failed ? 'Try Google again' : 'Find my projects with Google'}</span>
+  ${failed ? '<p class="error">Error · Google access was not allowed, so Pawisdom read nothing.</p>' : ''}${google}
+  <span class="line">${icon('file')}Choose google-services.json</span>
+  <p><small>You’ll review the project before connecting.</small></p>`;
+const identity = row('Project ID','my-journal-4f2a') + row('Project number','123456789012') + row('Android app','1:123456789012:android:0a1b2c3d');
+const signIn = `<h2>Open your journal</h2>${field('Email','paw@example.com')}
+  ${field('Password','••••••••','The password is not correct.')}
+  <span class="fill">Sign in</span><span class="text">Create an account</span>
+  <h2>Firebase project</h2>${row('my-journal-4f2a','Your Pawisdom account belongs to this project.')}
+  <span class="text">Use a different project</span>`;
+const screens = [
+  ['Connect Firebase','home','Connect Firebase',connect(false)],
+  ['Discovery refused: the error sits under its action','home','Connect Firebase',connect(true)],
+  ['Choose a project','home','Connect Firebase',`<h2>Choose your Pawisdom project</h2>
+    ${row('My journal','my-journal-4f2a',icon('next'))}${row('Recipes','recipes-91c0',icon('next'))}<span class="text">Cancel</span>`],
+  ['Confirm the project','home','Connect Firebase',`<h2>Connect to this project?</h2>${row('Project','My journal')}${identity}
+    <p>Then sign in with your Pawisdom email and password for this project. Changing projects later restarts the app.</p>`,footer('Connect','Cancel')],
+  ['Sign in: the error sits under its field','home','Pawisdom',signIn],
+  ['Move from a personal build','home','Pawisdom',`<h2>Keep my-journal-4f2a after updating</h2>
+    <p>This transition build saves the Firebase project it was built for on this device, so public Pawisdom releases keep using it.
+    It scopes your rest timer and Health Connect settings to the project, then waits until changes made on this device have synced.</p>
+    <p class="warning">Warning · Stay online and keep Pawisdom open until it is done.</p>${identity}`,footer('Start the move')],
+  ['Recovery','home','Pawisdom',`<h2>The move has not finished</h2>
+    <p class="error">Error · Check your connection and try again.</p>`,footer('Retry')],
+  ['Disconnect','home','Pawisdom',signIn + dialog('Disconnect my-journal-4f2a?',
+    `<p>Pawisdom waits for the signed-in account’s changes before disconnecting, then clears this project’s local cache and settings.
+    Your journal stays in Firebase.</p>`,'<span class="text">Cancel</span><span class="fill">Disconnect</span>')],
+  ['Import notes: paste','route','Import workout notes',`<h2>Paste your notes</h2>
+    <p>Start each session with its date, such as 2026-12-20. Separate sessions with a blank line.</p>
+    ${field('Workout notes','2026-12-20<br>Bench press 60kg 8,8,7<br>Seated row 30kg 12,12<br><br>Squats 80kg 5,5,5<br><br>')}`,footer('Preview sessions')],
+  ['Import notes: review','route','Import workout notes',`<h2>Session 1</h2>
+    <div class="row"><span class="check">${icon('check')}</span><p>Include this session</p></div>${field('Date · blank for undated','2026-12-20')}
+    <p class="note">Bench press 60kg 8,8,7</p>${row('Bench press','60 kg × 8, 8, 7',icon('edit'))}
+    <p class="note">Seated row 30kg 12,12</p>${row('Seated row','30 kg × 12, 12',icon('edit'))}<span class="text">Split session here</span>
+    <h2>Session 2</h2><div class="row"><span class="check">${icon('check')}</span><p>Include this session</p></div>
+    ${field('Date · blank for undated','2026-13-02','Use a valid YYYY-MM-DD date or leave it blank.')}`,footer('Approve 2 sessions','Edit pasted source')],
+  ['Import weigh-ins','route','Import weigh-ins',`<h2>Review readings</h2><p>Arboleaf CSV</p>
+    ${row('Column mapping','Measure Time · Weight(kg)',icon('down'))}
+    ${reading('12/20/2026 07:10','72.4 kg',state('success','ok','Ready'))}
+    ${reading('12/19/2026 07:05','72.6 kg',state('success','ok','Ready'))}
+    ${reading('12/18/2026 07:12','72.7 kg',state('','same','Already included'))}
+    ${reading('12/17/2026 07:08','72.9',state('warning','warn','Review unit'))}`,footer('Save 2 valid readings','Choose another export')],
+  ['Connected workouts: exercise allowed, heart rate not','route','Connected workouts',`<p style="margin-top:16px">Import completed Health Connect workouts into your private Firebase-backed history.</p>
+    <div class="row"><b>Import connected workouts</b><span class="switch"></span></div>
+    <h2>Access</h2>${row('Exercise sessions','Allowed')}
+    ${row('Heart rate','Optional · not allowed')}<span class="line">Allow optional heart-rate reads</span>
+    <p class="success" style="margin-top:20px">Success · Refreshed 3 connected workouts.</p><span class="fill">Refresh workouts</span>`],
+  ['AI settings: a saved key','route','AI settings',`<h2>What is sent</h2><p>Lines with comments, and substitute requests, are sent to Jev by TypeSafe AI,
+    or to Gemini when Jev is unavailable. Without a key, Gemini answers every request. Your key is stored with your account and sent only to Jev.</p>
+    <h2>Jev API key</h2>${row('Saved key','••••ABCD','<span class="text">Remove key</span>')}
+    ${field('New Jev API key','••••••••••••','Jev rejected this key. Nothing was saved.')}`,footer('Replace key')],
+  ['Update offer','home','Pawisdom',signIn + dialog('Pawisdom 0.5.0 (+12)','<p>History is grouped by day.</p><p>Progress leads with your latest weight.</p>',
+    '<span class="text">Skip this version</span><span class="text">Later</span><span class="fill">Download</span>')],
+  ['Install permission','route','App updates',`<div class="row"><b>Check for updates</b>${icon('next')}</div><div class="row"><b>Resume update</b>${icon('next')}</div>`
+    + dialog('Allow Pawisdom to install updates?','<p>In Android settings, allow installs from this source. Android will still ask you to confirm the update.</p>',
+    '<span class="text">Cancel</span><span class="fill">Open settings</span>')],
+  ['Android privacy screen, opened by Health Connect','native','',`<h2>Connected workouts</h2>
+    <p>With your permission, Pawisdom reads completed exercise sessions and stores them in your private Firebase-backed history.</p>
+    <p>Heart-rate access is optional.</p>
+    <p>You can turn off imports in Connected workouts and remove individual records from History.</p>`]
+];
+function screen([caption,kind,title,body,end='']) {
+  const header = kind === 'native' ? '' : kind === 'route' ? `<header class="route">${icon('back')}${title}</header>`
+    : `<header><img alt="" src="../../../assets/icon/pawisdom_foreground_1024.png">${title}${icon('gear')}</header>`;
+  return `<figure><figcaption>${caption}</figcaption><article>${header}<div class="page ${kind}">${body}</div>${end}</article></figure>`;
+}
+for (const mode of ['Light','Dark']) {
+  document.querySelector('main').insertAdjacentHTML('beforeend',
+    `<h1>Supporting screens · ${mode}</h1><section class="${mode.toLowerCase()}">${screens.map(screen).join('')}</section>`);
+}
+</script>
+</html>

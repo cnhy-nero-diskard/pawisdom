@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/connection/config.dart';
 import 'package:pawisdom/connection/record.dart';
 import 'package:pawisdom/connection/startup.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:pawisdom/main.dart' show AuthGate;
 import 'package:pawisdom/updates/checks.dart';
 import 'package:pawisdom/updates/release.dart';
@@ -70,6 +71,7 @@ void main() {
     ).markJournalOpened();
     await tester.pumpWidget(
       MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: UpdateHost(
           checks: checks(),
           child: Startup(
@@ -96,6 +98,7 @@ void main() {
     addTearDown(auth.close);
     await tester.pumpWidget(
       MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: UpdateHost(
           checks: checks(),
           child: AuthGate(authState: auth.stream),

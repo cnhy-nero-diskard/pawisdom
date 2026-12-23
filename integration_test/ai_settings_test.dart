@@ -4,9 +4,12 @@ import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/ai_settings.dart';
 import 'package:pawisdom/jev.dart';
 import 'package:pawisdom/journal_store.dart';
+import 'package:pawisdom/journal_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'wait_for_text.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +17,7 @@ void main() {
     t,
   ) async {
     await connectEmulators();
+    await FirebaseAuth.instance.signOut();
     final owner = (await FirebaseAuth.instance.signInAnonymously()).user!;
     var check = KeyCheck.accepted;
     final checked = <String>[];
@@ -21,6 +25,7 @@ void main() {
     Future<void> open(String uid) async {
       await t.pumpWidget(
         MaterialApp(
+          theme: journalTheme(Brightness.light),
           home: AiSettings(
             key: UniqueKey(),
             store: JournalStore(uid),
@@ -41,13 +46,13 @@ void main() {
     }
 
     await open(owner.uid);
-    expect(find.text('No key saved'), findsOneWidget);
+    await waitForText(t, 'No key saved');
 
     // Save a working key.
     await enter('tsk-working-key-abcd');
     expect(checked.last, 'tsk-working-key-abcd');
-    expect(find.text('Key saved.'), findsOneWidget);
-    expect(find.text('••••abcd'), findsOneWidget);
+    expect(find.text('Success · Key saved.'), findsOneWidget);
+    await waitForText(t, '••••abcd');
     expect(find.textContaining('tsk-working'), findsNothing);
     expect(await readJevKey(owner.uid), 'tsk-working-key-abcd');
     expect(await accountKeySource()(), 'tsk-working-key-abcd');
@@ -59,23 +64,32 @@ void main() {
       find.text('Jev rejected this key. Nothing was saved.'),
       findsOneWidget,
     );
-    expect(find.text('••••abcd'), findsOneWidget);
+    await waitForText(t, '••••abcd');
     expect(await readJevKey(owner.uid), 'tsk-working-key-abcd');
 
     // Jev unreachable while saving.
     check = KeyCheck.unchecked;
     await enter('tsk-unchecked-key-9876');
     expect(
-      find.text('Key saved, but Jev could not be reached to check it.'),
+      find.text(
+        'Warning · Key saved, but Jev could not be reached to check it.',
+      ),
       findsOneWidget,
     );
-    expect(find.text('••••9876'), findsOneWidget);
+    await waitForText(t, '••••9876');
     expect(await readJevKey(owner.uid), 'tsk-unchecked-key-9876');
 
     // Remove the key.
     await t.tap(find.text('Remove key'));
     await t.pumpAndSettle();
-    expect(find.text('No key saved'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(await readJevKey(owner.uid), 'tsk-unchecked-key-9876');
+    await t.tap(find.text('Remove key'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remove'));
+    await t.pumpAndSettle();
+    await waitForText(t, 'No key saved');
     expect(await readJevKey(owner.uid), isNull);
     expect(await accountKeySource()(), isNull);
 
@@ -87,7 +101,7 @@ void main() {
     final other = (await FirebaseAuth.instance.signInAnonymously()).user!;
     expect(other.uid, isNot(owner.uid));
     await open(other.uid);
-    expect(find.text('No key saved'), findsOneWidget);
+    await waitForText(t, 'No key saved');
     expect(await accountKeySource()(), isNull);
     await expectLater(
       aiSettings(owner.uid).get(const GetOptions(source: Source.server)),

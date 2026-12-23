@@ -115,6 +115,17 @@ tap() {
   # shellcheck disable=SC2046
   dev shell input tap $(find_text "$1")
 }
+# Settings are at the end of Profile. Scroll on shorter devices.
+profile_setting() {
+  tap 'Profile' || return 1
+  local width height
+  read -r width height <<<"$(dev shell wm size | tail -1 | tr -cd '0-9x' | tr x ' ')"
+  dev shell input swipe "$((width / 2))" "$((height * 3 / 4))" "$((width / 2))" "$((height / 4))" 300
+  tap "$1"
+}
+disconnect_from_journal() {
+  profile_setting 'Account and project' && tap 'Disconnect project' && tap 'Disconnect'
+}
 # Types one character at a time: fast `input text` drops characters on emulators.
 type_into() { # field text
   tap "$1" || return 1
@@ -184,7 +195,7 @@ sign_in() { # email
 
 set_rest_duration() { # seconds
   tap 'Rest duration' || return 1
-  tap 'Seconds (1–3600)' || return 1
+  tap 'Custom seconds' || return 1
   dev shell input keyevent 123 # end of the field
   for _ in 1 2 3 4; do dev shell input keyevent 67; done
   dev shell input text "$1"
