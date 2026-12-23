@@ -74,6 +74,16 @@ final _repList = RegExp(
   r'(?:\s*(?:reps?|rps))?',
   caseSensitive: false,
 );
+
+/// What may stand between a weight without a unit and its reps. After another
+/// word or sign, as in `45 degree` or `2 arm`, the number belongs to the name.
+final _toReps = RegExp(
+  r'^(?:[\s.,:;/|@=*x×–—-]'
+  r'|\b(?:for|each|(?:each|per|a)\s+(?:side|hand|arm|leg))\b'
+  r'|\b(?:kilos?|kilograms?|pounds?)\b)*$',
+  caseSensitive: false,
+);
+final _whole = RegExp(r'^\d+$');
 final _startsWhole = RegExp(r'^\d+(?![\d.])');
 final _endsWhole = RegExp(r'(?<![\d.])\d+$');
 final _number = RegExp(r'\d+(?:\.\d+)?');
@@ -189,11 +199,20 @@ Annotation interpret(
   final lists = _repList.allMatches(body).where((l) => !joined(l)).toList();
   bool listed(Match m) =>
       lists.any((l) => m.start >= l.start && m.end <= l.end);
+  // The 45 in `Leg press 45 degree 100, 10rps` is not the weight.
+  bool named(Match m) {
+    final list = lists.where((l) => l.start >= m.end).firstOrNull;
+    return list != null &&
+        _whole.hasMatch(m[0]!) &&
+        !_toReps.hasMatch(body.substring(m.end, list.start));
+  }
+
   // The 65 in `60, 8rps, 65` may go on with the list, and `90s` is a rest.
   bool weight(Match m) =>
       !listed(m) &&
       (_unit.hasMatch(m[0]!) ||
           !_reps.hasMatch(m[0]!) &&
+              !named(m) &&
               _time.matchAsPrefix(body, m.end) == null &&
               !(_startsWhole.hasMatch(m[0]!) &&
                   lists.any((l) => comma(l.end, m.start))));

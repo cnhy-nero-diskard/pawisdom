@@ -107,6 +107,21 @@ void main() {
       // No number can be the weight of the list.
       ('Row 12,5 10rps', '12×10 12×10 12×10', ['Review 5']),
       ('Row 10,10,8 40rps', '10×40 10×40 10×40', ['Review 10', 'Review 8']),
+      // A number followed by another word or sign belongs to the name.
+      ('Leg press 45 degree 100, 10rps', '45×10 45×10 45×10', ['Review 100']),
+      ('Leg press 45° 100, 10rps', '45×10 45×10 45×10', ['Review 100']),
+      ('Row 2 arm 40, 10, 8rps', '2×8 2×8 2×8', ['Review 40', 'Review 10']),
+      (
+        'Leg press 45 degree 100kg 10,10,8rps',
+        '100×10 100×10 100×8',
+        ['Review 45'],
+      ),
+      // These words may join a weight and its reps.
+      ('Row 40 for 10, 8rps', '40×10 40×8', []),
+      ('Row 40 @ 10, 8rps', '40×10 40×8', []),
+      ('Row 40 each 10, 8rps', '40×10 40×8', []),
+      ('Row 40 per side, 10, 8rps', '40×10 40×8', []),
+      ('Row 40 kilos 10, 8rps', '40×10 40×8', []),
       // A rest time is neither.
       (
         'Row 40kg 10, 90s rest',
