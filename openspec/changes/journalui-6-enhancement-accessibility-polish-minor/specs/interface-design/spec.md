@@ -13,6 +13,10 @@ Every Pawisdom screen SHALL keep its essential text and actions reachable withou
 - **WHEN** a user opens Today, History, Progress or Profile in light or dark appearance, whichever page came before
 - **THEN** the clock and status icons contrast with the page behind them
 
+#### Scenario: Sections with a screen reader
+- **WHEN** a screen reader user moves by headings through Profile or Routines
+- **THEN** each section title is reached as a heading
+
 #### Scenario: Rest with a screen reader
 - **WHEN** a screen reader user starts rest
 - **THEN** the remaining time can be read on demand and is not announced every second

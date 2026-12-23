@@ -58,10 +58,10 @@ class _RoutineEditorState extends State<RoutineEditor> {
     ),
     body: ListView(
       controller: scroll,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
-        Text('Build a routine', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 16),
+        const JournalHeading('Build a routine'),
+        const SizedBox(height: 8),
         TextField(
           controller: paste,
           minLines: 3,
@@ -135,8 +135,9 @@ class _RoutineEditorState extends State<RoutineEditor> {
             ),
           ),
         ],
-        const Divider(height: 32),
-        Text('Saved routines', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 16),
+        const Divider(height: 1),
+        const JournalHeading('Saved routines'),
         StreamBuilder(
           stream: saved,
           builder: (context, snapshot) => Column(

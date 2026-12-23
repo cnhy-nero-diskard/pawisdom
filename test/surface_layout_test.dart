@@ -12,6 +12,25 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadJournalFonts);
 
+  for (final MapEntry(key: name, value: sections) in const {
+    'profile': ['Training', 'Data', 'Settings'],
+    'routines-saved': ['Build a routine', 'Saved routines'],
+  }.entries) {
+    testWidgets('a screen reader can jump between sections of $name', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      final stage = Stage(t, Brightness.light);
+      await surfaces[name]!(stage);
+      for (final section in sections) {
+        final node = t.getSemantics(find.text(section));
+        expect(node.flagsCollection.isHeader, isTrue, reason: section);
+      }
+      semantics.dispose();
+      await stage.close();
+    });
+  }
+
   for (final mode in Brightness.values) {
     for (final MapEntry(key: name, value: open) in surfaces.entries) {
       testWidgets('$name fits 320 dp at 200% text in ${mode.name}', (t) async {
