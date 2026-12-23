@@ -450,6 +450,25 @@ void mockRest(
   );
 }
 
+/// [journal] in a navigator of its own, as JournalHome has it. Its pages open
+/// there, and most of its dialogs above it on the navigator of the app.
+Widget nestedJournal(Widget journal) {
+  final navigator = GlobalKey<NavigatorState>();
+  final routes = NavigatorPopHandler<Object?>(
+    onPopWithResult: (result) => navigator.currentState?.pop(result),
+    child: Navigator(
+      key: navigator,
+      onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => journal),
+    ),
+  );
+  return Builder(
+    builder: (context) => RestAnnouncementScope(
+      visible: ModalRoute.isCurrentOf(context) != false,
+      child: routes,
+    ),
+  );
+}
+
 /// The whole journal over [store], opened on Today.
 Future<void> openJournal(
   WidgetTester t,
@@ -463,13 +482,15 @@ Future<void> openJournal(
   addTearDown(connection.dispose);
   await showScreen(
     t,
-    JournalShell(
-      store: store,
-      records: () => sessionRecords(store),
-      refresh: () {},
-      today: LiveNote(store: store),
-      profileBuilder: (selected) =>
-          Profile(store: store, connection: connection, selected: selected),
+    nestedJournal(
+      JournalShell(
+        store: store,
+        records: () => sessionRecords(store),
+        refresh: () {},
+        today: LiveNote(store: store),
+        profileBuilder: (selected) =>
+            Profile(store: store, connection: connection, selected: selected),
+      ),
     ),
     brightness: brightness,
     narrow: narrow,

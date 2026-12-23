@@ -84,7 +84,10 @@ class _TodayEditorState extends State<TodayEditor>
   void didChangeDependencies() {
     super.didChangeDependencies();
     view = View.of(context);
-    current = ModalRoute.isCurrentOf(context) ?? true;
+    // The scope tells of dialogs above the journal's own navigator.
+    current =
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        RestAnnouncementScope.visibleOf(context);
     still = journalStill(context);
     follow();
   }

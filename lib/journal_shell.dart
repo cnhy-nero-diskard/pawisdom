@@ -198,7 +198,9 @@ class _JournalShellState extends State<JournalShell>
     return Builder(
       builder: (context) => Scaffold(
         // Behind a dialog or sheet, the page ignores that route's keyboard.
-        resizeToAvoidBottomInset: ModalRoute.isCurrentOf(context) ?? true,
+        resizeToAvoidBottomInset:
+            (ModalRoute.isCurrentOf(context) ?? true) &&
+            RestAnnouncementScope.visibleOf(context),
         body: AnnotatedRegion(value: statusBar, child: body),
         // The keyboard slides over the bar, so it is only hidden from
         // assistive technology and focus.
