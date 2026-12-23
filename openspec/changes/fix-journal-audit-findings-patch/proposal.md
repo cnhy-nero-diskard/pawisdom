@@ -13,6 +13,7 @@ There is no source issue. The change belongs on the branch of PR #56, after the 
 - Opening a saved routine whose exercises and text already disagree, or whose text is empty, brings the two back in step in the editor.
 - A keyboard the user closed stays closed after Training context, Finish, Starting targets, Swap and other full-screen dialogs on Today, and Today keeps its size while a dialog's own keyboard is open.
 - A comma-separated list is read as reps only when the line shows which number is the weight. It is never the weight itself, a rest time beside it is neither weight nor reps, and an unclear line keeps its review question.
+- A number inside an exercise's name, such as the 45 in `Leg press 45 degree 100, 10rps`, is not read as the weight of the list after it. The line gets its review question back.
 
 Restarting a running rest is not part of this change. The owner has not decided on it.
 
@@ -25,7 +26,7 @@ None.
 ### Modified Capabilities
 
 - `training-guidance`: add a requirement that a routine's exercises follow its text and keep the setup chosen for unchanged lines.
-- `workout-interpretation`: add a requirement for comma-separated lists that stand beside other numbers.
+- `workout-interpretation`: add requirements for comma-separated lists that stand beside other numbers, and for numbers inside exercise names.
 
 The keyboard fix needs no delta. `workout-notes` already says that closing a dialog or sheet does not open a keyboard that was closed.
 

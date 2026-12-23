@@ -27,6 +27,13 @@
   - All 256 golden tests passed in an Ubuntu 24.04 container with Flutter 3.50.1, with none skipped.
 - [x] 4.3 Run `openspec validate fix-journal-audit-findings-patch --strict`; verify it passes.
 
+## 5. Numbers in exercise names
+
+- [x] 5.1 Add the lines of the two added scenarios, `Leg press 45 degree 100kg 10,10,8rps`, `Row 40 @ 10, 8rps` and `Row 40 kilos 10, 8rps` to `test/interpretation_test.dart`; verify the lines with a number in the name fail before the fix.
+- [x] 5.2 Apply rule 5 from the design in `lib/interpretation.dart`; verify the interpretation tests pass, that the totals over the 69,300 lines stay the same, and that lines with a number followed by a word or sign in the name are silently wrong no more often than on `main`.
+- [x] 5.3 Run format, `flutter analyze`, `flutter test` and `openspec validate --strict` again; verify all pass.
+  - All 834 tests passed. The golden tests were not run again on Linux, since no layout code changed. CI compares them.
+
 ## Workflow follow-up
 
 - Ask the owner before pushing to the branch of PR #56.

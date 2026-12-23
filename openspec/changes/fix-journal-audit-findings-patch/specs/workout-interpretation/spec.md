@@ -36,3 +36,18 @@ The app SHALL read a comma-separated list as reps only when the line shows which
 - **WHEN** the user enters `Row 40kg 10, 90s rest`, `Pull-ups 10,10,8 90s rest` or `Bench 60, 8rps, 90s rest`
 - **THEN** no set has a weight or rep count of 90
 - **AND** the app asks the user to review the line
+
+### Requirement: Numbers inside exercise names
+
+The app SHALL NOT read a whole number without a unit as the weight of a comma-separated list when another word or sign follows the number, as in `45 degree`. It SHALL still read the number as the weight when only punctuation or a joining word such as `for`, `each` or `per side` stands before the list.
+
+#### Scenario: Number inside the exercise's name
+
+- **WHEN** the user enters `Leg press 45 degree 100, 10rps`, `Leg press 45° 100, 10rps` or `Row 2 arm 40, 10, 8rps`
+- **THEN** no set has 100 or 40 reps
+- **AND** the app asks the user to review the line
+
+#### Scenario: Words between the weight and the reps
+
+- **WHEN** the user enters `Row 40 for 10, 8rps`, `Row 40 each 10, 8rps` or `Row 40 per side, 10, 8rps` with kilograms as the default unit
+- **THEN** the preview shows sets of 10 and 8 reps at 40 kg

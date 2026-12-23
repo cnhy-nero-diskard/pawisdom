@@ -13,7 +13,7 @@ See `proposal.md` for motivation.
 **Goals:**
 
 - Routines saved before this change work without a migration.
-- Lines that the PR reads correctly today keep their reading, except the one unclear form listed under Risks.
+- Lines that the PR reads correctly today keep their reading, except the unclear forms listed under Risks.
 - No line that `main` reads correctly or questions becomes silently wrong, except the known limit listed under Risks.
 
 **Non-Goals:**
@@ -60,6 +60,9 @@ The audit suggested ignoring a list when the text before it ends in `x`, or in a
 2. A list is used only if another number can be the weight. A number with a weight unit always can. Without one, a number with `rps` or a unit of time can't, and neither can a whole number that follows the list and a comma, because it may continue the list.
 3. A list never becomes the weight. Lists take the reps before the other bare numbers are assigned.
 4. A list does not include a number followed by a unit of time.
+5. A whole number without a unit can't be the weight of a list after it when another word or sign stands between them, as in `Leg press 45 degree 100, 10rps`. It belongs to the exercise's name. Only punctuation, `x`, `for`, `each`, `per side` and similar, and written-out units may stand there.
+
+Rule 5 lists the words that are allowed, not the ones that occur in names. A word missing from the list then costs a question and not a wrong record.
 
 These rules were tried outside the repository. Over the audit's 4,032 generated lines they gave the same totals as the audit's own trial. The second set has 69,300 lines and adds rest times, decimals, names ending in x and weights after the reps. It was scored against the intended reading:
 
@@ -70,7 +73,17 @@ These rules were tried outside the repository. Over the audit's 4,032 generated 
 | Audit's rule | 35,448 | 22,670 | 11,182 |
 | These rules | 42,285 | 17,485 | 9,530 |
 
-None of these lines that is right or questioned on `main` became silently wrong, so `main` misreads the remaining lines silently too. Examples are `Row 40kg x 10rps, 90s rest`, and a rest time in minutes, which turns the whole line into an activity without sets. They are outside this change. No exercise name in the set contains a number, so the scores don't show the known limit under Risks.
+None of these lines that is right or questioned on `main` became silently wrong, so `main` misreads the remaining lines silently too. Examples are `Row 40kg x 10rps, 90s rest`, and a rest time in minutes, which turns the whole line into an activity without sets. They are outside this change. No exercise name in this set contains a number, so it doesn't test rule 5, which was added later and doesn't change these totals.
+
+Rule 5 was scored on 2,304 lines whose name has a number followed by a word or sign, such as `45 degree`, `45°`, `2 arm` and `21s`. All of them have a weight without a unit:
+
+| Version | Questioned | Silently wrong |
+| --- | --- | --- |
+| `main` | 2,208 | 96 |
+| Rules 1 to 4 | 1,872 | 432 |
+| Rules 1 to 5 | 2,208 | 96 |
+
+The 96 lines join weight and reps with an `x`, as in `Row 2 arm 40 x 10`, and `main` misreads them too.
 
 ## Risks / Trade-offs
 
@@ -79,7 +92,8 @@ None of these lines that is right or questioned on `main` became silently wrong,
 - [Matching compares every old line with every new one] → Routines have tens of lines, and it runs only on Review, Save and opening.
 - [Approved pictures might change] → No layout changes are planned. The golden tests are skipped on macOS, so they have to run on Linux.
 - [685 of the 69,300 lines are questioned on the PR and silently wrong again, as on `main`] → All of them join weights and reps, or a list and the next number, with an `x`. `Row 20 x 25 x 10, 8rps` has the same form as `Row 20 x 25 x 30, 8rps`, which has to be read without a question, so the form alone can't tell them apart.
-- [Known limit: a number in the exercise's name is taken as the weight when the real weight has no unit and a comma follows it. `Leg press 45 degree 100, 10rps` is recorded as 45 × 100 and 45 × 10 without a question, and `Row 2 arm 40, 10rps` as 2 × 40 and 2 × 10] → `main` asks to review the 100 and the 40. The PR stopped asking in `12a580c`, before this change, and this change doesn't fix it. By its numbers the line looks like `Row 40 10, 8rps`, where 40 is the weight. With a unit, as in `Leg press 45 degree 100kg, 10rps`, the app reads 100 kg and asks to review the 45.
+- [Known limit: a number that ends the exercise's name is still taken as the weight when the real weight has no unit and a comma follows it. `Leg press 45 100, 10rps` is recorded as 45 × 100 and 45 × 10 without a question] → `main` asks to review the 100. The PR stopped asking in `12a580c`, before this change. The line has the same form as `Row 40 10, 8rps`, where 40 is the weight. Judging by the size of the numbers was tried. It caught 130 of 192 such lines but questioned correct ones such as `Lateral raise 5 20, 10rps`. With a unit, as in `Leg press 45 100kg, 10rps`, the app reads 100 kg and asks to review the 45.
+- [A comment between the weight and the reps, as in `Row 40 easy 10, 8rps`, is read on the PR and gets a review question again, as on `main`] → The app can't tell a comment from a word of the name. `Row 40kg easy 10, 8rps` stays clear.
 
 ## Migration Plan
 
