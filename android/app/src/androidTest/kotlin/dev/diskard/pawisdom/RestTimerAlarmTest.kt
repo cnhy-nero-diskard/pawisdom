@@ -98,10 +98,12 @@ class RestTimerAlarmTest {
         return result.value as Map<String, Any?>
     }
 
+    // The dump also names the receiver of alarms that fired or were cancelled before. Only a
+    // pending alarm has its tag on a line of its own.
     private fun hasAlarm(instrumentation: Instrumentation): Boolean {
         val dump = shell(instrumentation, "dumpsys alarm")
         val receiver = "${instrumentation.targetContext.packageName}/dev.diskard.pawisdom.RestReceiver"
-        return dump.contains(receiver)
+        return dump.lines().any { it.trim() == "tag=*walarm*:$receiver" }
     }
 
     private fun shell(instrumentation: Instrumentation, command: String): String {
