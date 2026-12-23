@@ -29,7 +29,7 @@ The app SHALL save draft and finished notes to the user's account and retain edi
 
 ### Requirement: Configurable rest timer
 
-The app SHALL provide a rest timer in the workout note with a user-configurable duration. The duration control SHALL offer common durations as single-tap presets, the shortest being 40 seconds, and SHALL accept a custom duration. A rest action SHALL start the countdown on the device and surface the next set target when one exists. The timer SHALL resume its displayed state from its deadline after the app is backgrounded. A completed rest SHALL be announced once by a small notice in the header that leaves after a few seconds without moving the note.
+The app SHALL provide a rest timer in the workout note with a user-configurable duration. The duration control SHALL offer common durations as single-tap presets, the shortest being 40 seconds, and SHALL accept a custom duration. A rest action SHALL start the countdown on the device and surface the next set target when one exists. The timer SHALL resume its displayed state from its deadline after the app is backgrounded. A completed rest SHALL be announced once by a small notice in the header.
 
 #### Scenario: Rest between sets
 
@@ -41,6 +41,7 @@ The app SHALL provide a rest timer in the workout note with a user-configurable 
 
 - **WHEN** the phone is locked during rest and the deadline passes
 - **THEN** the app restores the completed timer state on return and announces the rest if it finished recently
+- **AND** the notice leaves by itself after about 4 seconds without moving the note
 - **AND** the user receives the local completion alert when the device allows it
 
 #### Scenario: Choose a preset duration
