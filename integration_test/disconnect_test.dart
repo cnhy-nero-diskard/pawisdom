@@ -202,9 +202,11 @@ void main() {
       final ai = find.text('AI settings');
       await t.ensureVisible(ai);
       await t.tap(ai);
-      await t.pumpAndSettle();
-      expect(find.text('No key saved'), findsOneWidget);
-      expect(find.text('••••ABCD'), findsNothing);
+      // The page loads its key, and must not show the first account's meanwhile.
+      await settle(t, () {
+        expect(find.text('••••ABCD'), findsNothing);
+        return find.text('No key saved').evaluate().isNotEmpty;
+      });
     },
   );
 
