@@ -9,6 +9,8 @@ compatibility: Requires Git, authenticated GitHub CLI, and OpenSpec for associat
 
 A merge does not authorize a release: release only when the user explicitly asks for one, following section 4.
 
+A merge request does cover the routine work in this skill: running missing checks, updating the branch, syncing, archiving and waiting for CI. Do it without asking. Stop for the user only where a step says to.
+
 Determine the requested scope before starting and update it when the user follows up.
 
 - A direct request for a "major bump", "minor bump" or "patch bump" during a merge or in a follow-up to that merge explicitly requests a stable release. For example, "forgot. minor bump" after a verified merge starts section 4 immediately. A combined merge and bump request completes sections 1–3 first.
@@ -19,12 +21,22 @@ Determine the requested scope before starting and update it when the user follow
 
 - Verify `origin` points to the intended Pawisdom repository. Use the PR number or URL the user gave; otherwise list open PRs targeting `main` and ask which one to merge. Never auto-select.
 - Read the PR body, changed paths, state, draft status, base, head SHA, and reviews. Only merge an open, non-draft PR. Accept `main` as the default base; for a non-`main` integration branch, name the exact configured base and get explicit user confirmation before making changes or merging, unless the user already named that branch as the destination. If the intended destination and configured base differ, stop and report the mismatch; do not retarget the PR. Report conflicts or blocking reviews instead of bypassing them.
-- Match OpenSpec changes by the PR body, changed `openspec/changes/` paths, or head branch name (strip a leading `type/` if present). Look under `openspec/changes/archive/` too. Inspect the files at the PR head, not a possibly stale local branch. If no change is associated, say so and confirm before merging. If the association is ambiguous, ask which changes apply.
+- Match OpenSpec changes by the PR body, changed `openspec/changes/` paths, or head branch name (strip a leading `type/` if present). Look under `openspec/changes/archive/` too. Inspect the files at the PR head, not a possibly stale local branch. If the association is ambiguous, ask which changes apply.
+- If no change is associated, read the diff. When app behavior stays the same (agent files, docs, CI, tests, dependency bumps), continue without asking and say so in the final report. When it changes app behavior, ask before merging.
+- If `mergeStateStatus` is `BEHIND`, run `gh pr update-branch <number>` before the checks below, so they run on the code that will be merged. Do it again if the base moves before the merge. Stop on conflicts.
 
 ## 2. Gate on implementation and verification
 
 - For each associated change, read `tasks.md` and the PR's verification notes. `openspec status --change <name> --json` checks planning artifacts; `isComplete: true` does **not** prove that implementation or verification is done. For active changes use `openspec instructions apply --change <name> --json` to cross-check task progress. Review archived checklists too.
-- If tasks are unchecked, completion evidence is missing, or the PR calls out outstanding verification, report the exact tasks or gaps and ask whether to stop or merge as an explicit exception. Do not sync, archive, push, or merge while waiting. A bare merge request, green CI, and "no release" are not exceptions. If the user explicitly accepts the identified gaps, leave unfinished tasks open and the change unarchived.
+- List the gaps: unchecked tasks, missing completion evidence, and checks that the PR or its tasks say weren't done. Green CI, a bare merge request and "no release" don't close a gap.
+- **Close every gap you can yourself.** Never offer the user a check that you could run. Run it on the PR head; an earlier result still counts if no app or test code has changed since. Add the result to the PR description, so the next run doesn't raise the same gap.
+  - **Formatting, analysis, tests, builds, rules and backend:** follow the README's [required checks](../../../README.md#run-the-required-checks).
+  - **Android device suite:** PR checks don't run it. Start it with `gh workflow run android.yml --ref <pr-branch>`, confirm that the run's `headSha` is the PR head, and watch it (about 15 minutes). You can also run the README's [device checks](../../../README.md#device-checks) on a local emulator.
+  - **Release build, update over the last release, in-app update, Health Connect import, TalkBack:** walk through these on a local emulator, with a throwaway signing key and made-up data where needed.
+- Run local device checks only on an emulator, selected by its serial, and never on the user's phone. Cold-boot it with `-no-snapshot -gpu host -feature GuestAngle`. If port 9099 or 8080 is already in use, those Firebase emulators belong to the user. Start your own on other ports, map them with `adb reverse tcp:9099 tcp:<auth-port>` and `adb reverse tcp:8080 tcp:<firestore-port>`, and pass `--dart-define=EMULATOR_HOST=127.0.0.1`. Without that define, the tests write to the user's emulators.
+- If a check fails because of its environment, such as an emulator that didn't boot, run it again. Otherwise see whether the base fails the same way, then stop and report it.
+- **Ask once about the rest.** Some gaps need the user: a physical phone, their keys or accounts, a visual sign-off, a known bug, or a check that can't run before the merge. Start your own checks first. While they run, put everything that needs the user into one question and say which checks are already running. Don't sync, archive, push or merge until your checks have passed and the user has answered. If nothing needs the user, skip the question and continue once your checks pass.
+- The answer covers the rest of the run, including later pushes, the merge and any release they asked for. Don't ask again because a check finished or the head moved. Ask again only about something they haven't seen, such as a failed check or a new bug. If the user says they did a check, count it as done and note which build or commit it covered. If they accept unfinished tasks, leave those tasks open and the change unarchived.
 - For a complete active change, sync delta specs using [`openspec-sync-specs`](../openspec-sync-specs/SKILL.md), then archive using [`openspec-archive-change`](../openspec-archive-change/SKILL.md). If the client cannot load those skills by name, read the linked files. Skip sync if there are no deltas. If already archived and synced, don't edit anything. An explicit request not to archive skips the sync/archive step, not the verification gate.
 - Before any sync/archive edits, use a clean worktree for the PR head branch. Fetch and fast-forward only; verify the local SHA matches the inspected PR head. Stop if the branch diverged, is not writable, or the head changed. Commit and push sync and archive separately to the verified PR branch, without tags or force. Re-read the PR and recheck the new head after those pushes.
 
@@ -38,7 +50,7 @@ Determine the requested scope before starting and update it when the user follow
   ```
 
   Use squash or rebase only if requested. Do not delete branches. If GitHub rejects the merge, report the blocker rather than retrying with weaker checks.
-- Verify GitHub reports `MERGED`. Report the destination branch, merge SHA, what was synced or archived, and any explicitly accepted gaps. Do not bump a version, push a tag or publish a release as part of a merge. If the user explicitly asked for a release, continue with section 4 only after the merge into `main` is verified. An integration-branch merge does not put the change on `main`; report that the release must wait until it lands there.
+- Verify GitHub reports `MERGED`. Report the destination branch, merge SHA, the checks you ran, what was synced or archived, and any explicitly accepted gaps. Do not bump a version, push a tag or publish a release as part of a merge. If the user explicitly asked for a release, continue with section 4 only after the merge into `main` is verified. An integration-branch merge does not put the change on `main`; report that the release must wait until it lands there.
 
 ## 4. Release on an explicit request
 
