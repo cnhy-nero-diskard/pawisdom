@@ -174,6 +174,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                       editing = doc.reference;
                       name.text = data['name'];
                       paste.text = data['source'] ?? '';
+                      error = null;
                       rows = [
                         for (final item in items)
                           {...item, 'id': library.doc().id},

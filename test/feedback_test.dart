@@ -316,6 +316,38 @@ void main() {
       private();
     });
 
+    testWidgets(
+      'opening a saved routine clears the previous validation error',
+      (t) async {
+        final store = MemoryStore()
+          ..docs['routines/push-day'] = {
+            'name': 'Push day',
+            'source': 'Cable row',
+            'items': [
+              {
+                'id': 'row',
+                'exercise': 'Cable row',
+                'station': '',
+                'attachment': '',
+              },
+            ],
+          };
+        await showScreen(
+          t,
+          RoutineEditor(store: store, gym: const [], browse: true),
+        );
+        await tap(t, 'Review exercises');
+        expect(
+          notices(t),
+          contains('error · Paste at least one exercise first.'),
+        );
+        await tap(t, 'Push day');
+        expect(notices(t), isEmpty);
+        expect(find.byType(RoutineExercise), findsOne);
+        expect(find.text('Save routine'), findsOne);
+      },
+    );
+
     testWidgets('a record that fails to load or save says what to do', (
       t,
     ) async {

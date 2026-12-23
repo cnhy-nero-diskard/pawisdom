@@ -17,13 +17,42 @@ import 'routine.dart';
 import 'updates/settings.dart';
 import 'weights.dart';
 
-class Profile extends StatelessWidget {
-  const Profile({super.key, required this.store, required this.connection});
+class Profile extends StatefulWidget {
+  const Profile({
+    super.key,
+    required this.store,
+    required this.connection,
+    this.selected = false,
+  });
   final JournalStore store;
   final ConnectedWorkouts connection;
+  final bool selected;
 
-  Future<void> training(BuildContext context, {required bool routines}) async {
-    final ref = store.owner
+  @override
+  State<Profile> createState() => _ProfileState();
+}
+
+class _ProfileState extends State<Profile> {
+  bool? opening;
+  int navigation = 0;
+
+  @override
+  void didUpdateWidget(Profile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) navigation++;
+  }
+
+  Future<void> training({required bool routines}) async {
+    final route = ModalRoute.of(context);
+    if (opening != null ||
+        !widget.selected ||
+        route == null ||
+        !route.isCurrent) {
+      return;
+    }
+    final action = navigation;
+    setState(() => opening = routines);
+    final ref = widget.store.owner
         .collection('settings')
         .doc(routines ? 'gym' : 'rules');
     final name = routines ? 'gym equipment' : 'shorthand';
@@ -31,13 +60,18 @@ class Profile extends StatelessWidget {
     final unsaved = journalFailure(context, 'Could not save your $name');
     try {
       final data = (await ref.get()).data();
-      if (!context.mounted) return;
+      if (!mounted ||
+          action != navigation ||
+          !widget.selected ||
+          !route.isCurrent) {
+        return;
+      }
       if (routines) {
         await Navigator.push<void>(
           context,
           MaterialPageRoute(
             builder: (_) => RoutineEditor(
-              store: store,
+              store: widget.store,
               gym: List<Json>.from(data?['stations'] ?? []),
               browse: true,
             ),
@@ -45,22 +79,37 @@ class Profile extends StatelessWidget {
         );
       } else {
         final next = await editRules(context, {...defaultRules, ...?data});
-        if (next != null && context.mounted) {
-          unawaited(store.writer.set(ref, next).catchError(unsaved));
+        if (next != null &&
+            mounted &&
+            action == navigation &&
+            widget.selected) {
+          unawaited(widget.store.writer.set(ref, next).catchError(unsaved));
         }
       }
     } catch (e) {
-      unread(e);
+      if (mounted &&
+          action == navigation &&
+          widget.selected &&
+          route.isCurrent) {
+        unread(e);
+      }
+    } finally {
+      if (mounted) setState(() => opening = null);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    Widget entry(String label, IconData icon, VoidCallback open) => Column(
+    Widget entry(String label, IconData icon, VoidCallback? open) => Column(
       children: [
         const Divider(height: 1),
         JournalRow(label, icon: icon, onPressed: open),
       ],
+    );
+    Widget trainingEntry(String label, IconData icon, bool routines) => entry(
+      opening == routines ? '$label · Loading…' : label,
+      icon,
+      opening == null ? () => training(routines: routines) : null,
     );
     void push(Widget screen) => Navigator.push<void>(
       context,
@@ -70,47 +119,39 @@ class Profile extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
         const JournalHeading('Training'),
-        entry(
-          'Routines',
-          Icons.assignment_outlined,
-          () => training(context, routines: true),
-        ),
+        trainingEntry('Routines', Icons.assignment_outlined, true),
         entry(
           'Gym equipment',
           Icons.fitness_center,
-          () => push(GymProfile(store: store)),
+          () => push(GymProfile(store: widget.store)),
         ),
-        entry(
-          'Personal shorthand',
-          Icons.edit_outlined,
-          () => training(context, routines: false),
-        ),
+        trainingEntry('Personal shorthand', Icons.edit_outlined, false),
         const JournalHeading('Data'),
         entry('Connected workouts', Icons.link, () {
-          connection.status();
-          push(HealthSettings(connection: connection));
+          widget.connection.status();
+          push(HealthSettings(connection: widget.connection));
         }),
         entry(
           'Import workout notes',
           Icons.download_outlined,
-          () => push(HistoricalImport(store: store)),
+          () => push(HistoricalImport(store: widget.store)),
         ),
         entry(
           'Import weigh-ins',
           Icons.monitor_weight_outlined,
-          () => push(WeightImport(store: store)),
+          () => push(WeightImport(store: widget.store)),
         ),
         const JournalHeading('Settings'),
         entry(
           'AI settings',
           Icons.auto_awesome_outlined,
-          () => push(AiSettings(store: store)),
+          () => push(AiSettings(store: widget.store)),
         ),
         entry('App updates', Icons.sync, () => push(const AppUpdates())),
         entry(
           'Account and project',
           Icons.person_outline,
-          () => push(AccountProject(store: store)),
+          () => push(AccountProject(store: widget.store)),
         ),
       ],
     );

@@ -162,6 +162,12 @@ Annotation interpret(
       '',
     );
   }
+  // After an explicit load, x/× may separate it from a comma-separated rep list.
+  final repListSeparator = RegExp(
+    r'(\b\d+(?:\.\d+)?\s*(?:kgs?|lbs?))\s*[x×](?=\s*\d+\s*,\s*\d+)',
+    caseSensitive: false,
+  );
+  body = body.replaceAllMapped(repListSeparator, (m) => '${m[1]} ');
   var tokens = _sequence.allMatches(body).toList();
   final lists = _repList.allMatches(body).toList();
   bool listed(Match m) =>

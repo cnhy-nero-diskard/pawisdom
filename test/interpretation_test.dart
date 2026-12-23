@@ -56,6 +56,8 @@ void main() {
     for (final source in [
       'Row 40kg 10,10,8',
       'Row 40kg 10, 10, 8',
+      'Row 40 kg × 10, 10, 8',
+      'Row 40kg x 10,10,8',
       'Row 40kg 10,10,8rps',
       'Row 10,10,8 40kg',
       'Row 40kg, 10, 10, 8, felt good',

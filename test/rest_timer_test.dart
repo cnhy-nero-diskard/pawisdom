@@ -364,6 +364,7 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(t.testTextInput.isVisible, isFalse);
+      expect(find.bySemanticsLabel('Custom seconds'), findsOneWidget);
     }
 
     await open();
@@ -385,6 +386,26 @@ void main() {
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(state['seconds'], 75);
+  });
+
+  testWidgets('idle rest duration uses its current spoken label', (t) async {
+    messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+      return _state(0);
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RestTimer(
+            owner: 'owner',
+            session: 'session',
+            now: () => 100000,
+            onStart: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('Rest\n1 minute 30 seconds'), findsOneWidget);
   });
 
   group('a finished rest', () {

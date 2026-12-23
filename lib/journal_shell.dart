@@ -25,12 +25,14 @@ class JournalShell extends StatefulWidget {
   const JournalShell({
     super.key,
     required this.today,
-    required this.profile,
+    this.profile = const SizedBox(),
+    this.profileBuilder,
     required this.store,
     required this.records,
     required this.refresh,
   });
   final Widget today, profile;
+  final Widget Function(bool selected)? profileBuilder;
   final JournalStore store;
 
   /// Starts a read of the account's records. Retry calls it again.
@@ -164,7 +166,8 @@ class _JournalShellState extends State<JournalShell>
                       onToday: () => select(Destination.today),
                       onRetry: () => setState(() => records = widget.records()),
                     ),
-                  widget.profile,
+                  widget.profileBuilder?.call(page == Destination.profile) ??
+                      widget.profile,
                 ],
               ),
             ),

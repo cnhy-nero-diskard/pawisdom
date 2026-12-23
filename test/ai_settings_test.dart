@@ -84,6 +84,7 @@ void main() {
       await open(t);
       expect(find.textContaining('TypeSafe AI, or to Gemini'), findsOne);
       expect(detail('No key saved'), findsOne);
+      expect(find.bySemanticsLabel('Saved key\nNo key saved'), findsOne);
       expect(find.text('Remove key'), findsNothing);
       expect(t.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
     });

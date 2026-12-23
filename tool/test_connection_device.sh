@@ -23,11 +23,12 @@ dev install -r build/app/outputs/flutter-apk/app-debug.apk >/dev/null || exit 1
 
 # Checks B's own state for the shared UID: none of A's.
 expect_b_alone() { # label
-  wait_text '90 s' && pass "$1: B has its own rest duration"
+  wait_text $'Rest\n1 minute 30 seconds' && pass "$1: B has its own rest duration"
   wait_text 'Choose routine' && pass "$1: no routine is selected"
   if grep -q 'Project A draft' "$work/ui.xml"; then fail "$1: A's draft is visible"; else pass "$1: no draft from A"; fi
   tap 'History' && wait_text 'Go to Today' && pass "$1: the timeline is empty"
-  profile_setting 'AI settings' && wait_text $'Jev API key\nNo key saved' && pass "$1: B has no AI key"
+  profile_setting 'AI settings' && wait_text 'Jev API key' && \
+    wait_text $'Saved key\nNo key saved' && pass "$1: B has no AI key"
   dev shell input keyevent 4
 }
 
@@ -158,9 +159,9 @@ set_document demo-pawisdom-a "users/$uid/state/draft" '{
 }'
 open_project a
 sign_in "same-$run@example.com"
-wait_text 'Change routine' && wait_text 'Project A draft' && pass 'A shows its own draft and routine'
+wait_text 'exercise-a' && wait_text 'Project A draft' && pass 'A shows its own draft and active routine'
 set_rest_duration 45
-wait_text '45 s' && pass 'A saves its rest duration'
+wait_text $'Rest\n45 seconds' && pass 'A saves its rest duration'
 if prefs rest | grep -qx "duration/demo-pawisdom-a/$uid=45"; then
   pass "A's rest duration is keyed by project and UID"
 else
@@ -168,7 +169,8 @@ else
 fi
 tap 'History' && ui
 if grep -q 'Project A record' "$work/ui.xml"; then pass 'A shows its record'; else fail 'Missing record in A'; fi
-profile_setting 'AI settings' && wait_text $'Jev API key\n••••AAAA' && pass "A shows its own AI key"
+profile_setting 'AI settings' && wait_text 'Jev API key' && \
+  wait_text $'Saved key\n••••AAAA' && pass "A shows its own AI key"
 dev shell input keyevent 4
 disconnect_from_journal
 expect_setup_after_disconnect demo-pawisdom-a 'A with the shared UID'

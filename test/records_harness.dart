@@ -44,6 +44,9 @@ class MemoryStore extends Fake implements JournalStore {
   /// Answers reads of some paths with an error, or never.
   Stream<Never>? Function(String path)? reads;
 
+  /// Holds a one-time document read until the test releases it.
+  Future<void> Function(String path)? beforeGet;
+
   Future<void> _settled(Iterable<String> paths) {
     if (!offline) return Future.value();
     pending.addAll(paths);
@@ -187,8 +190,10 @@ class _Doc extends Fake implements DocumentReference<Json> {
       _Collection(store, path.isEmpty ? name : '$path/$name');
 
   @override
-  Future<DocumentSnapshot<Json>> get([GetOptions? options]) async =>
-      _Snapshot(id, store.docs[path], store._metadata(path));
+  Future<DocumentSnapshot<Json>> get([GetOptions? options]) async {
+    await store.beforeGet?.call(path);
+    return _Snapshot(id, store.docs[path], store._metadata(path));
+  }
 
   @override
   Stream<DocumentSnapshot<Json>> snapshots({
@@ -231,7 +236,7 @@ class _Collection extends Fake implements CollectionReference<Json> {
     for (final MapEntry(:key, :value) in store.docs.entries)
       if (key.substring(0, key.lastIndexOf('/')) == path &&
           (keep?.call(value) ?? true))
-        _Row(key.split('/').last, value, store._metadata(key)),
+        _Row(_Doc(store, key), value, store._metadata(key)),
   ], store._metadata(path));
 
   @override
@@ -258,7 +263,10 @@ class _Snapshot extends Fake implements DocumentSnapshot<Json> {
 }
 
 class _Row extends _Snapshot implements QueryDocumentSnapshot<Json> {
-  _Row(super.id, Json super.data, super.metadata);
+  _Row(this.reference, Json data, SnapshotMetadata metadata)
+    : super(reference.id, data, metadata);
+  @override
+  final DocumentReference<Json> reference;
   @override
   Json data() => super.data()!;
 }
@@ -460,7 +468,8 @@ Future<void> openJournal(
       records: () => sessionRecords(store),
       refresh: () {},
       today: LiveNote(store: store),
-      profile: Profile(store: store, connection: connection),
+      profileBuilder: (selected) =>
+          Profile(store: store, connection: connection, selected: selected),
     ),
     brightness: brightness,
     narrow: narrow,

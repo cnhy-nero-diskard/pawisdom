@@ -195,7 +195,7 @@ sign_in() { # email
 
 set_rest_duration() { # seconds
   tap 'Rest duration' || return 1
-  tap 'Seconds (1–3600)' || return 1
+  tap 'Custom seconds' || return 1
   dev shell input keyevent 123 # end of the field
   for _ in 1 2 3 4; do dev shell input keyevent 67; done
   dev shell input text "$1"

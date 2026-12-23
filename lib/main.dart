@@ -191,7 +191,8 @@ class _JournalHomeState extends State<JournalHome> {
           records: () => sessionRecords(store),
           refresh: connection.refresh,
           today: LiveNote(store: store),
-          profile: Profile(store: store, connection: connection),
+          profileBuilder: (selected) =>
+              Profile(store: store, connection: connection, selected: selected),
         ),
       ),
     ),
