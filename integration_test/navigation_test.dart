@@ -4,6 +4,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/connection/services.dart';
 import 'package:pawisdom/journal_components.dart';
+import 'package:pawisdom/journal_shell.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/journal_theme.dart';
 import 'package:pawisdom/main.dart';
@@ -99,6 +100,21 @@ void main() {
         expect(find.byKey(const ValueKey('Profile')), findsOneWidget);
         expect(entry, findsOneWidget);
       }
+
+      await tab('Today');
+      final rebuilt = <Object>{};
+      debugOnRebuildDirtyWidget = (e, _) => rebuilt.add(e.widget.runtimeType);
+      await t.tap(find.text('Context'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      debugOnRebuildDirtyWidget = null;
+      expect(rebuilt, contains(AlertDialog));
+      expect(
+        rebuilt,
+        isNot(contains(JournalShell)),
+        reason: 'the dialog rebuilt the journal beneath it',
+      );
       await t.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -171,26 +171,29 @@ class _JournalHomeState extends State<JournalHome> {
     super.dispose();
   }
 
-  // Scope all detail routes to this account and connection generation.
   @override
   Widget build(BuildContext context) => RestAnnouncementScope(
     visible: ModalRoute.isCurrentOf(context) != false,
-    child: NavigatorPopHandler<Object?>(
-      onPopWithResult: (result) => navigator.currentState?.pop(result),
-      child: Navigator(
-        key: navigator,
-        onGenerateRoute: (_) => MaterialPageRoute(
-          builder: (_) => JournalShell(
-            store: store,
-            records: () => sessionRecords(store),
-            refresh: connection.refresh,
-            today: LiveNote(store: store),
-            profile: Profile(store: store, connection: connection),
-          ),
+    child: routes,
+  );
+
+  final navigator = GlobalKey<NavigatorState>();
+
+  // Scope all detail routes to this account and connection generation. Built
+  // once, so that a dialog over the journal doesn't rebuild every route.
+  late final routes = NavigatorPopHandler<Object?>(
+    onPopWithResult: (result) => navigator.currentState?.pop(result),
+    child: Navigator(
+      key: navigator,
+      onGenerateRoute: (_) => MaterialPageRoute(
+        builder: (_) => JournalShell(
+          store: store,
+          records: () => sessionRecords(store),
+          refresh: connection.refresh,
+          today: LiveNote(store: store),
+          profile: Profile(store: store, connection: connection),
         ),
       ),
     ),
   );
-
-  final navigator = GlobalKey<NavigatorState>();
 }

@@ -4,10 +4,12 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pawisdom/history.dart';
 import 'package:pawisdom/journal_components.dart';
 import 'package:pawisdom/journal_shell.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/journal_theme.dart';
+import 'package:pawisdom/rest_timer.dart';
 
 class _Store extends Fake implements JournalStore {}
 
@@ -134,4 +136,33 @@ void main() {
       expect(icons(), readable);
     });
   }
+
+  testWidgets('a dialog over the journal rebuilds no other tab', (t) async {
+    final shell = _shell();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: journalTheme(Brightness.light),
+        home: Builder(
+          builder: (context) => RestAnnouncementScope(
+            visible: ModalRoute.isCurrentOf(context) != false,
+            child: shell,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    final rebuilt = <Type>[];
+    debugOnRebuildDirtyWidget = (e, _) => rebuilt.add(e.widget.runtimeType);
+    final page = t.element(find.byType(JournalShell));
+    unawaited(
+      showJournalDialog<void>(page, builder: (_) => const AlertDialog()),
+    );
+    await t.pumpAndSettle();
+    Navigator.pop(page);
+    await t.pumpAndSettle();
+    debugOnRebuildDirtyWidget = null;
+    expect(rebuilt, contains(AlertDialog));
+    expect(rebuilt, isNot(contains(History)));
+  });
 }

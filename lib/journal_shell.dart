@@ -144,9 +144,17 @@ class _JournalShellState extends State<JournalShell>
               builder: (context, snapshot) => IndexedStack(
                 index: page.index,
                 children: [
-                  RestAnnouncementScope(
-                    visible: today && RestAnnouncementScope.visibleOf(context),
-                    child: ExcludeFocus(excluding: !today, child: widget.today),
+                  // Reads the scope for Today alone. The other tabs need not
+                  // rebuild whenever a dialog opens or closes.
+                  Builder(
+                    builder: (context) => RestAnnouncementScope(
+                      visible:
+                          today && RestAnnouncementScope.visibleOf(context),
+                      child: ExcludeFocus(
+                        excluding: !today,
+                        child: widget.today,
+                      ),
+                    ),
                   ),
                   for (final progress in [false, true])
                     History(

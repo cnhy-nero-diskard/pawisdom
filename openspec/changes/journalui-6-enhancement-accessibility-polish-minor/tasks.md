@@ -34,3 +34,4 @@
 - [x] 5.4 Calculate dialog title width from AlertDialog's scaled padding; test long titles at 150% and 180% text.
 - [x] 5.5 Set the status bar icons from the appearance on the four destinations, which have no AppBar; test every tab in both appearances, and a pushed page and the return from it.
 - [x] 5.6 Use JournalHeading for the sections of Profile and Routines; test that a screen reader gets each one as a heading, and update the pictures.
+- [x] 5.7 Keep a dialog over the whole app from rebuilding the journal beneath it; test the shell with widgets and the journal's home on Android.
