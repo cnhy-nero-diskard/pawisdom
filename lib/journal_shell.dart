@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'connection/session.dart';
@@ -174,13 +175,20 @@ class _JournalShellState extends State<JournalShell>
         ],
       ),
     );
+    // Without an AppBar, Android would keep the status icons of the page
+    // before, which are light to suit its green header.
+    final light = Theme.of(context).brightness == Brightness.light;
+    final statusBar = SystemUiOverlayStyle(
+      statusBarIconBrightness: light ? Brightness.dark : Brightness.light,
+      statusBarBrightness: light ? Brightness.light : Brightness.dark,
+    );
     // The builders below run on every frame of the keyboard's movement. The
     // body and navigation are built above so that those frames only lay out.
     return Builder(
       builder: (context) => Scaffold(
         // Behind a dialog or sheet, the page ignores that route's keyboard.
         resizeToAvoidBottomInset: ModalRoute.isCurrentOf(context) ?? true,
-        body: body,
+        body: AnnotatedRegion(value: statusBar, child: body),
         // The keyboard slides over the bar, so it is only hidden from
         // assistive technology and focus.
         bottomNavigationBar: Builder(

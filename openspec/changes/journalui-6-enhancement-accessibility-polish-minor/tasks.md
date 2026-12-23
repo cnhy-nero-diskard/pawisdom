@@ -32,3 +32,4 @@
 - [ ] 5.2 Re-arm future rest deadlines on native reads when alert access improves; test access granted during a rest on Android without revoking app permissions and match the alarm by receiver.
 - [x] 5.3 Let newer feedback replace a persistent failure; test finishing offline while that failure is showing.
 - [x] 5.4 Calculate dialog title width from AlertDialog's scaled padding; test long titles at 150% and 180% text.
+- [x] 5.5 Set the status bar icons from the appearance on the four destinations, which have no AppBar; test every tab in both appearances, and a pushed page and the return from it.

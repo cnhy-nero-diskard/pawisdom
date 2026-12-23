@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/journal_components.dart';
@@ -8,6 +10,14 @@ import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/journal_theme.dart';
 
 class _Store extends Fake implements JournalStore {}
+
+JournalShell _shell() => JournalShell(
+  today: const SizedBox(),
+  profile: const SizedBox(),
+  store: _Store(),
+  records: () => Stream.value([]),
+  refresh: () {},
+);
 
 void main() {
   for (final mode in Brightness.values) {
@@ -87,5 +97,41 @@ void main() {
         expect(t.takeException(), isNull);
       },
     );
+
+    testWidgets('status icons stand out from every tab in $mode', (t) async {
+      t.view.padding = const FakeViewPadding(top: 72);
+      addTearDown(t.view.reset);
+      Future<void> open(Widget page) =>
+          t.pumpWidget(MaterialApp(theme: journalTheme(mode), home: page));
+      Brightness? icons() => SystemChrome.latestStyle?.statusBarIconBrightness;
+      final readable = switch (mode) {
+        Brightness.light => Brightness.dark,
+        Brightness.dark => Brightness.light,
+      };
+
+      // Android keeps the icons of the last page that chose any, which is
+      // the green header of the page before the journal.
+      await open(Scaffold(appBar: AppBar()));
+      expect(icons(), Brightness.light);
+      await open(_shell());
+      for (final tab in Destination.values) {
+        await t.tap(find.byKey(ValueKey(tab.label)));
+        await t.pumpAndSettle();
+        expect(icons(), readable, reason: tab.label);
+      }
+
+      final shell = t.element(find.byType(JournalShell));
+      unawaited(
+        Navigator.push<void>(
+          shell,
+          MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar())),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(icons(), Brightness.light);
+      Navigator.pop(shell);
+      await t.pumpAndSettle();
+      expect(icons(), readable);
+    });
   }
 }

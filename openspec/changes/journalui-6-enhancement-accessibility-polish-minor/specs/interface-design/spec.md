@@ -3,11 +3,15 @@
 ## ADDED Requirements
 
 ### Requirement: Accessible screens
-Every Pawisdom screen SHALL keep its essential text and actions reachable without clipping or overlap at 320 dp width and 200% text scale. Screen readers SHALL read each screen in a logical order with the selected destination and control states, and chart and status meaning SHALL be available without color or sight. Changing values SHALL NOT be announced on every update.
+Every Pawisdom screen SHALL keep its essential text and actions reachable without clipping or overlap at 320 dp width and 200% text scale. Screen readers SHALL read each screen in a logical order with the selected destination and control states, and chart and status meaning SHALL be available without color or sight. Changing values SHALL NOT be announced on every update. The system status bar SHALL stay readable above every screen.
 
 #### Scenario: Large type in a dialog
 - **WHEN** a user edits a long equipment name with the keyboard open at 320 dp width and 200% text scale
 - **THEN** the focused field, its errors and both the cancel and save actions remain reachable without clipping or overlap
+
+#### Scenario: Status bar above each destination
+- **WHEN** a user opens Today, History, Progress or Profile in light or dark appearance, whichever page came before
+- **THEN** the clock and status icons contrast with the page behind them
 
 #### Scenario: Rest with a screen reader
 - **WHEN** a screen reader user starts rest
