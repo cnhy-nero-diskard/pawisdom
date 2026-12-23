@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'failure.dart';
 import 'interpretation.dart';
 import 'journal_store.dart';
 import 'journal_components.dart';
@@ -27,8 +28,8 @@ Future<Json?> editStation(
   var increment = "${station['increment'] ?? ''}",
       unit = station['unit'] as String? ?? 'kg';
   String? error;
-  return showDialog<Json>(
-    context: context,
+  return showJournalDialog<Json>(
+    context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
         title: Text(station['name'] == null ? 'Add station' : 'Edit station'),
@@ -39,12 +40,12 @@ Future<Json?> editStation(
           children: [
             TextFormField(
               initialValue: name,
-              decoration: const JournalInput(labelText: 'Station name'),
+              decoration: JournalInput(labelText: 'Station name'),
               onChanged: (v) => name = v.trim(),
             ),
             TextFormField(
               initialValue: aliases,
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Aliases',
                 helperText: 'Separate entries with commas',
               ),
@@ -52,7 +53,7 @@ Future<Json?> editStation(
             ),
             TextFormField(
               initialValue: handles,
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Attachments',
                 helperText: 'Separate entries with commas',
               ),
@@ -61,7 +62,7 @@ Future<Json?> editStation(
             TextFormField(
               initialValue: moves,
               maxLines: null,
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Exercises at this station',
                 hintText:
                     'Leg curl | knee flexion\nLeg extension | knee extension',
@@ -73,14 +74,14 @@ Future<Json?> editStation(
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Increment',
                 helperText: 'Optional weight step',
               ),
               onChanged: (v) => increment = v.trim(),
             ),
             DropdownButtonFormField(
-              decoration: const JournalInput(labelText: 'Unit'),
+              decoration: JournalInput(labelText: 'Unit'),
               initialValue: unit,
               items: [
                 for (final u in ['kg', 'lb'])
@@ -88,7 +89,7 @@ Future<Json?> editStation(
               ],
               onChanged: (v) => unit = v!,
             ),
-            if (error != null) JournalNotice(JournalStatus.error, error!),
+            if (error != null) JournalDialogError(error!),
           ],
         ),
         actions: [
@@ -162,33 +163,37 @@ class _GymProfileState extends State<GymProfile> {
       stations: stations,
     );
     if (s == null || !mounted) return;
+    final failed = journalFailure(context, 'Could not save this station');
     final next = [
       for (final existing in stations)
         if (existing['id'] != s['id']) existing else s,
       if (old == null) s,
     ];
     unawaited(
-      widget.store.writer.set(ref, {'stations': next}).catchError((Object e) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Could not save station: $e')));
-        }
-      }),
+      widget.store.writer.set(ref, {'stations': next}).catchError(failed),
     );
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Gym equipment')),
+    appBar: AppBar(title: const JournalFit('Gym equipment')),
     body: StreamBuilder(
       stream: ref.snapshots(),
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Center(child: Text('Unable to load gym equipment.'));
-        }
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+        if (!snapshot.hasData || snapshot.hasError) {
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: snapshot.hasError
+                ? JournalNotice(
+                    JournalStatus.error,
+                    failureText(
+                      'Gym equipment could not be loaded',
+                      snapshot.error!,
+                      retry: 'open this screen again',
+                    ),
+                  )
+                : const JournalNotice(JournalStatus.loading, 'Gym equipment'),
+          );
         }
         final stations = List<Json>.from(
           snapshot.data?.data()?['stations'] ?? [],
@@ -196,6 +201,11 @@ class _GymProfileState extends State<GymProfile> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (stations.isEmpty)
+              const JournalNotice(
+                JournalStatus.empty,
+                'Add the stations at your gym. Routines and swaps use them.',
+              ),
             for (final s in stations)
               ListTile(
                 contentPadding: EdgeInsets.zero,

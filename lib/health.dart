@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'failure.dart';
 import 'interpretation.dart';
 import 'journal_components.dart';
 import 'journal_store.dart';
@@ -269,9 +270,13 @@ class _HeartDetailState extends State<HeartDetail> {
       stream: pulses,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const JournalNotice(
+          return JournalNotice(
             JournalStatus.error,
-            'Heart-rate samples could not be loaded.',
+            failureText(
+              'Heart-rate samples could not be loaded',
+              snapshot.error!,
+              retry: 'open this record again',
+            ),
           );
         }
         if (!snapshot.hasData) {
@@ -311,7 +316,7 @@ class HealthSettings extends StatelessWidget {
   final ConnectedWorkouts connection;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Connected workouts')),
+    appBar: AppBar(title: const JournalFit('Connected workouts')),
     body: ListenableBuilder(
       listenable: connection,
       builder: (context, _) {
@@ -367,7 +372,7 @@ class HealthSettings extends StatelessWidget {
             if (connection.enabled) ...[
               const SizedBox(height: 16),
               if (connection.working) ...[
-                const LinearProgressIndicator(),
+                const JournalProgress('Refreshing workouts'),
                 const SizedBox(height: 12),
               ],
               FilledButton(

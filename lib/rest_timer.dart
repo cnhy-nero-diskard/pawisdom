@@ -23,15 +23,24 @@ const restStale = Duration(minutes: 10);
 String restClock(int seconds) =>
     '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
+/// [restClock] for a screen reader, which can take `1:30` for a time of day.
+String restSpoken(int seconds) => [
+  if (seconds >= 60) _count(seconds ~/ 60, 'minute'),
+  if (seconds % 60 > 0) _count(seconds % 60, 'second'),
+].join(' ');
+
+String _count(int n, String unit) => '$n $unit${n == 1 ? '' : 's'}';
+
 /// What the timer shows now, for a layout to place.
 class RestView {
   const RestView({
     required this.start,
     required this.length,
     this.alerts,
-    this.countdown,
+    this.remaining = 0,
     this.left = 0,
     this.complete = false,
+    this.spoken = false,
   });
 
   /// Starts a rest, or changes how long it lasts.
@@ -42,13 +51,64 @@ class RestView {
 
   /// What the user has to fix, if anything.
   final Widget? alerts;
-  final String? countdown;
+
+  /// The seconds left, or 0 when no rest is running.
+  final int remaining;
 
   /// The share of the rest that remains, from 1 to 0.
   final double left;
 
   /// True for a moment after a rest finishes.
   final bool complete;
+
+  /// Whether a screen reader hears the end of the rest from Android's alert.
+  final bool spoken;
+
+  bool get running => remaining > 0;
+
+  /// The time left. A screen reader reads it on demand: it isn't a live
+  /// region, so the passing seconds stay silent.
+  Widget countdown([TextStyle? style]) => Text(
+    restClock(remaining),
+    semanticsLabel: 'Rest, ${restSpoken(remaining)} left',
+    style: style,
+  );
+}
+
+/// Tells a screen reader once that a rest finished. When Android's alert does,
+/// it has nothing to read: the focus of a reader who was on the countdown lands
+/// here and would say it again. Keep it mounted beside whatever shows the notice: a layout that
+/// rebuilds the notice would otherwise announce it again.
+class RestAnnouncement extends StatelessWidget {
+  const RestAnnouncement(this.rest, {super.key});
+  final RestView rest;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: !rest.spoken,
+    label: rest.complete && !rest.spoken ? 'Rest complete' : '',
+  );
+}
+
+class RestAnnouncementScope extends InheritedWidget {
+  const RestAnnouncementScope({
+    super.key,
+    required this.visible,
+    required super.child,
+  });
+
+  final bool visible;
+
+  static bool visibleOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<RestAnnouncementScope>()
+          ?.visible ??
+      true;
+
+  @override
+  bool updateShouldNotify(RestAnnouncementScope oldWidget) =>
+      visible != oldWidget.visible;
 }
 
 class RestTimer extends StatefulWidget {
@@ -87,7 +147,9 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   int announced = 0;
   bool alerts = true;
   bool exact = true;
+  bool spoken = false;
   bool ready = false;
+  bool announcementVisible = true;
   String? problem;
   int request = 0;
 
@@ -114,16 +176,44 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   int get now => widget.now();
   int get remaining => math.max(0, ((deadline - now) / 1000).ceil());
 
-  /// Shows a finished rest once, while the app is in front to show it.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final currentRoute = ModalRoute.isCurrentOf(context);
+    final wasVisible = announcementVisible;
+    announcementVisible =
+        RestAnnouncementScope.visibleOf(context) && currentRoute != false;
+    if (!wasVisible && announcementVisible) {
+      unawaited(call('read'));
+    } else if (ready && remaining == 0) {
+      announce();
+    }
+  }
+
+  /// Announces a finished rest once, only while Today is the current surface.
   void announce() {
     final state = WidgetsBinding.instance.lifecycleState;
-    if (state != null && state != AppLifecycleState.resumed) return;
+    if ((state != null && state != AppLifecycleState.resumed) ||
+        !announcementVisible) {
+      return;
+    }
     // Every read returns the last deadline, even one from an earlier day.
     if (deadline == announced) return;
     if (now - deadline > restStale.inMilliseconds) return;
     announced = deadline;
     notice?.cancel();
     notice = Timer(restNotice, () => setState(() => notice = null));
+    // A screen reader has now heard it, so a late alert would only repeat it.
+    if (!spoken &&
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .accessibleNavigation) {
+      unawaited(
+        RestTimer.clear(widget.owner, widget.session).catchError((_) {}),
+      );
+    }
   }
 
   Future<void> call(
@@ -143,8 +233,14 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
       setState(() {
         seconds = data['seconds'];
         deadline = data['deadline'];
+        if (command == 'schedule') announced = 0;
+        final nativeAnnounced = data['announced'];
         alerts = data['alerts'];
         exact = data['exact'];
+        spoken = data['spoken'] ?? false;
+        if (nativeAnnounced is int && nativeAnnounced == deadline) {
+          spoken = true;
+        }
         ready = true;
         problem = null;
         if (remaining > 0) {
@@ -174,12 +270,10 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
           if (mounted) setState(() {});
         });
       }
-    } catch (error) {
+    } catch (_) {
       if (!mounted || current != request) return;
       setState(
-        () => problem = error is PlatformException
-            ? error.message ?? error.code
-            : error.toString(),
+        () => problem = 'The rest timer did not respond. Your note is safe.',
       );
       widget.onStatus?.call(RestStatus.unavailable);
     }
@@ -204,7 +298,6 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final left = remaining;
-    final countdown = left > 0 ? restClock(left) : null;
     final settings = ready ? configure : null;
     ButtonStyle half(BorderRadiusDirectional shape) => FilledButton.styleFrom(
       minimumSize: const Size(48, 48),
@@ -217,9 +310,10 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
     );
     const round = Radius.circular(24);
     final view = RestView(
-      countdown: countdown,
+      remaining: left,
       left: (left / seconds).clamp(0, 1).toDouble(),
       complete: notice != null,
+      spoken: spoken,
       start: Row(
         spacing: 1,
         children: [
@@ -238,28 +332,43 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
                 fit: BoxFit.scaleDown,
                 child: Row(
                   spacing: 8,
-                  children: [const Text('Rest'), Text(restClock(seconds))],
+                  children: [
+                    const Text('Rest'),
+                    Text(
+                      restClock(seconds),
+                      semanticsLabel: restSpoken(seconds),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-          Tooltip(
-            message: 'Rest duration',
-            child: FilledButton(
-              style: half(const BorderRadiusDirectional.horizontal(end: round)),
-              onPressed: settings,
-              child: const Icon(Icons.expand_more),
+          // One stop for a screen reader, named by the tooltip.
+          MergeSemantics(
+            child: Tooltip(
+              message: 'Rest duration',
+              child: FilledButton(
+                style: half(
+                  const BorderRadiusDirectional.horizontal(end: round),
+                ),
+                onPressed: settings,
+                child: const Icon(Icons.expand_more),
+              ),
             ),
           ),
         ],
       ),
       length: Tooltip(
         message: 'Rest duration',
+        excludeFromSemantics: true,
         child: TextButton.icon(
           onPressed: settings,
           iconAlignment: IconAlignment.end,
           icon: const Icon(Icons.expand_more),
-          label: Text('Rest length ${restClock(seconds)}'),
+          label: Text(
+            'Rest length ${restClock(seconds)}',
+            semanticsLabel: 'Rest length ${restSpoken(seconds)}',
+          ),
         ),
       ),
       alerts: alerts && exact && problem == null
@@ -273,16 +382,14 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
                     onPressed: () => call('access'),
                     label: Text(
                       alerts
-                          ? 'Allow precise rest alerts'
-                          : 'Enable rest alerts',
+                          ? 'Rest alerts can be late · Allow precise alerts'
+                          : 'Rest alerts are off · Enable',
                     ),
                   ),
                 if (problem != null) ...[
-                  Text(
-                    problem!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: JournalNotice(JournalStatus.error, problem!),
                   ),
                   TextButton.icon(
                     icon: const Icon(Icons.refresh),
@@ -297,9 +404,9 @@ class _RestTimerState extends State<RestTimer> with WidgetsBindingObserver {
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (countdown != null) Text(countdown),
+            if (view.running) view.countdown(),
             if (view.complete) const Text('Rest complete'),
-            countdown == null ? view.start : view.length,
+            view.running ? view.length : view.start,
             ?view.alerts,
           ],
         );
@@ -324,60 +431,63 @@ class RestCard extends StatelessWidget {
     final spent = Color.lerp(roles.accent, roles.header, .28)!;
     Widget fit(Widget child, AlignmentGeometry alignment) =>
         FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child);
-    return Container(
-      height: restSlot(context),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.centerStart,
-          end: AlignmentDirectional.centerEnd,
-          colors: [roles.accent, roles.accent, spent, spent],
-          stops: [0, rest.left, rest.left, 1],
+    // One stop for a screen reader: the time left, then the target.
+    return Semantics(
+      container: true,
+      child: Container(
+        height: restSlot(context),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.centerStart,
+            end: AlignmentDirectional.centerEnd,
+            colors: [roles.accent, roles.accent, spent, spent],
+            stops: [0, rest.left, rest.left, 1],
+          ),
         ),
-      ),
-      child: DefaultTextStyle(
-        style: text.labelLarge!.copyWith(color: roles.onAccent),
-        child: Row(
-          spacing: 12,
-          children: [
-            Expanded(
-              flex: 5,
-              child: fit(
-                Text(
-                  rest.countdown!,
-                  style: text.displayMedium!.copyWith(color: roles.onAccent),
-                ),
-                AlignmentDirectional.centerStart,
-              ),
-            ),
-            if (target != null)
+        child: DefaultTextStyle(
+          style: text.labelLarge!.copyWith(color: roles.onAccent),
+          child: Row(
+            spacing: 12,
+            children: [
               Expanded(
                 flex: 5,
                 child: fit(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        plannedSet == null
-                            ? 'Planned'
-                            : 'Planned · $plannedSet',
-                      ),
-                      Text(
-                        target!,
-                        style: text.titleLarge!.copyWith(
-                          fontFamily: 'Inter',
-                          fontWeight: FontWeight.bold,
-                          color: roles.onAccent,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
+                  rest.countdown(
+                    text.displayMedium!.copyWith(color: roles.onAccent),
                   ),
-                  AlignmentDirectional.centerEnd,
+                  AlignmentDirectional.centerStart,
                 ),
               ),
-          ],
+              if (target != null)
+                Expanded(
+                  flex: 5,
+                  child: fit(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          plannedSet == null
+                              ? 'Planned'
+                              : 'Planned · $plannedSet',
+                        ),
+                        Text(
+                          target!,
+                          style: text.titleLarge!.copyWith(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.bold,
+                            color: roles.onAccent,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    AlignmentDirectional.centerEnd,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

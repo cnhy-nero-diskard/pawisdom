@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'failure.dart';
 import 'journal_store.dart';
 import 'training_context.dart';
 import 'interpretation.dart';
@@ -192,6 +193,52 @@ class RecordsNotice extends StatelessWidget {
   }
 }
 
+/// Asks for a value, which can't be blank. Returns null when cancelled.
+Future<String?> askText(
+  BuildContext context, {
+  required String title,
+  required String field,
+  required String missing,
+  String initial = '',
+  bool long = false,
+}) {
+  var value = initial;
+  String? error;
+  return showJournalDialog<String>(
+    context,
+    useRootNavigator: false,
+    builder: (_) => StatefulBuilder(
+      builder: (context, update) => AlertDialog(
+        scrollable: true,
+        title: Text(title),
+        content: TextFormField(
+          autofocus: true,
+          initialValue: initial,
+          maxLines: long ? null : 1,
+          decoration: JournalInput(labelText: field, errorText: error),
+          onChanged: (text) => value = text,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (value.trim().isEmpty) {
+                update(() => error = missing);
+              } else {
+                Navigator.pop(context, value.trim());
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Where an interpreted value came from, in the reader's words.
 String originText(dynamic origin) => switch (origin) {
   'explicit' => 'from your note',
@@ -236,34 +283,27 @@ class _SessionDetailState extends State<SessionDetail> {
     Json data, {
     bool remove = false,
   }) async {
-    String label = data['label'] ?? '';
-    final accepted = await showDialog<bool>(
-      useRootNavigator: false,
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(remove ? 'Remove connected workout?' : 'Activity label'),
-        content: remove
-            ? const Text('Future refreshes will skip this record.')
-            : TextFormField(
-                initialValue: label,
-                decoration: const JournalInput(labelText: 'Label'),
-                onChanged: (v) => label = v.trim(),
-              ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (remove || label.isNotEmpty) Navigator.pop(c, true);
-            },
-            child: Text(remove ? 'Remove' : 'Save'),
-          ),
-        ],
-      ),
-    );
-    if (accepted != true || !context.mounted) return;
+    String? label = data['label'] ?? '';
+    if (remove) {
+      final confirmed = await showJournalConfirmation(
+        context,
+        title: 'Remove connected workout?',
+        message: 'Future refreshes will skip this record.',
+        action: 'Remove',
+        useRootNavigator: false,
+      );
+      if (confirmed != true) return;
+    } else {
+      label = await askText(
+        context,
+        title: 'Activity label',
+        field: 'Label',
+        initial: label!,
+        missing: 'Enter a label.',
+      );
+      if (label == null) return;
+    }
+    if (!context.mounted) return;
     try {
       if (remove) {
         await removeConnected(store, id);
@@ -276,9 +316,7 @@ class _SessionDetailState extends State<SessionDetail> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Could not update workout: $e')));
+        journalFailure(context, 'Could not update this workout')(e);
       }
     }
   }
@@ -339,40 +377,21 @@ class _SessionDetailState extends State<SessionDetail> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Review unavailable: $e')));
+        journalFailure(context, 'Could not review this line')(e);
       }
     }
   }
 
   Future<void> recovery(BuildContext context) async {
-    var note = '';
-    final value = await showDialog<String>(
-      useRootNavigator: false,
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Recovery note'),
-        content: TextField(
-          autofocus: true,
-          decoration: const JournalInput(labelText: 'Soreness or recovery'),
-          maxLines: null,
-          onChanged: (s) => note = s,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (note.trim().isNotEmpty) Navigator.pop(c, note.trim());
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    final value = await askText(
+      context,
+      title: 'Recovery note',
+      field: 'Soreness or recovery',
+      missing: 'Enter how you recovered.',
+      long: true,
     );
     if (value == null || !context.mounted) return;
+    final failed = journalFailure(context, 'Could not save the recovery note');
     unawaited(
       store.writer
           .set(store.sessions.doc(), {
@@ -382,13 +401,7 @@ class _SessionDetailState extends State<SessionDetail> {
             'date': Timestamp.now(),
             'original': value,
           })
-          .catchError((Object e) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Could not save recovery: $e')),
-              );
-            }
-          }),
+          .catchError(failed),
     );
   }
 
@@ -469,8 +482,11 @@ class _SessionDetailState extends State<SessionDetail> {
                 originText(a[field]['origin']),
               ].join(' · '),
             ),
-          for (final (index, set) in (a['sets'] as List).indexed)
-            Text('Set ${index + 1} · ${setText(set)}'),
+          for (final text in [
+            for (final (index, set) in (a['sets'] as List).indexed)
+              'Set ${index + 1} · ${setText(set)}',
+          ])
+            Text(text, semanticsLabel: journalSpoken(text)),
           for (final text in reading) Text(text),
           for (final question in questions)
             JournalNotice(JournalStatus.warning, question),
@@ -493,7 +509,7 @@ class _SessionDetailState extends State<SessionDetail> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Record detail')),
+    appBar: AppBar(title: const JournalFit('Record detail')),
     body: StreamBuilder(
       stream: record,
       builder: (context, snapshot) {
@@ -502,9 +518,13 @@ class _SessionDetailState extends State<SessionDetail> {
           return Padding(
             padding: const EdgeInsets.all(16),
             child: snapshot.hasError
-                ? const JournalNotice(
+                ? JournalNotice(
                     JournalStatus.error,
-                    'This record could not be loaded.',
+                    failureText(
+                      'This record could not be loaded',
+                      snapshot.error!,
+                      retry: 'open it again',
+                    ),
                   )
                 : snapshot.hasData
                 ? const JournalNotice(
@@ -581,6 +601,15 @@ class _SessionDetailState extends State<SessionDetail> {
                 builder: (context, linked) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (linked.hasError)
+                      JournalNotice(
+                        JournalStatus.error,
+                        failureText(
+                          'Recovery notes could not be loaded',
+                          linked.error!,
+                          retry: 'open this record again',
+                        ),
+                      ),
                     for (final r in linked.data?.docs ?? [])
                       JournalEntry(
                         r.data()['original'],

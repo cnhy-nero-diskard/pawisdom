@@ -6,13 +6,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/connection/generation.dart';
+import 'package:pawisdom/health.dart';
 import 'package:pawisdom/history.dart';
 import 'package:pawisdom/interpretation.dart';
 import 'package:pawisdom/journal_components.dart';
 import 'package:pawisdom/journal_shell.dart';
 import 'package:pawisdom/journal_store.dart';
 import 'package:pawisdom/journal_theme.dart';
+import 'package:pawisdom/live_note.dart';
+import 'package:pawisdom/profile.dart';
+import 'package:pawisdom/rest_timer.dart';
 import 'package:pawisdom/session_records.dart';
+
+import 'journal_harness.dart';
 
 /// An account's journal in memory. [writes] lists the documents changed
 /// through [writer], so a cancelled action leaves it empty.
@@ -29,9 +35,43 @@ class MemoryStore extends Fake implements JournalStore {
   /// Fails a write to the paths it accepts, as an interruption would.
   Object? Function(String path)? interrupt;
 
+  /// Whether there is no connection. Writes then stay on the device, and
+  /// their futures wait for [reconnect].
+  bool offline = false;
+  final pending = <String>{};
+  final _waiting = <Completer<void>>[];
+
+  /// Answers reads of some paths with an error, or never.
+  Stream<Never>? Function(String path)? reads;
+
+  Future<void> _settled(Iterable<String> paths) {
+    if (!offline) return Future.value();
+    pending.addAll(paths);
+    _waiting.add(Completer());
+    return _waiting.last.future;
+  }
+
+  SnapshotMetadata _metadata(String path) =>
+      _Metadata(pending.contains(path), offline);
+
+  void reconnect() {
+    offline = false;
+    pending.clear();
+    for (final write in _waiting) {
+      write.complete();
+    }
+    _waiting.clear();
+    _changes.add(null);
+  }
+
   @override
   String get localKey => 'demo-project/demo-account';
   final _changes = StreamController<void>.broadcast();
+
+  @override
+  final generation = Generation.first();
+  @override
+  DocumentReference<Json> get draft => owner.collection('state').doc('draft');
 
   @override
   late final owner = _Doc(this, '');
@@ -40,18 +80,27 @@ class MemoryStore extends Fake implements JournalStore {
   @override
   late final Writer writer = _Writer(this);
 
-  void write(String path, Json data) {
+  /// Replaces a document, or deletes it when [data] is null.
+  void write(String path, Json? data) {
     if (interrupt?.call(path) case final error?) throw error;
     writes.add(path);
-    docs[path] = data;
+    data == null ? docs.remove(path) : docs[path] = data;
     _changes.add(null);
   }
 
-  Stream<T> watch<T>(T Function() read) => Stream.multi((listener) {
-    listener.add(read());
-    final changes = _changes.stream.listen((_) => listener.add(read()));
-    listener.onCancel = changes.cancel;
-  });
+  Stream<T> watch<T>(String path, T Function() read) =>
+      reads?.call(path) ??
+      Stream.multi((listener) {
+        listener.add(read());
+        final changes = _changes.stream.listen((_) => listener.add(read()));
+        listener.onCancel = changes.cancel;
+      });
+}
+
+class _Metadata extends Fake implements SnapshotMetadata {
+  _Metadata(this.hasPendingWrites, this.isFromCache);
+  @override
+  final bool hasPendingWrites, isFromCache;
 }
 
 class _Writer extends Fake implements Writer {
@@ -67,20 +116,44 @@ class _Writer extends Fake implements Writer {
     final deleted = FieldValue.delete();
     store.write(
       ref.path,
-      {if (options?.merge == true) ...?store.docs[ref.path], ...data as Json}
+      {if (options != null) ...?store.docs[ref.path], ...data as Json}
         ..removeWhere((_, value) => value == deleted),
     );
+    await store._settled([ref.path]);
+  }
+
+  @override
+  Future<void> commit(void Function(WriteBatch batch) build) async {
+    final batch = _Batch();
+    build(batch);
+    batch.writes.forEach(store.write);
+    await store._settled(batch.writes.keys);
   }
 
   @override
   Future<void> update<T>(
     DocumentReference<T> ref,
     Map<Object, Object?> data,
-  ) async => store.write(ref.path, {...?store.docs[ref.path], ...data.cast()});
+  ) async {
+    store.write(ref.path, {...?store.docs[ref.path], ...data.cast()});
+    await store._settled([ref.path]);
+  }
 
   @override
   Future<T> transaction<T>(Future<T> Function(Transaction t) body) =>
       body(_Transaction(store));
+}
+
+class _Batch extends Fake implements WriteBatch {
+  final writes = <String, Json?>{};
+
+  @override
+  void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) =>
+      writes[document.path] = data as Json;
+
+  @override
+  void delete(DocumentReference<Object?> document) =>
+      writes[document.path] = null;
 }
 
 class _Transaction extends Fake implements Transaction {
@@ -90,7 +163,9 @@ class _Transaction extends Fake implements Transaction {
   @override
   Future<DocumentSnapshot<T>> get<T extends Object?>(
     DocumentReference<T> ref,
-  ) async => _Snapshot(ref.id, store.docs[ref.path]) as DocumentSnapshot<T>;
+  ) async =>
+      _Snapshot(ref.id, store.docs[ref.path], store._metadata(ref.path))
+          as DocumentSnapshot<T>;
 
   @override
   Transaction set<T>(DocumentReference<T> ref, T data, [SetOptions? options]) {
@@ -113,13 +188,16 @@ class _Doc extends Fake implements DocumentReference<Json> {
 
   @override
   Future<DocumentSnapshot<Json>> get([GetOptions? options]) async =>
-      _Snapshot(id, store.docs[path]);
+      _Snapshot(id, store.docs[path], store._metadata(path));
 
   @override
   Stream<DocumentSnapshot<Json>> snapshots({
     bool includeMetadataChanges = false,
     ListenSource source = ListenSource.defaultSource,
-  }) => store.watch(() => _Snapshot(id, store.docs[path]));
+  }) => store.watch(
+    path,
+    () => _Snapshot(id, store.docs[path], store._metadata(path)),
+  );
 }
 
 class _Collection extends Fake implements CollectionReference<Json> {
@@ -153,8 +231,8 @@ class _Collection extends Fake implements CollectionReference<Json> {
     for (final MapEntry(:key, :value) in store.docs.entries)
       if (key.substring(0, key.lastIndexOf('/')) == path &&
           (keep?.call(value) ?? true))
-        _Row(key.split('/').last, value),
-  ]);
+        _Row(key.split('/').last, value, store._metadata(key)),
+  ], store._metadata(path));
 
   @override
   Future<QuerySnapshot<Json>> get([GetOptions? options]) async => results;
@@ -163,11 +241,13 @@ class _Collection extends Fake implements CollectionReference<Json> {
   Stream<QuerySnapshot<Json>> snapshots({
     bool includeMetadataChanges = false,
     ListenSource source = ListenSource.defaultSource,
-  }) => store.watch(() => results);
+  }) => store.watch(path, () => results);
 }
 
 class _Snapshot extends Fake implements DocumentSnapshot<Json> {
-  _Snapshot(this.id, this._data);
+  _Snapshot(this.id, this._data, this.metadata);
+  @override
+  final SnapshotMetadata metadata;
   @override
   final String id;
   final Json? _data;
@@ -178,13 +258,15 @@ class _Snapshot extends Fake implements DocumentSnapshot<Json> {
 }
 
 class _Row extends _Snapshot implements QueryDocumentSnapshot<Json> {
-  _Row(super.id, Json super.data);
+  _Row(super.id, Json super.data, super.metadata);
   @override
   Json data() => super.data()!;
 }
 
 class _Results extends Fake implements QuerySnapshot<Json> {
-  _Results(this.docs);
+  _Results(this.docs, this.metadata);
+  @override
+  final SnapshotMetadata metadata;
   @override
   final List<QueryDocumentSnapshot<Json>> docs;
 }
@@ -335,6 +417,56 @@ List<Json> liftNotes() => [
 Stream<List<SessionRecord>> Function() reads(List<Json> records) {
   final ordered = orderedRecords([for (final r in records) record(r)]);
   return () => Stream.value(ordered);
+}
+
+/// A stream that never answers, as while a read is under way.
+Stream<Never> silence() => StreamController<Never>().stream;
+
+/// Answers the native rest timer: [deadline] is in milliseconds.
+void mockRest(
+  WidgetTester t, {
+  int deadline = 0,
+  bool alerts = true,
+  bool exact = true,
+  Object? problem,
+}) {
+  var until = deadline;
+  final messenger = t.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+    if (problem != null) throw problem;
+    if (call.method == 'schedule') until = call.arguments['deadline'];
+    return {'seconds': 90, 'deadline': until, 'alerts': alerts, 'exact': exact};
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(RestTimer.channel, null),
+  );
+}
+
+/// The whole journal over [store], opened on Today.
+Future<void> openJournal(
+  WidgetTester t,
+  MemoryStore store, {
+  Brightness brightness = Brightness.light,
+  bool narrow = false,
+  double height = 880,
+  bool settle = true,
+}) async {
+  final connection = ConnectedWorkouts(store);
+  addTearDown(connection.dispose);
+  await showScreen(
+    t,
+    JournalShell(
+      store: store,
+      records: () => sessionRecords(store),
+      refresh: () {},
+      today: LiveNote(store: store),
+      profile: Profile(store: store, connection: connection),
+    ),
+    brightness: brightness,
+    narrow: narrow,
+    height: height,
+    settle: settle,
+  );
 }
 
 /// The journal shell opened on [tab].

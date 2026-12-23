@@ -37,6 +37,9 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug
+      - name: Compile Android instrumentation tests
+        working-directory: android
+        run: ./gradlew :app:compileDebugAndroidTestKotlin
 
   rules:
     name: Firestore rules

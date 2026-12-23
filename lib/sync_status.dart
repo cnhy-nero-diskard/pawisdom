@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'journal_motion.dart';
+
 /// Reports a save that stays unsynced.
 ///
 /// Every keystroke is unsynced for a moment, so the status waits for [delay]
@@ -62,9 +64,7 @@ class _SyncStatusState extends State<SyncStatus> {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
     return AnimatedSwitcher(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 200),
+      duration: journalDuration(context, const Duration(milliseconds: 200)),
       child: !visible
           ? const SizedBox.shrink()
           : Semantics(

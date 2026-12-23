@@ -7,6 +7,7 @@ import 'package:csv/csv.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'failure.dart';
 import 'interpretation.dart';
 import 'journal_components.dart';
 import 'journal_store.dart';
@@ -343,9 +344,12 @@ class _WeightImportState extends State<WeightImport> {
     super.dispose();
   }
 
-  /// Why reading an export failed, without the name of the exception.
-  static String reason(Object error) =>
-      error is FormatException ? error.message : '$error';
+  /// Says which step failed, why the file itself was at fault if it was, and
+  /// what to do.
+  static String failed(String action, Object error) => error is FormatException
+      ? '$action. ${error.message.replaceFirst(RegExp(r'\.$'), '')}. '
+            'Export it again, or paste a complete copy.'
+      : failureText(action, error);
 
   Future<void> parse(
     List<List<String>> Function() read,
@@ -380,7 +384,7 @@ class _WeightImportState extends State<WeightImport> {
         setState(
           () => result = (
             JournalStatus.error,
-            'Could not preview the export. ${reason(e)}',
+            failed('Could not preview the export', e),
           ),
         );
       }
@@ -402,7 +406,7 @@ class _WeightImportState extends State<WeightImport> {
           fromFile = true;
           result = (
             JournalStatus.error,
-            'Could not open the export. ${reason(e)}',
+            failed('Could not open the export', e),
           );
         });
       }
@@ -450,7 +454,7 @@ class _WeightImportState extends State<WeightImport> {
         setState(
           () => result = (
             JournalStatus.error,
-            'Save interrupted. Retry this import. $e',
+            failureText('Save interrupted', e, retry: 'save again'),
           ),
         );
       }
@@ -492,7 +496,7 @@ class _WeightImportState extends State<WeightImport> {
         values.isNotEmpty &&
         values.every((r) => r['problem'] == null && r['duplicate'] == true);
     return Scaffold(
-      appBar: AppBar(title: const Text('Import weigh-ins')),
+      appBar: AppBar(title: const JournalFit('Import weigh-ins')),
       bottomNavigationBar: rows.isEmpty ? null : footer(valid, duplicateOnly),
       body: rows.isEmpty
           ? choose(context)
@@ -611,9 +615,7 @@ class _WeightImportState extends State<WeightImport> {
             DropdownButtonFormField<String>(
               initialValue: headerUnit,
               isExpanded: true,
-              decoration: const JournalInput(
-                labelText: 'Unit from export header',
-              ),
+              decoration: JournalInput(labelText: 'Unit from export header'),
               items: [
                 for (final u in ['', 'kg', 'lb'])
                   DropdownMenuItem(
@@ -628,7 +630,7 @@ class _WeightImportState extends State<WeightImport> {
                 key: ValueKey(['order', date, rows.first.join('|')].join(':')),
                 initialValue: dayFirst,
                 isExpanded: true,
-                decoration: const JournalInput(labelText: 'Date order'),
+                decoration: JournalInput(labelText: 'Date order'),
                 items: const [
                   DropdownMenuItem(
                     value: false,
@@ -669,15 +671,7 @@ class _WeightImportState extends State<WeightImport> {
       [status, if (sources || problem != null) row['original']].join('\n'),
       icon: icon,
       color: color,
-      trailing: weight == null
-          ? null
-          : Text(
-              '$weight ${row['unit']}'.trim(),
-              style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                fontWeight: FontWeight.bold,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+      value: weight == null ? null : '$weight ${row['unit']}'.trim(),
     );
   }
 }

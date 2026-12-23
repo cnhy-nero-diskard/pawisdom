@@ -1,11 +1,20 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pawisdom/journal_components.dart';
+import 'package:pawisdom/journal_theme.dart';
 
 import 'journal_harness.dart';
 
 void main() {
+  test('a screen reader hears that a value is missing', () {
+    expect(journalSpoken('? ? × 12, 12'), 'unknown weight × 12, 12');
+    expect(journalSpoken('40 ? × 8, ?'), '40 unknown unit × 8, unknown');
+    expect(journalSpoken('? kg × 8'), 'unknown kg × 8');
+    expect(journalSpoken('60 kg × 8 · Too heavy?'), isNull);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadJournalFonts);
   for (final brightness in Brightness.values) {
@@ -86,6 +95,56 @@ void main() {
       await t.pump();
       expect(find.text('Workout finished').hitTestable(), findsOneWidget);
       await check();
+    });
+  }
+
+  for (final scale in [1.5, 1.8]) {
+    testWidgets('dialog titles keep whole words at ${scale}x text', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 640);
+      addTearDown(t.view.reset);
+      late BuildContext home;
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.light),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) {
+              home = context;
+              return const Scaffold();
+            },
+          ),
+        ),
+      );
+
+      for (final title in ['Review interpretation', 'Swap Hyperextensions']) {
+        final result = showJournalChoice<bool>(
+          home,
+          title: title,
+          message: 'Review this workout.',
+          choices: [('Close', true)],
+        );
+        await t.pumpAndSettle();
+        final paragraph = t.renderObject<RenderParagraph>(find.text(title));
+        final first = title.lastIndexOf(' ') + 1;
+        final lineTops = {
+          for (var offset = first; offset < title.length; offset++)
+            paragraph
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: offset, extentOffset: offset + 1),
+                )
+                .single
+                .top,
+        };
+        expect(lineTops, hasLength(1), reason: title);
+        await t.tap(find.text('Close'));
+        await t.pumpAndSettle();
+        expect(await result, isTrue);
+      }
     });
   }
 }

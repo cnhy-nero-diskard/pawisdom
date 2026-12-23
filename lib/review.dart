@@ -26,9 +26,9 @@ Future<Json?> editRules(BuildContext context, Json current) {
       .map((e) => '${e.key} = ${e.value}')
       .join('\n');
   String? error;
-  return showDialog<Json>(
+  return showJournalDialog<Json>(
+    context,
     useRootNavigator: false,
-    context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
         title: const Text('Personal shorthand'),
@@ -39,40 +39,36 @@ Future<Json?> editRules(BuildContext context, Json current) {
           children: [
             TextFormField(
               initialValue: sets,
-              decoration: const JournalInput(labelText: 'Default sets'),
+              decoration: JournalInput(labelText: 'Default sets'),
               onChanged: (v) => sets = v,
             ),
             TextFormField(
               initialValue: reps,
-              decoration: const JournalInput(
-                labelText: 'Default reps (optional)',
-              ),
+              decoration: JournalInput(labelText: 'Default reps (optional)'),
               onChanged: (v) => reps = v,
             ),
             TextFormField(
               initialValue: unit,
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Default unit (kg, lb or blank)',
               ),
               onChanged: (v) => unit = v.trim().toLowerCase(),
             ),
             TextFormField(
               initialValue: warmup,
-              decoration: const JournalInput(
-                labelText: 'Usual warm-up minutes',
-              ),
+              decoration: JournalInput(labelText: 'Usual warm-up minutes'),
               onChanged: (v) => warmup = v,
             ),
             TextFormField(
               initialValue: aliases,
               maxLines: null,
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Aliases',
                 hintText: 'nickname = exercise, one per line',
               ),
               onChanged: (v) => aliases = v,
             ),
-            if (error != null) JournalNotice(JournalStatus.error, error!),
+            if (error != null) JournalDialogError(error!),
           ],
         ),
         actions: [
@@ -146,12 +142,15 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
     'source': 'Reviewed by user',
     'origin': value == null ? 'unknown' : 'confirmed',
   };
-  return showDialog<Json>(
+  return showJournalDialog<Json>(
+    context,
     useRootNavigator: false,
-    context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, update) => AlertDialog(
-        title: const Text('Review interpretation'),
+        title: const JournalWords(
+          'Review interpretation',
+          inset: JournalWords.dialog,
+        ),
         scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -159,23 +158,23 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
           children: [
             TextFormField(
               initialValue: exercise,
-              decoration: const JournalInput(labelText: 'Exercise'),
+              decoration: JournalInput(labelText: 'Exercise'),
               onChanged: (v) => exercise = v.trim(),
             ),
             TextFormField(
               initialValue: station,
-              decoration: const JournalInput(labelText: 'Station or setup'),
+              decoration: JournalInput(labelText: 'Station or setup'),
               onChanged: (v) => station = v.trim(),
             ),
             TextFormField(
               initialValue: handle,
-              decoration: const JournalInput(labelText: 'Attachment'),
+              decoration: JournalInput(labelText: 'Attachment'),
               onChanged: (v) => handle = v.trim(),
             ),
             TextFormField(
               initialValue: values,
               maxLines: null,
-              decoration: const JournalInput(
+              decoration: JournalInput(
                 labelText: 'Sets · weight unit × reps',
                 hintText: '20 kg × 12',
               ),
@@ -184,7 +183,7 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
             TextFormField(
               initialValue: comment,
               maxLines: null,
-              decoration: const JournalInput(labelText: 'Comment'),
+              decoration: JournalInput(labelText: 'Comment'),
               onChanged: (v) => comment = v,
             ),
             for (final field in ['effort', 'during', 'after'])
@@ -195,7 +194,7 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
                     'effort': 'Effort',
                     'during': 'During exercise',
                     'after': 'After exercise',
-                  }[field],
+                  }[field]!,
                 ),
                 onChanged: (v) => reported[field] = v.trim(),
               ),
@@ -204,7 +203,7 @@ Future<Json?> correctAnnotation(BuildContext context, Json original) {
               onChanged: (v) => update(() => saveAlias = v!),
               title: const Text('Save exercise name as an alias'),
             ),
-            if (error != null) JournalNotice(JournalStatus.error, error!),
+            if (error != null) JournalDialogError(error!),
           ],
         ),
         actions: [
@@ -383,7 +382,10 @@ class InterpretationRow extends StatelessWidget {
           if (state == 'pending')
             Semantics(liveRegion: true, child: Text('Reading…', style: quiet))
           else ...[
-            Text(summary.isEmpty ? 'No sets found in this line' : summary),
+            Text(
+              summary.isEmpty ? 'No sets found in this line' : summary,
+              semanticsLabel: journalSpoken(summary),
+            ),
             if (questions.isNotEmpty)
               Align(
                 alignment: AlignmentDirectional.centerStart,

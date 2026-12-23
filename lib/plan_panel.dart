@@ -33,15 +33,15 @@ class PlanPanel extends StatelessWidget {
   Future<void> starting(BuildContext context) async {
     var text = '';
     String? error;
-    final sets = await showDialog<List<Json>>(
-      context: context,
+    final sets = await showJournalDialog<List<Json>>(
+      context,
       builder: (c) => StatefulBuilder(
         builder: (c, update) => AlertDialog(
           scrollable: true,
           title: const Text('Starting targets'),
           content: TextField(
             maxLines: null,
-            decoration: InputDecoration(
+            decoration: JournalInput(
               labelText: 'One set per line',
               hintText: '10 kg × 12',
               errorText: error,
@@ -146,7 +146,8 @@ class PlanPanel extends StatelessWidget {
     final proposal = progression(history, station);
     final targets = List<Json>.from(item['targets'] ?? []);
     final cursor = item['cursor'] as int? ?? 0;
-    final resting = rest.countdown != null;
+    final resting = rest.running;
+    final large = journalLarge(context);
     final reached = targets.isNotEmpty && cursor >= targets.length;
     final roles = JournalRoles.of(context);
     final text = Theme.of(context).textTheme;
@@ -179,8 +180,8 @@ class PlanPanel extends StatelessWidget {
             onPressed: () => lastTime(context, last),
             child: Text(
               'Last time ${lastTimeText(last['sets'], targets)}'.trim(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              maxLines: large ? null : 1,
+              overflow: large ? null : TextOverflow.ellipsis,
             ),
           );
     return Column(
@@ -221,14 +222,21 @@ class PlanPanel extends StatelessWidget {
             PlannedSets(targets, cursor: cursor),
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              spacing: 8,
-              children: [
-                Flexible(child: below ?? const SizedBox.shrink()),
-                if (beside != null) Flexible(child: beside),
-              ],
-            ),
+            child: large
+                ? Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [?below, ?beside],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    spacing: 8,
+                    children: [
+                      Flexible(child: below ?? const SizedBox.shrink()),
+                      if (beside != null) Flexible(child: beside),
+                    ],
+                  ),
           ),
         ],
         if (revising)
@@ -319,7 +327,12 @@ TextSpan changedSets(BuildContext context, List sets, List before) {
               color: roles.onAccent,
               borderRadius: BorderRadius.circular(7),
             ),
-            child: Text(text, style: TextStyle(color: roles.accent)),
+            // The surrounding text already scales what is placed inside it.
+            child: Text(
+              text,
+              style: TextStyle(color: roles.accent),
+              textScaler: TextScaler.noScaling,
+            ),
           ),
         );
   bool differs(int i, Object? Function(dynamic) value) =>

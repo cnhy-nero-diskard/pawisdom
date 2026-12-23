@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pawisdom/journal_components.dart';
 import 'package:pawisdom/rest_timer.dart';
 import 'package:pawisdom/today_editor.dart';
 import 'package:pawisdom/journal_shell.dart';
@@ -16,6 +18,7 @@ Map<String, dynamic> _state(int deadline) => {
   'deadline': deadline,
   'alerts': true,
   'exact': true,
+  'announced': 0,
 };
 
 void main() {
@@ -90,6 +93,7 @@ void main() {
     final key = GlobalKey<UpdateState>();
     await tester.pumpWidget(
       MaterialApp(
+        theme: journalTheme(Brightness.light),
         home: UpdateHost(
           key: key,
           checks: Checks(enabled: false),
@@ -311,7 +315,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Rest duration'));
+      await t.tap(find.textContaining('Rest length'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextFormField), '120');
       await t.tap(find.text('Save'));
@@ -321,7 +325,7 @@ void main() {
       now = 130000;
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await t.pumpAndSettle();
-      expect(reads, 2);
+      expect(reads, 3);
       expect(find.text('Rest complete'), findsOneWidget);
     },
   );
@@ -353,7 +357,11 @@ void main() {
     );
     await t.pumpAndSettle();
     Future<void> open() async {
-      await t.tap(find.byTooltip('Rest duration'));
+      await t.tap(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message == 'Rest duration',
+        ),
+      );
       await t.pumpAndSettle();
       expect(t.testTextInput.isVisible, isFalse);
     }
@@ -382,6 +390,8 @@ void main() {
   group('a finished rest', () {
     late int now, deadline;
     late List<String> calls;
+    var spoken = false;
+    setUp(() => spoken = false);
 
     Future<void> open(WidgetTester t) async {
       t.view.devicePixelRatio = 1;
@@ -391,7 +401,7 @@ void main() {
       calls = [];
       messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
         calls.add(call.method);
-        return _state(deadline);
+        return {..._state(deadline), 'spoken': spoken};
       });
       final note = TextEditingController(text: 'Bench');
       addTearDown(note.dispose);
@@ -481,6 +491,136 @@ void main() {
       expect(t.getTopLeft(find.byType(TextField)), field);
     });
 
+    /// What a screen reader hears from the app over a rest of 90 seconds.
+    Future<List<String>> listenToRest(WidgetTester t) async {
+      now = 0;
+      deadline = 90000;
+      final semantics = t.ensureSemantics();
+      final heard = <String>[];
+      messenger.setMockDecodedMessageHandler<Object?>(
+        SystemChannels.accessibility,
+        (message) async {
+          heard.add('$message');
+          return null;
+        },
+      );
+      addTearDown(
+        () => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility,
+          null,
+        ),
+      );
+      // Android speaks a live region when it appears or its label changes.
+      var regions = <int, String>{};
+      void listen() {
+        final next = <int, String>{};
+        bool visit(SemanticsNode node) {
+          if (node.flagsCollection.isLiveRegion) {
+            next[node.id] = node.label;
+            if (node.label.isNotEmpty && regions[node.id] != node.label) {
+              heard.add(node.label);
+            }
+          }
+          node.visitChildren(visit);
+          return true;
+        }
+
+        visit(
+          t
+              .binding
+              .renderViews
+              .single
+              .owner!
+              .semanticsOwner!
+              .rootSemanticsNode!,
+        );
+        regions = next;
+      }
+
+      Future<void> tick(int milliseconds) async {
+        now += milliseconds;
+        await t.pump(Duration(milliseconds: milliseconds));
+        listen();
+      }
+
+      Future<void> keyboard(bool open) async {
+        t.view.viewInsets = open
+            ? const FakeViewPadding(bottom: 320)
+            : FakeViewPadding.zero;
+        for (var frame = 0; frame < 10; frame++) {
+          await t.pump(const Duration(milliseconds: 50));
+          listen();
+        }
+      }
+
+      await open(t);
+      listen();
+      final read = <String>{};
+      for (var second = 0; second < 89; second++) {
+        if (second == 30) {
+          await t.showKeyboard(find.byType(TextField));
+          await keyboard(true);
+        }
+        if (second == 60) await keyboard(false);
+        await tick(1000);
+        final left = RegExp(r'Rest, [\w ]+ left');
+        read.add(
+          left.stringMatch(
+            t.getSemantics(find.text(restClock(89 - second))).label,
+          )!,
+        );
+      }
+      expect(read, hasLength(89));
+      expect(
+        read,
+        containsAll([
+          'Rest, 1 minute 1 second left',
+          'Rest, 1 minute left',
+          'Rest, 59 seconds left',
+        ]),
+      );
+      expect(heard, isEmpty);
+
+      await tick(1000);
+      await tick(200);
+      // The header is laid out again, which must not repeat the notice.
+      await keyboard(true);
+      await keyboard(false);
+      expect(notice, findsOneWidget);
+      // Focus that leaves the countdown must not find it a second time.
+      expect(
+        find.bySemanticsLabel('Rest complete'),
+        spoken ? findsNothing : findsOneWidget,
+      );
+      await t.pump(restNotice);
+      await t.pumpAndSettle();
+      listen();
+      expect(notice, findsNothing);
+      semantics.dispose();
+      return heard;
+    }
+
+    testWidgets('is announced once, after a silent rest', (t) async {
+      expect(await listenToRest(t), ['Rest complete']);
+      expect(calls, ['read']);
+    });
+
+    testWidgets('leaves the announcement to an alert that speaks', (t) async {
+      spoken = true;
+      expect(await listenToRest(t), isEmpty);
+      expect(calls, ['read']);
+    });
+
+    testWidgets('cancels a late alert once a screen reader heard it', (
+      t,
+    ) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      expect(await listenToRest(t), ['Rest complete']);
+      expect(calls, ['read', 'clear']);
+    });
+
     testWidgets('waits for the app to return', (t) async {
       now = 0;
       deadline = 48000;
@@ -516,6 +656,186 @@ void main() {
       deadline = 48000;
       await open(t);
       expect(notice, findsNothing);
+    });
+  });
+
+  group('a rest that finishes while Today is covered', () {
+    late int now, deadline;
+    late List<String> calls;
+    var alertHeard = false;
+
+    Future<void> open(WidgetTester t, {bool screenReader = true}) async {
+      now = 0;
+      deadline = 1000;
+      calls = [];
+      alertHeard = false;
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(accessibleNavigation: screenReader);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      messenger.setMockMethodCallHandler(RestTimer.channel, (call) async {
+        calls.add(call.method);
+        return {
+          ..._state(deadline),
+          'spoken': false,
+          'announced': call.method == 'read' && alertHeard ? deadline : 0,
+        };
+      });
+      await t.pumpWidget(
+        MaterialApp(
+          theme: journalTheme(Brightness.light),
+          home: Builder(
+            builder: (context) => RestAnnouncementScope(
+              visible: ModalRoute.isCurrentOf(context) != false,
+              child: Navigator(
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => JournalShell(
+                    store: _Store(),
+                    records: () => Stream.value([]),
+                    refresh: () {},
+                    profile: const SizedBox(),
+                    today: RestTimer(
+                      owner: 'owner',
+                      session: 'session',
+                      now: () => now,
+                      onStart: () {},
+                      builder: (rest) => Column(
+                        children: [
+                          RestAnnouncement(rest),
+                          if (rest.running) rest.countdown(),
+                          if (rest.complete) const Text('Rest complete'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    Future<void> expire(WidgetTester t) async {
+      now = deadline;
+      await t.pump(const Duration(milliseconds: 250));
+      await t.pumpAndSettle();
+      expect(calls, ['read']);
+    }
+
+    Future<void> returnToToday(WidgetTester t) async {
+      await t.tap(find.byKey(const ValueKey('Today')));
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(calls, ['read', 'read', 'clear']);
+    }
+
+    testWidgets('keeps the alert pending on another tab', (t) async {
+      await open(t);
+      await t.tap(find.byKey(const ValueKey('History')));
+      await t.pumpAndSettle();
+      await expire(t);
+      await returnToToday(t);
+    });
+
+    testWidgets('keeps the alert pending behind a dialog', (t) async {
+      await open(t);
+      final shell = t.element(find.byType(JournalShell));
+      final dialog = showJournalDialog<void>(
+        shell,
+        builder: (_) => const AlertDialog(title: Text('Covered dialog')),
+      );
+      await t.pumpAndSettle();
+      await expire(t);
+      Navigator.of(shell, rootNavigator: true).pop();
+      await dialog;
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(calls, ['read', 'read', 'clear']);
+    });
+
+    testWidgets('keeps the alert pending behind a pushed page', (t) async {
+      await open(t);
+      final shell = t.element(find.byType(JournalShell));
+      Navigator.of(shell, rootNavigator: true).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Covered page')),
+        ),
+      );
+      await t.pumpAndSettle();
+      await expire(t);
+      Navigator.of(shell, rootNavigator: true).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(calls, ['read', 'read', 'clear']);
+    });
+
+    testWidgets('keeps the alert pending behind a journal page', (t) async {
+      await open(t);
+      final shell = t.element(find.byType(JournalShell));
+      Navigator.of(shell).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Covered journal page')),
+        ),
+      );
+      await t.pumpAndSettle();
+      await expire(t);
+      Navigator.of(shell).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(calls, ['read', 'read', 'clear']);
+    });
+
+    testWidgets('does not repeat an alert heard on another tab', (t) async {
+      final semantics = t.ensureSemantics();
+      await open(t);
+      await t.tap(find.byKey(const ValueKey('History')));
+      await t.pumpAndSettle();
+      await expire(t);
+      alertHeard = true;
+      await t.tap(find.byKey(const ValueKey('Today')));
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(RestAnnouncement),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.liveRegion == true,
+          ),
+        ),
+        findsNothing,
+      );
+      expect(calls, ['read', 'read']);
+      semantics.dispose();
+    });
+
+    testWidgets('shows a silent notice after a phone alert while locked', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      await open(t, screenReader: false);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await expire(t);
+      expect(find.text('Rest complete'), findsNothing);
+
+      alertHeard = true;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(find.text('Rest complete'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(RestAnnouncement),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.liveRegion == true,
+          ),
+        ),
+        findsNothing,
+      );
+      expect(calls, ['read', 'read']);
+      semantics.dispose();
     });
   });
 }

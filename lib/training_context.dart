@@ -18,6 +18,7 @@ class _ObservationFormState extends State<ObservationForm> {
   String before = '';
   String after = '';
   String note = '';
+  String? error;
 
   Fields? reading(String value) {
     final text = value.trim();
@@ -33,62 +34,62 @@ class _ObservationFormState extends State<ObservationForm> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Training context'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 14,
-          children: [
-            DropdownButtonFormField<String>(
-              itemHeight: null,
-              initialValue: line ?? '',
-              decoration: const JournalInput(labelText: 'Attach to'),
-              isExpanded: true,
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Workout')),
-                for (final item in widget.lines.where(
-                  (l) => l['text'].toString().isNotEmpty,
-                ))
-                  DropdownMenuItem(
-                    value: item['id'] as String,
-                    child: Text(item['text'], overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (v) => line = v,
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: when,
-              isExpanded: true,
-              itemHeight: null,
-              decoration: const JournalInput(labelText: 'Timing'),
-              items: [
-                for (final value in [
-                  'Before workout',
-                  'During workout',
-                  'After workout',
-                ])
-                  DropdownMenuItem(value: value, child: Text(value)),
-              ],
-              onChanged: (v) => when = v!,
-            ),
-            TextField(
-              decoration: const JournalInput(labelText: 'Effort'),
-              onChanged: (v) => effort = v,
-            ),
-            TextField(
-              decoration: const JournalInput(labelText: 'Before · BPM or zone'),
-              onChanged: (v) => before = v,
-            ),
-            TextField(
-              decoration: const JournalInput(labelText: 'After · BPM or zone'),
-              onChanged: (v) => after = v,
-            ),
-            TextField(
-              decoration: const JournalInput(labelText: 'Observation'),
-              maxLines: null,
-              onChanged: (v) => note = v,
-            ),
-          ],
-        ),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 14,
+        children: [
+          DropdownButtonFormField<String>(
+            itemHeight: null,
+            initialValue: line ?? '',
+            decoration: JournalInput(labelText: 'Attach to'),
+            isExpanded: true,
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Workout')),
+              for (final item in widget.lines.where(
+                (l) => l['text'].toString().isNotEmpty,
+              ))
+                DropdownMenuItem(
+                  value: item['id'] as String,
+                  child: Text(item['text'], overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (v) => line = v,
+          ),
+          DropdownButtonFormField<String>(
+            initialValue: when,
+            isExpanded: true,
+            itemHeight: null,
+            decoration: JournalInput(labelText: 'Timing'),
+            items: [
+              for (final value in [
+                'Before workout',
+                'During workout',
+                'After workout',
+              ])
+                DropdownMenuItem(value: value, child: Text(value)),
+            ],
+            onChanged: (v) => when = v!,
+          ),
+          TextField(
+            decoration: JournalInput(labelText: 'Effort'),
+            onChanged: (v) => effort = v,
+          ),
+          TextField(
+            decoration: JournalInput(labelText: 'Before · BPM or zone'),
+            onChanged: (v) => before = v,
+          ),
+          TextField(
+            decoration: JournalInput(labelText: 'After · BPM or zone'),
+            onChanged: (v) => after = v,
+          ),
+          TextField(
+            decoration: JournalInput(labelText: 'Observation'),
+            maxLines: null,
+            onChanged: (v) => note = v,
+          ),
+          if (error != null) JournalDialogError(error!),
+        ],
       ),
       actions: [
         TextButton(
@@ -98,6 +99,9 @@ class _ObservationFormState extends State<ObservationForm> {
         FilledButton(
           onPressed: () {
             if ([effort, before, after, note].every((v) => v.trim().isEmpty)) {
+              setState(
+                () => error = 'Enter an effort, a reading or an observation.',
+              );
               return;
             }
             Navigator.pop(context, <String, dynamic>{

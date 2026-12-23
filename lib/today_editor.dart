@@ -3,6 +3,8 @@ import 'dart:ui' show FlutterView, lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'journal_components.dart' show journalLarge;
+import 'journal_motion.dart';
 import 'journal_theme.dart';
 import 'rest_timer.dart';
 
@@ -83,7 +85,7 @@ class _TodayEditorState extends State<TodayEditor>
     super.didChangeDependencies();
     view = View.of(context);
     current = ModalRoute.isCurrentOf(context) ?? true;
-    still = MediaQuery.disableAnimationsOf(context);
+    still = journalStill(context);
     follow();
   }
 
@@ -156,9 +158,9 @@ class _TodayEditorState extends State<TodayEditor>
     final roles = JournalRoles.of(context);
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final countdown = widget.rest.countdown;
+    final resting = widget.rest.running;
     final complete = widget.rest.complete;
-    final large = scaler.scale(14) > 20;
+    final large = journalLarge(context);
     final exercise = widget.exercise;
     final target = widget.target;
     final headerButton = TextButton.styleFrom(
@@ -176,12 +178,12 @@ class _TodayEditorState extends State<TodayEditor>
               onPressed: widget.onNext,
               child: Text(
                 'Next · ${widget.next}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: large ? null : 1,
+                overflow: large ? null : TextOverflow.ellipsis,
               ),
             ),
           );
-    final compact = typing && (exercise != null || countdown != null);
+    final compact = typing && (exercise != null || resting);
     Widget title(String text, TextStyle style) => Expanded(
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -201,52 +203,89 @@ class _TodayEditorState extends State<TodayEditor>
           spacing: 8,
           children: [
             Expanded(
-              child: AnimatedSwitcher(
-                duration: still ? Duration.zero : layout.duration!,
-                child: SizedBox(
-                  key: ValueKey((compact, complete)),
-                  height: 48,
-                  child: Row(
-                    children: [
-                      if (compact)
-                        title(
-                          exercise ?? 'Pawisdom',
-                          theme.textTheme.titleMedium!,
-                        )
-                      else if (!complete && exercise != null) ...[
-                        _Position(
-                          widget.position ?? 'Routine',
-                          onPressed: widget.onRoutine,
-                          shrink: large,
-                        ),
-                        if (!large) Expanded(child: next),
-                      ] else if (!complete) ...[
-                        Image.asset(
-                          'assets/icon/pawisdom_foreground_1024.png',
-                          width: 48,
-                          height: 48,
-                          excludeFromSemantics: true,
-                        ),
-                        title('Pawisdom', theme.textTheme.headlineLarge!),
-                      ],
-                      // The line keeps its height, so a finished rest comes
-                      // and goes without moving the note.
-                      if (complete)
-                        _RestPill([
-                          const Icon(Icons.check, size: 18),
-                          Semantics(
-                            liveRegion: true,
-                            child: const Text('Rest complete'),
-                          ),
-                        ])
-                      else if (compact && countdown != null)
-                        _RestPill([
-                          Text(countdown),
-                          if (target != null) Text(target),
-                        ]),
-                    ],
+              child: Stack(
+                alignment: AlignmentDirectional.centerStart,
+                children: [
+                  // Below the line, so touch exploration finds its buttons.
+                  Positioned.fill(child: RestAnnouncement(widget.rest)),
+                  AnimatedSwitcher(
+                    duration: journalDuration(context, layout.duration!),
+                    child: SizedBox(
+                      key: ValueKey(compact),
+                      height: 48,
+                      child: compact
+                          // Side by side, large text would leave the name too
+                          // little room to read.
+                          ? Flex(
+                              direction: large
+                                  ? Axis.vertical
+                                  : Axis.horizontal,
+                              crossAxisAlignment: large
+                                  ? CrossAxisAlignment.start
+                                  : CrossAxisAlignment.center,
+                              children: [
+                                title(
+                                  exercise ?? 'Pawisdom',
+                                  theme.textTheme.titleMedium!,
+                                ),
+                                if (complete)
+                                  _RestPill.complete
+                                else if (resting)
+                                  _RestPill([
+                                    widget.rest.countdown(),
+                                    if (target != null) Text(target),
+                                  ]),
+                              ],
+                            )
+                          // Fades behind a finished rest but stays for a
+                          // screen reader, whose focus would otherwise move
+                          // to the notice and read it a second time.
+                          : IgnorePointer(
+                              ignoring: complete,
+                              child: AnimatedOpacity(
+                                opacity: complete ? 0 : 1,
+                                alwaysIncludeSemantics: true,
+                                duration: journalDuration(
+                                  context,
+                                  layout.duration!,
+                                ),
+                                child: Row(
+                                  children: [
+                                    if (exercise != null) ...[
+                                      _Position(
+                                        widget.position ?? 'Routine',
+                                        onPressed: widget.onRoutine,
+                                        shrink: large,
+                                      ),
+                                      if (!large) Expanded(child: next),
+                                    ] else ...[
+                                      Image.asset(
+                                        'assets/icon/pawisdom_foreground_1024.png',
+                                        width: 48,
+                                        height: 48,
+                                        excludeFromSemantics: true,
+                                      ),
+                                      title(
+                                        'Pawisdom',
+                                        theme.textTheme.headlineLarge!,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                    ),
                   ),
-                ),
+                  // The line keeps its height, so a finished rest comes and
+                  // goes without moving the note.
+                  if (!compact)
+                    AnimatedSwitcher(
+                      duration: journalDuration(context, layout.duration!),
+                      child: complete
+                          ? const Row(children: [_RestPill.complete])
+                          : const SizedBox.shrink(),
+                    ),
+                ],
               ),
             ),
             _Finish(onPressed: widget.onFinish, large: scaler.scale(16) > 24),
@@ -284,7 +323,7 @@ class _TodayEditorState extends State<TodayEditor>
               guidance
             else ...[
               if (exercise != null) ExerciseTitle(exercise),
-              if (countdown != null) ...[
+              if (resting) ...[
                 const SizedBox(height: 12),
                 RestCard(widget.rest, target: target),
                 Align(
@@ -340,10 +379,7 @@ class _TodayEditorState extends State<TodayEditor>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Collapse(
-                  shown,
-                  child: _Resize(still: still, child: trainingHeader),
-                ),
+                _Collapse(shown, child: _Resize(child: trainingHeader)),
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -392,8 +428,8 @@ class _TodayEditorState extends State<TodayEditor>
         ),
         _NoteBar(
           onContext: widget.onContext,
-          status: widget.status?.call(!typing && countdown == null && !large),
-          rest: countdown == null ? widget.rest.start : null,
+          status: widget.status?.call(!typing && !resting && !large),
+          rest: resting ? null : widget.rest.start,
           shown: shown,
           large: large,
         ),
@@ -440,21 +476,23 @@ class _Position extends StatelessWidget {
       flex: shrink ? 1 : 0,
       child: Padding(
         padding: const EdgeInsetsDirectional.only(start: 4),
-        child: Tooltip(
-          message: 'Routine',
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: color,
-              side: BorderSide(color: color.withValues(alpha: .5)),
-              minimumSize: const Size(48, 38),
-              padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+        child: MergeSemantics(
+          child: Tooltip(
+            message: 'Routine',
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: color,
+                side: BorderSide(color: color.withValues(alpha: .5)),
+                minimumSize: const Size(48, 38),
+                padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
+              ),
+              onPressed: onPressed,
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.expand_more, size: 20),
+              label: shrink
+                  ? FittedBox(fit: BoxFit.scaleDown, child: Text(label))
+                  : Text(label),
             ),
-            onPressed: onPressed,
-            iconAlignment: IconAlignment.end,
-            icon: const Icon(Icons.expand_more, size: 20),
-            label: shrink
-                ? FittedBox(fit: BoxFit.scaleDown, child: Text(label))
-                : Text(label),
           ),
         ),
       ),
@@ -467,23 +505,34 @@ class _RestPill extends StatelessWidget {
   const _RestPill(this.children);
   final List<Widget> children;
 
+  /// The notice of a finished rest. RestAnnouncement speaks for it.
+  static const complete = _RestPill([
+    Icon(Icons.check, size: 18),
+    ExcludeSemantics(child: Text('Rest complete')),
+  ]);
+
   @override
   Widget build(BuildContext context) {
     final roles = JournalRoles.of(context);
+    // Below the name of the exercise, both get half the height of the line.
+    final large = journalLarge(context);
     return Flexible(
-      flex: 2,
-      child: Container(
-        margin: const EdgeInsets.only(left: 6),
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: roles.accent,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: IconTheme.merge(
-            data: IconThemeData(color: roles.onAccent),
-            child: Row(spacing: 8, children: children),
+      flex: large ? 1 : 2,
+      child: Semantics(
+        container: true,
+        child: Container(
+          margin: EdgeInsets.only(left: large ? 0 : 6),
+          padding: EdgeInsets.symmetric(horizontal: 6, vertical: large ? 2 : 6),
+          decoration: BoxDecoration(
+            color: roles.accent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: IconTheme.merge(
+              data: IconThemeData(color: roles.onAccent),
+              child: Row(spacing: 8, children: children),
+            ),
           ),
         ),
       ),
@@ -493,12 +542,11 @@ class _RestPill extends StatelessWidget {
 
 /// Eases the note into place when the rest countdown comes and goes.
 class _Resize extends StatelessWidget {
-  const _Resize({required this.still, required this.child});
-  final bool still;
+  const _Resize({required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => still
+  Widget build(BuildContext context) => journalStill(context)
       ? child
       : AnimatedSize(
           duration: const Duration(milliseconds: 240),
@@ -573,6 +621,7 @@ class _NoteBar extends StatelessWidget {
             children: [
               Tooltip(
                 message: 'Training context',
+                excludeFromSemantics: true,
                 child: TextButton.icon(
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: onContext,

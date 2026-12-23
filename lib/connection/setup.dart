@@ -220,7 +220,9 @@ class _SetupState extends State<Setup> {
   List<Widget> outcome(_Source of) => [
     if (source == of && busy) ...[
       const SizedBox(height: 12),
-      const LinearProgressIndicator(),
+      JournalProgress(
+        of == _Source.google ? 'Finding your projects' : 'Reading the file',
+      ),
     ],
     if (source == of && problem != null) ...[
       const SizedBox(height: 12),
@@ -251,7 +253,7 @@ class _SetupState extends State<Setup> {
               detail: project.projectId,
               onPressed: busy ? null : () => select(project),
             ),
-          if (busy) const LinearProgressIndicator(),
+          if (busy) const JournalProgress('Opening the project'),
           const SizedBox(height: 8),
           TextButton(
             style: journalButton(context),

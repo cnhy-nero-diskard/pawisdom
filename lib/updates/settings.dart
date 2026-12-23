@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../journal_components.dart';
+import '../journal_motion.dart';
 import '../journal_theme.dart';
 import 'checks.dart';
 import 'download.dart';
@@ -272,7 +273,8 @@ class UpdateState extends State<UpdateHost> with WidgetsBindingObserver {
       try {
         await widget.checks.skip(release!);
       } catch (_) {
-        message = 'Could not save your choice.';
+        message =
+            'Could not skip this version. Check for updates to choose again.';
       }
     }
     refresh();
@@ -364,6 +366,7 @@ class UpdateSettings extends StatelessWidget {
         }
         return PopupMenuButton<String>(
           tooltip: 'Settings',
+          popUpAnimationStyle: journalAnimation(context),
           icon: const Icon(Icons.settings_outlined),
           itemBuilder: (_) => [
             if (host.downloaded != null)
@@ -448,15 +451,17 @@ class TransferIndicator extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
-                  child: Row(
+                  // In large text the action moves below the progress.
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    runAlignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          job == null
-                              ? 'Installing update…'
-                              : 'Downloading · $progress',
-                          style: TextStyle(color: roles.onAccent),
-                        ),
+                      Text(
+                        job == null
+                            ? 'Installing update…'
+                            : 'Downloading · $progress',
+                        style: TextStyle(color: roles.onAccent),
                       ),
                       if (job != null)
                         TextButton(
@@ -495,7 +500,7 @@ class AppUpdates extends StatelessWidget {
   Widget build(BuildContext context) {
     final host = UpdateHost.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('App updates')),
+      appBar: AppBar(title: const JournalFit('App updates')),
       body: host == null || !host.available
           ? const Padding(
               padding: EdgeInsets.all(16),
@@ -517,7 +522,9 @@ class AppUpdates extends StatelessWidget {
                             'Checking GitHub for updates',
                           ),
                           const SizedBox(height: 12),
-                          const LinearProgressIndicator(),
+                          const ExcludeSemantics(
+                            child: LinearProgressIndicator(),
+                          ),
                         ],
                         if (host.stopped case final reason?) ...[
                           JournalNotice(JournalStatus.warning, reason),

@@ -16,7 +16,9 @@ import 'session_records.dart';
 import 'health.dart';
 import 'profile.dart';
 import 'journal_components.dart';
+import 'journal_motion.dart';
 import 'journal_shell.dart';
+import 'rest_timer.dart';
 import 'journal_store.dart';
 import 'live_note.dart';
 import 'journal_theme.dart';
@@ -38,6 +40,7 @@ class WorkoutJournal extends StatelessWidget {
       darkTheme: journalTheme(Brightness.dark),
       themeMode: ThemeMode.system,
       themeAnimationDuration: Duration.zero,
+      builder: (context, child) => JournalMotion(child: child!),
       // Emulator mode is resolved before any saved configuration.
       home: UpdateHost(
         checks: Checks(
@@ -60,18 +63,27 @@ class WorkoutJournal extends StatelessWidget {
     try {
       compiled = compiledConfig;
     } on ConfigProblem catch (problem) {
-      return EntryPage(
-        children: [
-          const JournalHeading('This build cannot connect'),
-          JournalNotice(
-            JournalStatus.error,
-            "This build's Firebase configuration is invalid: $problem",
-          ),
-        ],
-      );
+      return InvalidBuild(problem);
     }
     return Startup(journal: (_) => const AuthGate(), compiled: compiled);
   }
+}
+
+/// Shown when the build carries a configuration it can't use.
+class InvalidBuild extends StatelessWidget {
+  const InvalidBuild(this.problem, {super.key});
+  final ConfigProblem problem;
+
+  @override
+  Widget build(BuildContext context) => EntryPage(
+    children: [
+      const JournalHeading('This build cannot connect'),
+      JournalNotice(
+        JournalStatus.error,
+        '$problem Install a build with a valid Firebase configuration.',
+      ),
+    ],
+  );
 }
 
 /// Starts the emulators' fixed configuration.
@@ -159,9 +171,17 @@ class _JournalHomeState extends State<JournalHome> {
     super.dispose();
   }
 
-  // Scope all detail routes to this account and connection generation.
   @override
-  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
+  Widget build(BuildContext context) => RestAnnouncementScope(
+    visible: ModalRoute.isCurrentOf(context) != false,
+    child: routes,
+  );
+
+  final navigator = GlobalKey<NavigatorState>();
+
+  // Scope all detail routes to this account and connection generation. Built
+  // once, so that a dialog over the journal doesn't rebuild every route.
+  late final routes = NavigatorPopHandler<Object?>(
     onPopWithResult: (result) => navigator.currentState?.pop(result),
     child: Navigator(
       key: navigator,
@@ -176,6 +196,4 @@ class _JournalHomeState extends State<JournalHome> {
       ),
     ),
   );
-
-  final navigator = GlobalKey<NavigatorState>();
 }

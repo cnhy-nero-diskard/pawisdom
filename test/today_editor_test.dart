@@ -305,7 +305,7 @@ void main() {
     addTearDown(note.dispose);
     await t.pumpWidget(today(note));
     await t.pumpAndSettle();
-    final bar = find.byTooltip('Training context');
+    final bar = find.text('Context');
     final before = t.getTopLeft(bar);
     for (final count in [1, 13, 40]) {
       await t.enterText(
@@ -467,7 +467,7 @@ void main() {
             builder: (context, value, _) {
               final rest = value
                   ? RestView(
-                      countdown: '0:48',
+                      remaining: 48,
                       left: .5,
                       start: const SizedBox(),
                       length: TextButton(
@@ -528,7 +528,7 @@ void main() {
             builder: (context, value, _) {
               final rest = value
                   ? RestView(
-                      countdown: '0:48',
+                      remaining: 48,
                       left: .5,
                       start: const SizedBox(),
                       length: TextButton(
@@ -642,9 +642,9 @@ void main() {
     addTearDown(t.view.reset);
     final note = TextEditingController();
     addTearDown(note.dispose);
-    for (final countdown in [null, '1:48']) {
+    for (final remaining in [0, 108]) {
       final rest = RestView(
-        countdown: countdown,
+        remaining: remaining,
         left: .5,
         start: const FilledButton(onPressed: null, child: Text('Rest')),
         length: TextButton(
@@ -685,7 +685,7 @@ void main() {
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
         expect(find.text('Finish').hitTestable(), findsOneWidget);
-        if (countdown == null) {
+        if (remaining == 0) {
           expect(find.text('Rest').hitTestable(), findsOneWidget);
         }
       }

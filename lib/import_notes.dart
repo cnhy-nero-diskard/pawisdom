@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'failure.dart';
 import 'history.dart' show SourceNote;
 import 'interpretation.dart';
 import 'journal_components.dart';
@@ -99,7 +100,15 @@ class _HistoricalImportState extends State<HistoricalImport> {
         ready = true;
       });
     } catch (e) {
-      if (mounted) setState(() => error = 'Could not load import: $e');
+      if (mounted) {
+        setState(
+          () => error = failureText(
+            'Could not load your import',
+            e,
+            retry: 'open this screen again',
+          ),
+        );
+      }
     }
   }
 
@@ -112,13 +121,24 @@ class _HistoricalImportState extends State<HistoricalImport> {
   void persist() {
     unawaited(
       widget.store.writer.set(stage, state).catchError((Object e) {
-        if (mounted) setState(() => error = 'Could not save preview: $e');
+        if (mounted) {
+          setState(
+            () => error = failureText(
+              'Could not save this preview',
+              e,
+              retry: 'edit it to save again',
+            ),
+          );
+        }
       }),
     );
   }
 
   void preview() {
-    if (source.text.trim().isEmpty) return;
+    if (source.text.trim().isEmpty) {
+      setState(() => error = 'Paste at least one session first.');
+      return;
+    }
     setState(() {
       sessions = stageSessions(source.text, newId, rules, equipment: equipment);
       error = null;
@@ -220,10 +240,9 @@ class _HistoricalImportState extends State<HistoricalImport> {
         },
       };
       unawaited(
-        widget.store.writer.set(
-          widget.store.owner.collection('settings').doc('rules'),
-          rules,
-        ),
+        widget.store.writer
+            .set(widget.store.owner.collection('settings').doc('rules'), rules)
+            .catchError(journalFailure(context, 'Could not save this alias')),
       );
     }
     persist();
@@ -267,7 +286,13 @@ class _HistoricalImportState extends State<HistoricalImport> {
       if (mounted) setState(() => saved = true);
     } catch (e) {
       if (mounted) {
-        setState(() => error = 'Save interrupted. Retry this batch. $e');
+        setState(
+          () => error = failureText(
+            'Save interrupted',
+            e,
+            retry: 'approve these sessions again',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => saving = false);
@@ -343,7 +368,7 @@ class _HistoricalImportState extends State<HistoricalImport> {
       ),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Import workout notes')),
+      appBar: AppBar(title: const JournalFit('Import workout notes')),
       bottomNavigationBar: keyboardOpen ? null : footer,
       body: !ready
           ? Padding(

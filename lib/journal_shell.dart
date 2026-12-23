@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'connection/session.dart';
@@ -5,6 +6,7 @@ import 'history.dart';
 import 'journal_components.dart';
 import 'journal_store.dart';
 import 'journal_theme.dart';
+import 'rest_timer.dart';
 import 'session_records.dart';
 import 'updates/settings.dart';
 
@@ -91,13 +93,20 @@ class _JournalShellState extends State<JournalShell>
               children: [
                 Icon(destination.icon, color: color),
                 const SizedBox(height: 4),
-                Text(
-                  destination.label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: color,
-                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                // Four words share the width of a narrow phone, so they stop
+                // growing at 125% and stay whole.
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.25,
+                  child: Text(
+                    destination.label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: color,
+                      fontWeight: selected
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -135,7 +144,18 @@ class _JournalShellState extends State<JournalShell>
               builder: (context, snapshot) => IndexedStack(
                 index: page.index,
                 children: [
-                  ExcludeFocus(excluding: !today, child: widget.today),
+                  // Reads the scope for Today alone. The other tabs need not
+                  // rebuild whenever a dialog opens or closes.
+                  Builder(
+                    builder: (context) => RestAnnouncementScope(
+                      visible:
+                          today && RestAnnouncementScope.visibleOf(context),
+                      child: ExcludeFocus(
+                        excluding: !today,
+                        child: widget.today,
+                      ),
+                    ),
+                  ),
                   for (final progress in [false, true])
                     History(
                       store: widget.store,
@@ -163,13 +183,20 @@ class _JournalShellState extends State<JournalShell>
         ],
       ),
     );
+    // Without an AppBar, Android would keep the status icons of the page
+    // before, which are light to suit its green header.
+    final light = Theme.of(context).brightness == Brightness.light;
+    final statusBar = SystemUiOverlayStyle(
+      statusBarIconBrightness: light ? Brightness.dark : Brightness.light,
+      statusBarBrightness: light ? Brightness.light : Brightness.dark,
+    );
     // The builders below run on every frame of the keyboard's movement. The
     // body and navigation are built above so that those frames only lay out.
     return Builder(
       builder: (context) => Scaffold(
         // Behind a dialog or sheet, the page ignores that route's keyboard.
         resizeToAvoidBottomInset: ModalRoute.isCurrentOf(context) ?? true,
-        body: body,
+        body: AnnotatedRegion(value: statusBar, child: body),
         // The keyboard slides over the bar, so it is only hidden from
         // assistive technology and focus.
         bottomNavigationBar: Builder(

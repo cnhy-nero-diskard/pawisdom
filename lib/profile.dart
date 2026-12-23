@@ -26,12 +26,9 @@ class Profile extends StatelessWidget {
     final ref = store.owner
         .collection('settings')
         .doc(routines ? 'gym' : 'rules');
-    void problem(Object error) {
-      if (context.mounted) {
-        showJournalFeedback(context, 'Could not access settings: $error');
-      }
-    }
-
+    final name = routines ? 'gym equipment' : 'shorthand';
+    final unread = journalFailure(context, 'Could not open your $name');
+    final unsaved = journalFailure(context, 'Could not save your $name');
     try {
       final data = (await ref.get()).data();
       if (!context.mounted) return;
@@ -49,24 +46,16 @@ class Profile extends StatelessWidget {
       } else {
         final next = await editRules(context, {...defaultRules, ...?data});
         if (next != null && context.mounted) {
-          unawaited(store.writer.set(ref, next).catchError(problem));
+          unawaited(store.writer.set(ref, next).catchError(unsaved));
         }
       }
     } catch (e) {
-      problem(e);
+      unread(e);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.headlineSmall
-            ?.copyWith(color: Theme.of(context).colorScheme.primary),
-      ),
-    );
     Widget entry(String label, IconData icon, VoidCallback open) => Column(
       children: [
         const Divider(height: 1),
@@ -78,9 +67,9 @@ class Profile extends StatelessWidget {
       MaterialPageRoute(builder: (_) => screen),
     );
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
-        heading('Training'),
+        const JournalHeading('Training'),
         entry(
           'Routines',
           Icons.assignment_outlined,
@@ -96,7 +85,7 @@ class Profile extends StatelessWidget {
           Icons.edit_outlined,
           () => training(context, routines: false),
         ),
-        heading('Data'),
+        const JournalHeading('Data'),
         entry('Connected workouts', Icons.link, () {
           connection.status();
           push(HealthSettings(connection: connection));
@@ -111,7 +100,7 @@ class Profile extends StatelessWidget {
           Icons.monitor_weight_outlined,
           () => push(WeightImport(store: store)),
         ),
-        heading('Settings'),
+        const JournalHeading('Settings'),
         entry(
           'AI settings',
           Icons.auto_awesome_outlined,
@@ -135,7 +124,7 @@ class AccountProject extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = ConnectionScope.maybeOf(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Account and project')),
+      appBar: AppBar(title: const JournalFit('Account and project')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [

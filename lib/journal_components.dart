@@ -1,16 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'failure.dart';
+import 'journal_motion.dart';
 import 'journal_theme.dart';
-
-AnimationStyle? _motion(BuildContext context) =>
-    MediaQuery.disableAnimationsOf(context) ? AnimationStyle.noAnimation : null;
 
 /// The shared touch size and focus ring for any button.
 ButtonStyle journalButton(BuildContext context, {bool onAccent = false}) {
   final roles = JournalRoles.of(context);
   return ButtonStyle(
     minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
-    animationDuration: _motion(context)?.duration,
+    animationDuration: journalAnimation(context)?.duration,
     side: WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.focused)
           ? BorderSide(
@@ -100,20 +99,102 @@ class JournalMark extends StatelessWidget {
 }
 
 /// The same outline for editable, validated and dropdown fields.
+///
+/// Its label shrinks to fit a narrow field in large text. Flutter's own label
+/// would end in an ellipsis.
 class JournalInput extends InputDecoration {
-  const JournalInput({
-    required super.labelText,
+  JournalInput({
+    required String labelText,
     super.hintText,
     super.errorText,
     super.focusedBorder,
     super.helperText,
     super.alignLabelWithHint,
   }) : super(
+         label: JournalFit(labelText),
          border: const OutlineInputBorder(),
-         errorMaxLines: 4,
-         helperMaxLines: 3,
-         hintMaxLines: 3,
+         errorMaxLines: 8,
+         helperMaxLines: 8,
+         hintMaxLines: 8,
        );
+}
+
+/// How a screen reader says [text] when a question mark in it stands for a
+/// missing value, which it would skip. Null when nothing is missing.
+String? journalSpoken(String text) {
+  final spoken = text
+      .replaceAll('? ?', 'unknown weight')
+      .replaceAll('? ×', 'unknown unit ×')
+      .replaceAllMapped(
+        RegExp(r'(^|[\s,(])\?(?=$|[\s,)])', multiLine: true),
+        (m) => '${m[1]}unknown',
+      );
+  return spoken == text ? null : spoken;
+}
+
+/// Whether text is so large that things side by side need a line each.
+bool journalLarge(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) > 20;
+
+/// One line of text that shrinks instead of losing its end, such as the title
+/// of a page in its AppBar.
+class JournalFit extends StatelessWidget {
+  const JournalFit(this.text, {super.key, this.style});
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(text, style: style),
+  );
+}
+
+/// A title that wraps between words, never inside one. When its longest word
+/// is wider than the screen less [inset], the whole title shrinks to fit it.
+class JournalWords extends StatelessWidget {
+  const JournalWords(this.text, {super.key, required this.inset, this.style});
+
+  /// The room a dialog's margins and padding leave out in large text.
+  static const dialog = 64.0;
+
+  final String text;
+  final double inset;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final drawn = DefaultTextStyle.of(context).style
+        .merge(style)
+        .copyWith(
+          fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
+        );
+    final scaler = MediaQuery.textScalerOf(context);
+    final scale = (scaler.scale(14) / 14).clamp(1.0, 2.0);
+    final dialogPaddingScale = 1 - (2 / 3) * (scale - 1);
+    final room =
+        MediaQuery.sizeOf(context).width -
+        (inset == dialog
+            ? (DialogTheme.of(context).insetPadding?.horizontal ?? 80) +
+                  48 * dialogPaddingScale
+            : inset);
+    final size = drawn.fontSize!;
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: drawn),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    final word = painter.minIntrinsicWidth;
+    painter.dispose();
+    return Text(
+      text,
+      style: style,
+      textScaler: word <= room
+          ? scaler
+          : TextScaler.linear(scaler.scale(size) / size * (room - 1) / word),
+    );
+  }
 }
 
 class JournalField extends StatelessWidget {
@@ -240,8 +321,9 @@ class JournalHeading extends StatelessWidget {
     padding: const EdgeInsets.only(top: 20, bottom: 8),
     child: Semantics(
       header: true,
-      child: Text(
+      child: JournalWords(
         text,
+        inset: 32,
         style: Theme.of(context).textTheme.titleLarge!
             .copyWith(color: Theme.of(context).colorScheme.primary),
       ),
@@ -265,6 +347,7 @@ class JournalFact extends StatelessWidget {
     super.key,
     this.icon,
     this.color,
+    this.value,
     this.trailing,
   });
   final String title, detail;
@@ -273,14 +356,43 @@ class JournalFact extends StatelessWidget {
   final IconData? icon;
   final Color? color;
 
-  /// A value or action that moves below the title when it doesn't fit.
+  /// A reading, such as a weight. A screen reader says it after the detail.
+  final String? value;
+
+  /// An action. Like [value], it moves below the title when it doesn't fit.
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final quiet = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
-    return Container(
+    final facts = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: text.bodyLarge!.copyWith(fontWeight: FontWeight.bold),
+        ),
+        Text.rich(
+          TextSpan(
+            children: [
+              if (icon != null)
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 6),
+                    child: Icon(icon, size: 18, color: quiet),
+                  ),
+                ),
+              TextSpan(text: detail, semanticsLabel: journalSpoken(detail)),
+            ],
+          ),
+          style: text.bodyMedium!.copyWith(fontSize: 14, color: quiet),
+        ),
+      ],
+    );
+    final row = Container(
       decoration: _topRule(context),
       constraints: const BoxConstraints(minHeight: 64),
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -294,41 +406,15 @@ class JournalFact extends StatelessWidget {
               spacing: 8,
               runSpacing: 4,
               children: [
-                MergeSemantics(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: text.bodyLarge!.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            if (icon != null)
-                              WidgetSpan(
-                                alignment: PlaceholderAlignment.middle,
-                                child: Padding(
-                                  padding: const EdgeInsetsDirectional.only(
-                                    end: 6,
-                                  ),
-                                  child: Icon(icon, size: 18, color: quiet),
-                                ),
-                              ),
-                            TextSpan(text: detail),
-                          ],
-                        ),
-                        style: text.bodyMedium!.copyWith(
-                          fontSize: 14,
-                          color: quiet,
-                        ),
-                      ),
-                    ],
+                if (value == null) MergeSemantics(child: facts) else facts,
+                if (value case final value?)
+                  Text(
+                    value,
+                    style: text.bodyLarge!.copyWith(
+                      fontWeight: FontWeight.bold,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
                 ?trailing,
               ],
             ),
@@ -336,6 +422,7 @@ class JournalFact extends StatelessWidget {
         ],
       ),
     );
+    return value == null ? row : MergeSemantics(child: row);
   }
 }
 
@@ -431,6 +518,7 @@ class JournalEntry extends StatelessWidget {
                           if (detail.isNotEmpty)
                             Text(
                               detail,
+                              semanticsLabel: journalSpoken(detail),
                               style: text.bodyMedium!.copyWith(
                                 fontSize: 14,
                                 color: scheme.onSurfaceVariant,
@@ -566,6 +654,21 @@ class JournalMetric extends StatelessWidget {
   }
 }
 
+/// A bar for work under way. Screen readers hear [label] once.
+class JournalProgress extends StatelessWidget {
+  const JournalProgress(this.label, {super.key});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    label: label,
+    excludeSemantics: true,
+    child: const LinearProgressIndicator(),
+  );
+}
+
 enum JournalStatus { loading, empty, success, warning, error }
 
 class JournalNotice extends StatelessWidget {
@@ -591,6 +694,43 @@ class JournalNotice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An error below the fields of a dialog. It scrolls into sight each time the
+/// action reports it, since the action stays in reach while the fields scroll.
+class JournalDialogError extends StatefulWidget {
+  const JournalDialogError(this.message, {super.key});
+  final String message;
+
+  @override
+  State<JournalDialogError> createState() => _JournalDialogErrorState();
+}
+
+class _JournalDialogErrorState extends State<JournalDialogError> {
+  @override
+  void initState() {
+    super.initState();
+    reveal();
+  }
+
+  @override
+  void didUpdateWidget(JournalDialogError old) {
+    super.didUpdateWidget(old);
+    reveal();
+  }
+
+  void reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 1,
+      duration: journalDuration(context, const Duration(milliseconds: 200)),
+    );
+  });
+
+  @override
+  Widget build(BuildContext context) =>
+      JournalNotice(JournalStatus.error, widget.message);
 }
 
 class JournalFooter extends StatelessWidget {
@@ -671,12 +811,27 @@ Future<bool?> showJournalConfirmation(
   required String title,
   required String message,
   required String action,
+  bool useRootNavigator = true,
 }) => showJournalChoice<bool>(
   context,
+  useRootNavigator: useRootNavigator,
   title: title,
   message: message,
   focusFirst: true,
   choices: [('Cancel', false), (action, true)],
+);
+
+/// Shows a dialog without its animation when the system's are off. It takes the
+/// theme of the page, not that of the header or row that opened it.
+Future<T?> showJournalDialog<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool useRootNavigator = true,
+}) => showDialog<T>(
+  context: Navigator.of(context, rootNavigator: useRootNavigator).context,
+  useRootNavigator: useRootNavigator,
+  animationStyle: journalAnimation(context),
+  builder: builder,
 );
 
 /// Asks for one of [choices]. With more than one, the last is the filled
@@ -687,13 +842,14 @@ Future<T?> showJournalChoice<T>(
   required String message,
   required List<(String, T?)> choices,
   bool focusFirst = false,
-}) => showDialog<T>(
-  context: context,
-  animationStyle: _motion(context),
+  bool useRootNavigator = true,
+}) => showJournalDialog<T>(
+  context,
+  useRootNavigator: useRootNavigator,
   builder: (context) => AlertDialog(
     scrollable: true,
     actionsOverflowButtonSpacing: 8,
-    title: Text(title),
+    title: JournalWords(title, inset: JournalWords.dialog),
     content: Text(message),
     actions: [
       for (final (index, (label, value)) in choices.indexed)
@@ -719,8 +875,9 @@ Future<T?> showJournalSheet<T>(
   required String title,
   required WidgetBuilder builder,
 }) => showModalBottomSheet<T>(
-  context: context,
-  sheetAnimationStyle: _motion(context),
+  // The theme of the page, as in showJournalDialog.
+  context: Navigator.of(context).context,
+  sheetAnimationStyle: journalAnimation(context),
   isScrollControlled: true,
   useSafeArea: true,
   builder: (context) => SafeArea(
@@ -738,7 +895,11 @@ Future<T?> showJournalSheet<T>(
         children: [
           Semantics(
             header: true,
-            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            child: JournalWords(
+              title,
+              inset: 32,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           ),
           const SizedBox(height: 12),
           builder(context),
@@ -783,9 +944,38 @@ class JournalBanner extends StatelessWidget {
   }
 }
 
-void showJournalFeedback(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(message)),
-    snackBarAnimationStyle: _motion(context),
+void _replaceJournalFeedback(
+  ScaffoldMessengerState messenger,
+  SnackBar snackBar,
+  AnimationStyle? animation,
+) {
+  messenger.clearSnackBars();
+  messenger.removeCurrentSnackBar();
+  messenger.showSnackBar(snackBar, snackBarAnimationStyle: animation);
+}
+
+void showJournalFeedback(BuildContext context, String message) =>
+    _replaceJournalFeedback(
+      ScaffoldMessenger.of(context),
+      SnackBar(content: Text(message)),
+      journalMessageAnimation(context),
+    );
+
+/// Reports that [action] failed, until the user closes the message. Take it
+/// before starting the work, so that it still shows after its page closes.
+void Function(Object error) journalFailure(
+  BuildContext context,
+  String action,
+) {
+  final messenger = ScaffoldMessenger.of(context);
+  final style = journalMessageAnimation(context);
+  return (error) => _replaceJournalFeedback(
+    messenger,
+    SnackBar(
+      content: Text(failureText(action, error)),
+      duration: const Duration(days: 1),
+      showCloseIcon: true,
+    ),
+    style,
   );
 }

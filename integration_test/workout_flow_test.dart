@@ -96,9 +96,7 @@ void main() {
       Future<void> text(String label, {double delta = 220}) =>
           press(find.text(label), delta: delta);
       Future<void> tab(String name) => press(find.byKey(ValueKey(name)));
-      final pasteRoutine = find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.labelText == 'Paste routine',
-      );
+      final pasteRoutine = find.widgetWithText(TextField, 'Paste routine');
       await tab('Profile');
       await text('Import workout notes');
       await waitForText(t, 'Workout notes');
