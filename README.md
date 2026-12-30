@@ -1,6 +1,37 @@
-# Pawisdom
+<p align="center">
+  <img src="assets/icon/pawisdom_icon_512.png" width="76" alt="">
+</p>
 
-Pawisdom is a personal fitness journal for logging workouts in freeform notes, reviewing sets and tracking progress.
+<h1 align="center">Pawisdom</h1>
+
+<p align="center">
+  A personal workout journal for Android. Write a note between sets and see what changed since last time.
+</p>
+
+<p align="center">
+  <a href="#run-on-an-android-emulator">Try it locally</a> ·
+  <a href="#use-your-own-firebase-project">Connect Firebase</a> ·
+  <a href="#model-assisted-review">AI and privacy</a> ·
+  <a href="#contribute-a-change">Contribute</a>
+</p>
+
+<p align="center">
+  <img src="test/goldens/journal/today-light-sets.png" width="30%" alt="Today showing three sets of cable raises and the previous rep counts">
+  <img src="test/goldens/journal/today-light-rest.png" width="30%" alt="Rest timer with 48 seconds remaining and the next set planned">
+  <img src="test/goldens/journal/history-light-mixed.png" width="30%" alt="History with workouts, weigh-ins, Health Connect activities and recovery notes">
+</p>
+
+## From a note to a training log
+
+Type `Row 40kg 10,10,8` and Pawisdom reads three sets at 40 kg with 10, 10 and 8 reps. Your phone parses the numbers locally.
+
+- **Today** shows your previous reps alongside the current set. Start a rest timer to see what’s next.
+- **History** puts workouts, recovery notes, weigh-ins and Health Connect activities on one timeline.
+- **[Progress](test/goldens/journal/progress-light.png)** shows body weight trends and highlights changes in reps and load for each exercise.
+
+## Get started
+
+For a local trial, use the Android emulator with the Firebase emulators. For a personal journal, connect your own Firebase project. Pawisdom has no shared backend.
 
 ## Run on an Android emulator
 
@@ -20,7 +51,7 @@ The Android emulator reaches the host at `10.0.2.2`. Set `EMULATOR_HOST` with an
 
 ## Use your own Firebase project
 
-Pawisdom brings its own infrastructure: everyone runs it on their own Firebase project, with their own keys and billing. There is no shared backend. The owner's project, `pawisdom` (Firestore in `asia-southeast1`), is owner-only: once an owner's account exists, sign-ups are turned off.
+You manage the keys and billing for your project. The maintainer’s project, `pawisdom` (Firestore in `asia-southeast1`), has sign-ups disabled.
 
 ### Prepare a project
 
@@ -58,15 +89,18 @@ flutter run --dart-define-from-file=firebase-client.debug.local.json
 - App Check with Play Integrity
 - turning off sign-ups once your own account exists
 
-## Check account isolation
+## Check for updates
 
-```sh
-firebase emulators:exec --project demo-fitness-journal --only auth,firestore 'node tool/check_owner_rules.mjs'
-```
+Public Android builds check GitHub for stable releases at launch, at most once every 24 hours. You can use **Settings → Check for updates** from setup or sign-in, or **Profile → App updates → Check for updates** in the journal at any time. The check sends no Firebase credentials or workout data. Personal and debug builds skip it.
 
-The check creates two disposable emulator accounts, reopens their saved notes after signing in again, and checks the rules in both directions.
+Review the notes and choose **Later** to wait for the next eligible launch or **Skip this version** to wait for a higher build. A manual check can still find a skipped version. Prompts wait while you log a workout. Downloads require your approval, and Android asks separately before installing.
 
 ## Model-assisted review
+
+A known exercise without a comment needs no model request. To interpret comments, identify an unnamed exercise or suggest a substitute, Pawisdom can send the relevant line or planned exercise and answer choices to Jev or Gemini. Your full journal stays out of the request.
+
+<details>
+<summary>How Jev and Gemini work, what leaves your phone and how to configure them</summary>
 
 The app asks AI models to classify the phrases in a note line's comment, to propose one of your known exercises for a line with no name, and to pick a substitute when a station is busy. Local code still parses every name, weight, rep, unit and set count, and splits comments into verbatim phrases. A model only chooses among options the app supplies. Each annotation and accepted swap records the model that answered, and the preview shows it as `via <model>`. A line with no comment and a known exercise name completes without a request, even offline.
 
@@ -118,51 +152,15 @@ It never carries your account ID, email, other notes, history or saved rules. Th
 
 The three requests used 1,509 input tokens, an estimated $0.000063 at $0.042 per million input tokens. Output tokens are free. All three exercise names, weights, reps and set counts came from parsing on the device; Jev only classified the comment phrases. The earlier Ollama backend put "no lingering aches" in the during-exercise observation; Jev now places it after the exercise.
 
-## Device checks
+</details>
 
-**Android integration** runs daily at 18:17 UTC (02:17 Manila the next day). To run it on demand, choose Actions → Android integration → Run workflow, select the branch and confirm. Emulator startup and device tests run separately to keep pull requests fast. Check the run before merging risky device changes and link failures in follow-up issues.
+## Contribute a change
 
-Start an Android virtual device and run this from the repository root. The tests inject a fake model decider, so the suite needs no key or live model. It uses disposable Firebase accounts.
+Start from updated main and create a short-lived branch with `git switch -c <change-name>`. Push with `git push -u origin <change-name>` and open a ready-for-review pull request into main. Link the issue, summarize the changes and report tests and gaps.
 
-```sh
-firebase emulators:exec --project demo-fitness-journal --only auth,firestore 'bash tool/test_device.sh'
-```
+Autoship creates the branch from clean, current main or reuses your existing change branch. It pushes checkpoints and opens or reuses the PR. If handoff fails, retry the PR lookup for the same branch and base. Use `--no-push` for local commits or `--dry-run` to skip commits too. Neither mode writes to GitHub.
 
-The Health Connect fixture check also accepts `HEALTH_FIXTURE_ORIGIN` as a Dart define. On a dedicated device, supply the origin of a synthetic one-hour session and grant exercise read permission. With `CHECK_HEART=true`, grant optional heart-rate access and provide one associated 118 BPM sample. The unavailable-device check uses `EXPECT_UNAVAILABLE=true`.
-
-## Check for updates
-
-Public Android builds check GitHub for stable releases at launch, at most once every 24 hours. You can use **Settings → Check for updates** from setup or sign-in, or **Profile → App updates → Check for updates** in the journal at any time. The check sends no Firebase credentials or workout data. Personal and debug builds skip it.
-
-Review the notes and choose **Later** to wait for the next eligible launch or **Skip this version** to wait for a higher build. A manual check can still find a skipped version. Prompts wait while you log a workout. Downloads require your approval, and Android asks separately before installing.
-
-## Build a release
-
-Release builds are signed with a dedicated release key and checked before anyone installs them. A release build without the key fails. It never falls back to the debug key.
-
-```sh
-export PAWISDOM_KEY_PROPERTIES="$HOME/.config/pawisdom/release/key.properties"
-tool/build_release.sh personal --build-number <a code above android/personal-high-water-mark>
-```
-
-Create the key once with `tool/create_release_key.sh`. A personal build carries your Firebase config, so install it only on your own devices. [docs/release.md](docs/release.md) covers:
-- the key, its backups and recovery
-- the release check
-- version codes and the personal high-water mark
-- installing a build
-- moving a personal installation to public releases
-- App Check for sideloaded APKs
-- distribution
-
-## App icon
-
-The launcher icon is the Pawisdom "nib drop": a cream drop on green `#285C49`. Its artwork lives in `assets/icon/`: the SVG sources, the 1024 px layers the Android icons are generated from, and `pawisdom_icon_512.png` for the Play Store listing. The generator is `flutter_launcher_icons`, configured in `pubspec.yaml`. After changing the artwork, regenerate the adaptive, themed (monochrome) and legacy Android icons from the repository root:
-
-```sh
-dart run flutter_launcher_icons
-```
-
-Reinstall the app to see the new icon. Some launchers keep showing the old one until they restart.
+Merge manually when the branch is up to date with main and **Flutter**, **Firestore rules** and **Backend** all pass. No reviewer approval is required. Dependabot PRs follow the same checks.
 
 ## Run the required checks
 
@@ -188,10 +186,65 @@ npm ci
 npm test
 ```
 
-## Contribute a change
+## Check account isolation
 
-Start from updated main and create a short-lived branch with `git switch -c <change-name>`. Push with `git push -u origin <change-name>` and open a ready-for-review pull request into main. Link the issue, summarize the changes and report tests and gaps.
+```sh
+firebase emulators:exec --project demo-fitness-journal --only auth,firestore 'node tool/check_owner_rules.mjs'
+```
 
-Autoship creates the branch from clean, current main or reuses your existing change branch. It pushes checkpoints and opens or reuses the PR. If handoff fails, retry the PR lookup for the same branch and base. Use `--no-push` for local commits or `--dry-run` to skip commits too. Neither mode writes to GitHub.
+The check creates two disposable emulator accounts, reopens their saved notes after signing in again, and checks the rules in both directions.
 
-Merge manually when the branch is up to date with main and **Flutter**, **Firestore rules** and **Backend** all pass. No reviewer approval is required. Dependabot PRs follow the same checks.
+## Device checks
+
+<details>
+<summary>Android integration tests and Health Connect fixtures</summary>
+
+**Android integration** runs daily at 18:17 UTC (02:17 Manila the next day). To run it on demand, choose Actions → Android integration → Run workflow, select the branch and confirm. Emulator startup and device tests run separately to keep pull requests fast. Check the run before merging risky device changes and link failures in follow-up issues.
+
+Start an Android virtual device and run this from the repository root. The tests inject a fake model decider, so the suite needs no key or live model. It uses disposable Firebase accounts.
+
+```sh
+firebase emulators:exec --project demo-fitness-journal --only auth,firestore 'bash tool/test_device.sh'
+```
+
+The Health Connect fixture check also accepts `HEALTH_FIXTURE_ORIGIN` as a Dart define. On a dedicated device, supply the origin of a synthetic one-hour session and grant exercise read permission. With `CHECK_HEART=true`, grant optional heart-rate access and provide one associated 118 BPM sample. The unavailable-device check uses `EXPECT_UNAVAILABLE=true`.
+
+</details>
+
+## Build a release
+
+<details>
+<summary>Signing, building and installing a personal APK</summary>
+
+Release builds are signed with a dedicated release key and checked before anyone installs them. A release build without the key fails. It never falls back to the debug key.
+
+```sh
+export PAWISDOM_KEY_PROPERTIES="$HOME/.config/pawisdom/release/key.properties"
+tool/build_release.sh personal --build-number <a code above android/personal-high-water-mark>
+```
+
+Create the key once with `tool/create_release_key.sh`. A personal build carries your Firebase config, so install it only on your own devices. [docs/release.md](docs/release.md) covers:
+- the key, its backups and recovery
+- the release check
+- version codes and the personal high-water mark
+- installing a build
+- moving a personal installation to public releases
+- App Check for sideloaded APKs
+- distribution
+
+</details>
+
+## App icon
+
+<details>
+<summary>Artwork and launcher icon generation</summary>
+
+The launcher icon is the Pawisdom "nib drop": a cream drop on green `#285C49`. Its artwork lives in `assets/icon/`: the SVG sources, the 1024 px layers the Android icons are generated from, and `pawisdom_icon_512.png` for the Play Store listing. The generator is `flutter_launcher_icons`, configured in `pubspec.yaml`. After changing the artwork, regenerate the adaptive, themed (monochrome) and legacy Android icons from the repository root:
+
+```sh
+dart run flutter_launcher_icons
+```
+
+Reinstall the app to see the new icon. Some launchers keep showing the old one until they restart.
+
+</details>
